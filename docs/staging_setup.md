@@ -40,3 +40,20 @@ We need a second API instance running the code from the `staging` branch.
   * `BACKEND_URL`: (Your new Render staging URL)
   * `ABLY_API_KEY`: (The same key as Render. Server only: never prefix it with `NEXT_PUBLIC_`)
 5. Click **Deploy**. Vercel will give you a permanent URL for this staging app.
+
+## 5. Email Delivery (SMTP Provider — e.g., Brevo)
+Staging sends real emails through an SMTP relay configured via environment variables on the Render backend service. Render blocks port `25`, so always use port `587` (STARTTLS) or `465` (TLS).
+
+1. Create a free account on [Brevo](https://www.brevo.com/) (or any SMTP relay).
+2. Verify a sender email address under **Senders, Domains & Dedicated IPs → Senders**.
+3. Open **SMTP & API → SMTP** and generate an SMTP key.
+4. Add these environment variables to the Render staging backend service (Step 3):
+  * `SMTP_HOST`: `smtp-relay.brevo.com`
+  * `SMTP_PORT`: `587`
+  * `SMTP_USERNAME`: (your Brevo SMTP login)
+  * `SMTP_PASSWORD`: (your generated Brevo SMTP key)
+  * `SMTP_FROM`: `Patas <your-verified-sender@example.com>`
+  * `SMTP_START_TLS`: `true`
+  * `SMTP_USE_TLS`: `false`
+5. Verify delivery from the Render Shell (or locally with those env vars):
+   `uv run python scripts/send_test_email.py your-address@example.com`
