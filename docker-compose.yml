@@ -53,6 +53,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-Patas <no-reply@patas.local>}
       SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
       SMTP_START_TLS: ${SMTP_START_TLS:-false}
+      INTERNAL_EMAIL_SECRET: ${INTERNAL_EMAIL_SECRET:-dev-insecure-internal-email-secret-change-in-prod}
     ports:
       - "8000:8000"
     depends_on:
@@ -88,6 +89,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-insecure-betterauth-secret-change-in-prod}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       BACKEND_URL: http://backend:8000
+      INTERNAL_EMAIL_SECRET: ${INTERNAL_EMAIL_SECRET:-dev-insecure-internal-email-secret-change-in-prod}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     ports:
       - "3000:3000"

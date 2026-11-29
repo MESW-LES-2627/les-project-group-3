@@ -83,6 +83,15 @@ class Settings(BaseSettings):
         Field(validation_alias=AliasChoices("SMTP_START_TLS", "PATAS_SMTP_START_TLS")),
     ] = False
 
+    internal_email_secret: Annotated[
+        str,
+        Field(
+            validation_alias=AliasChoices(
+                "INTERNAL_EMAIL_SECRET", "PATAS_INTERNAL_EMAIL_SECRET"
+            )
+        ),
+    ] = ""
+
     @property
     def uploads_configured(self) -> bool:
         """Photo uploads need all of these; a missing one would give broken URLs."""
