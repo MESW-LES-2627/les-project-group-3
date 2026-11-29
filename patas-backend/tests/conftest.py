@@ -15,6 +15,7 @@ from token_issuer import AUDIENCE, ISSUER, TokenIssuer
 from alembic import command
 from patas_backend.auth.keys import JwksKeyProvider, StaticJwksKeyProvider
 from patas_backend.config import Settings
+from patas_backend.services.email import InMemoryEmailSender
 
 TEST_DATABASE = "patas_test"
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
@@ -76,9 +77,17 @@ def live() -> RecordingPublisher:
     return RecordingPublisher()
 
 
+@pytest.fixture
+def email_sender() -> InMemoryEmailSender:
+    return InMemoryEmailSender()
+
+
 @pytest_asyncio.fixture
 async def make_client(
-    engine: AsyncEngine, migrated_database_url: str, live: RecordingPublisher
+    engine: AsyncEngine,
+    migrated_database_url: str,
+    live: RecordingPublisher,
+    email_sender: InMemoryEmailSender,
 ) -> AsyncIterator[ClientFactory]:
     """Builds clients for the real FastAPI app, wired to the test database."""
     # Imported here, not at the top: building the app needs TLS, which crashes on some
@@ -92,7 +101,12 @@ async def make_client(
     apps = []
 
     def build(key_provider: JwksKeyProvider) -> httpx.AsyncClient:
-        app = create_app(settings, key_provider, live)
+        app = create_app(
+            settings=settings,
+            key_provider=key_provider,
+            publisher=live,
+            email_sender=email_sender,
+        )
         client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://testserver"
         )

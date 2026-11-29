@@ -53,6 +53,36 @@ class Settings(BaseSettings):
         Field(validation_alias=AliasChoices("ABLY_API_KEY", "PATAS_ABLY_API_KEY")),
     ] = ""
 
+    # SMTP delivery. Defaults point at the local docker-compose Mailpit inbox.
+    smtp_host: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SMTP_HOST", "PATAS_SMTP_HOST")),
+    ] = "localhost"
+    smtp_port: Annotated[
+        int,
+        Field(validation_alias=AliasChoices("SMTP_PORT", "PATAS_SMTP_PORT")),
+    ] = 1025
+    smtp_username: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SMTP_USERNAME", "PATAS_SMTP_USERNAME")),
+    ] = ""
+    smtp_password: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SMTP_PASSWORD", "PATAS_SMTP_PASSWORD")),
+    ] = ""
+    smtp_from: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SMTP_FROM", "PATAS_SMTP_FROM")),
+    ] = "Patas <no-reply@patas.local>"
+    smtp_use_tls: Annotated[
+        bool,
+        Field(validation_alias=AliasChoices("SMTP_USE_TLS", "PATAS_SMTP_USE_TLS")),
+    ] = False
+    smtp_start_tls: Annotated[
+        bool,
+        Field(validation_alias=AliasChoices("SMTP_START_TLS", "PATAS_SMTP_START_TLS")),
+    ] = False
+
     @property
     def uploads_configured(self) -> bool:
         """Photo uploads need all of these; a missing one would give broken URLs."""

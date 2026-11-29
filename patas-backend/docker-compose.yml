@@ -12,5 +12,13 @@ services:
     volumes:
       - patas_pgdata:/var/lib/postgresql/data
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: patas-mailpit
+    restart: always
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   patas_pgdata:
