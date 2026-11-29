@@ -22,6 +22,7 @@ not written, and is not counted.
 | Integration (backend) | Repositories, migrations, endpoints, races | `patas-backend/tests/integration` | PostgreSQL |
 | Acceptance (backend) | One file per acceptance test (AT) of the board, through HTTP | `patas-backend/tests/acceptance` | PostgreSQL |
 | Frontend | API helpers, form checks, data mapping | `patas-frontend/tests/unit/lib` | nothing |
+| Acceptance (frontend) | Board acceptance tests for Next.js/Better Auth flows, through HTTP | `patas-frontend/tests/acceptance` | PostgreSQL |
 
 How to run each one is in the [README](../../README.md#running-tests-and-checks).
 

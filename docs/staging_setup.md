@@ -57,3 +57,8 @@ Staging sends real emails through an SMTP relay configured via environment varia
   * `SMTP_USE_TLS`: `false`
 5. Verify delivery from the Render Shell (or locally with those env vars):
    `uv run python scripts/send_test_email.py your-address@example.com`
+
+### Shared Secret for Auth Emails (US-27)
+Generate a strong random string and set `INTERNAL_EMAIL_SECRET` to the **same value** on both:
+* Render staging backend service (Step 3)
+* Vercel staging frontend project (Step 4)
