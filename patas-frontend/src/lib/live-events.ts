@@ -1,6 +1,7 @@
 // US-21: the live notices each person receives on their own Ably channel, and when
 // one becomes a toast. The backend publishes them (services/live.py); they carry ids
 // and names only, never the text of a message.
+import type { MessageKind } from "@/lib/conversation";
 import { personLabel } from "@/lib/username";
 
 // The one channel a person listens to. The backend publishes to the same name, and
@@ -16,6 +17,8 @@ export type MessagePostedData = {
   sender_name: string;
   sender_username: string;
   animal_name: string;
+  // Text, photo or document: never the text or the file itself.
+  kind: MessageKind;
 };
 
 export type RequestChangedData = {
@@ -52,11 +55,16 @@ function hasStrings<K extends string>(
   return fields.every((field) => typeof record[field] === "string");
 }
 
+function isKind(value: unknown): value is MessageKind {
+  return value === "text" || value === "photo" || value === "document";
+}
+
 // What arrives from Ably is checked like a backend answer: unknown names and payloads
 // with missing fields are dropped.
 export function parseLiveEvent(name: string, data: unknown): LiveEvent | null {
   if (name === "message.posted" && hasStrings(data, MESSAGE_POSTED_FIELDS)) {
-    return { name, data };
+    const kind: unknown = (data as Record<string, unknown>).kind;
+    return isKind(kind) ? { name, data: { ...data, kind } } : null;
   }
   if (name === "request.changed" && hasStrings(data, REQUEST_CHANGED_FIELDS)) {
     return { name, data };
@@ -65,6 +73,12 @@ export function parseLiveEvent(name: string, data: unknown): LiveEvent | null {
 }
 
 export type Toast = { text: string; href: string };
+
+const SENT: Record<MessageKind, string> = {
+  text: "sent a message",
+  photo: "sent a photo",
+  document: "sent a document",
+};
 
 // A toast only for someone else's message, and not on that conversation's own page,
 // where the chat shows the message instead.
@@ -76,14 +90,20 @@ export function toastFor(
   if (event.name !== "message.posted") {
     return null;
   }
-  const { application_id, sender_id, sender_name, sender_username, animal_name } =
-    event.data;
+  const {
+    application_id,
+    sender_id,
+    sender_name,
+    sender_username,
+    animal_name,
+    kind,
+  } = event.data;
   const href = `/requests/${application_id}`;
   if (sender_id === myId || pathname === href) {
     return null;
   }
   return {
-    text: `${personLabel(sender_name, sender_username)} sent a message about ${animal_name}`,
+    text: `${personLabel(sender_name, sender_username)} ${SENT[kind]} about ${animal_name}`,
     href,
   };
 }

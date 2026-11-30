@@ -7,6 +7,7 @@ import { UUID_PATTERN } from "@/lib/adoption-api";
 import { backendUrl } from "@/lib/backend";
 import {
   SEND_MESSAGES,
+  fileProblem,
   isChatMessage,
   messageProblem,
   type MessagesResult,
@@ -17,6 +18,10 @@ import { bearerToken } from "@/lib/matchmaker-api";
 
 function messagesUrl(applicationId: string): string {
   return `${backendUrl()}/applications/${encodeURIComponent(applicationId)}/messages`;
+}
+
+function filesUrl(applicationId: string): string {
+  return `${backendUrl()}/applications/${encodeURIComponent(applicationId)}/files`;
 }
 
 function sendProblem(kind: SendProblem): SendOutcome {
@@ -100,4 +105,77 @@ export async function postMessage(
     return sendProblem(messageProblem(body) ?? "unavailable");
   }
   return sendProblem("unavailable");
+}
+
+// US-22: the file as raw bytes, its name in the address: the backend reads the type
+// from the bytes. Checked here first, so a refused file never travels further.
+export async function postFile(
+  applicationId: string,
+  file: Blob,
+  name: string,
+): Promise<SendOutcome> {
+  if (!UUID_PATTERN.test(applicationId)) {
+    return sendProblem("not-found");
+  }
+  const problem = fileProblem(file);
+  if (problem) {
+    return sendProblem(problem);
+  }
+  const token = await bearerToken();
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${filesUrl(applicationId)}?name=${encodeURIComponent(name)}`,
+      {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/octet-stream",
+        },
+        body: file,
+      },
+    );
+  } catch {
+    return sendProblem("unavailable");
+  }
+
+  if (response.status === 201) {
+    const payload: unknown = await response.json();
+    return isChatMessage(payload)
+      ? { ok: true, message: payload }
+      : sendProblem("unavailable");
+  }
+  if (response.status === 404) {
+    return sendProblem("not-found");
+  }
+  if (response.status === 409) {
+    return sendProblem("closed");
+  }
+  if (response.status === 422) {
+    // Passed the checks here, but the backend could not read it as a photo or PDF.
+    return sendProblem(fileProblem(file) ?? "file-type");
+  }
+  return sendProblem("unavailable");
+}
+
+// The backend's answer for one file, passed on as it is (200, 404, 410...), so the
+// file streams through without being held here.
+export async function getFile(
+  applicationId: string,
+  messageId: string,
+): Promise<Response> {
+  if (!UUID_PATTERN.test(applicationId) || !UUID_PATTERN.test(messageId)) {
+    return new Response(null, { status: 404 });
+  }
+  const token = await bearerToken();
+  try {
+    return await fetch(
+      `${filesUrl(applicationId)}/${encodeURIComponent(messageId)}`,
+      { cache: "no-store", headers: { Authorization: `Bearer ${token}` } },
+    );
+  } catch {
+    return new Response(null, { status: 503 });
+  }
 }
