@@ -96,6 +96,8 @@ class LiveAnnouncer:
             "sender_name": notice.sender_name,
             "sender_username": notice.sender_username,
             "animal_name": notice.animal_name,
+            # Text, photo or document: never the text or the file itself.
+            "kind": notice.kind.value,
         }
         # Both sides: the sender's other tabs need the message too.
         await self._tell_both(

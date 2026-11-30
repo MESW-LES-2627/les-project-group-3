@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 from patas_backend.auth.dependencies import get_current_user
 from patas_backend.models.adoption import InvalidTransition
-from patas_backend.models.conversation import InvalidMessage, MessageView
+from patas_backend.models.conversation import InvalidMessage, MessageKind, MessageView
 from patas_backend.models.user import User
 from patas_backend.services.conversation import ConversationService
 
@@ -22,24 +22,47 @@ class MessageBody(BaseModel):
     body: str
 
 
+class FileResponse(BaseModel):
+    # Never the storage key: the bucket is public, so the key alone would open the
+    # file without asking Patas (ADR 0030).
+    name: str
+    size: int
+    content_type: str
+
+
 class MessageResponse(BaseModel):
     id: UUID
     application_id: UUID
     sender_id: UUID
     sender_name: str
     sender_username: str
-    body: str
+    kind: MessageKind
+    body: str | None
+    file: FileResponse | None
     sent_at: datetime
 
     @classmethod
     def from_view(cls, view: MessageView) -> "MessageResponse":
+        file = None
+        if (
+            view.file_name is not None
+            and view.file_size is not None
+            and view.content_type is not None
+        ):
+            file = FileResponse(
+                name=view.file_name,
+                size=view.file_size,
+                content_type=view.content_type,
+            )
         return cls(
             id=view.id,
             application_id=view.application_id,
             sender_id=view.sender_id,
             sender_name=view.sender_name,
             sender_username=view.sender_username,
+            kind=view.kind,
             body=view.body,
+            file=file,
             sent_at=view.sent_at,
         )
 
