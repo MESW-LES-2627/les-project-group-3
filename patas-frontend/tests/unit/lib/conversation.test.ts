@@ -8,6 +8,7 @@ import {
   canSend,
   fileProblem,
   formatFileSize,
+  isPhotoType,
   findConversation,
   hasConversation,
   isChatMessage,
@@ -300,5 +301,15 @@ describe("formatFileSize", () => {
 describe("attachmentUrl", () => {
   it("is our own link, never the storage address", () => {
     expect(attachmentUrl("r1", "m9")).toBe("/api/attachments/r1/m9");
+  });
+});
+
+describe("isPhotoType", () => {
+  it("knows which files the browser should shrink before sending", () => {
+    expect(isPhotoType("image/jpeg")).toBe(true);
+    expect(isPhotoType("image/png")).toBe(true);
+    expect(isPhotoType("image/webp")).toBe(true);
+    expect(isPhotoType("application/pdf")).toBe(false);
+    expect(isPhotoType("image/svg+xml")).toBe(false);
   });
 });
