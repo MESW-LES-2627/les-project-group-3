@@ -165,6 +165,10 @@ Optional: `pnpm seed:demo` (in `patas-frontend`, with the stack running) fills t
 catalog with sample animals published by three demo users through the application.
 Their password is printed by the script and is for local use only.
 
+It also registers `admin.demo@example.com` (same password, no animals). It is a
+regular user until you make it an admin, see
+[Creating a platform admin](#creating-a-platform-admin).
+
 Then `docker compose exec backend python scripts/seed_applications.py` adds sample
 adoption requests in every state (open, accepted, declined, withdrawn, closed,
 adopted) on top of those animals. It is safe to run again.
@@ -175,6 +179,47 @@ users cannot sign in. It is safe to run again.
 
 `pnpm smoke:auth` (in `patas-frontend`, with the stack running) checks the same
 handoff automatically.
+
+### Creating a platform admin
+
+The application cannot make anyone an admin, on purpose: `is_platform_admin` in
+`patas.users` is set only by `patas-backend/scripts/make_admin.py`, run by someone
+with access to the database ([ADR 0030](docs/architecture/adr/0030-granting-platform-admin.md)).
+The command does not create accounts, and it is safe to run again. Add `--revoke`
+before the email to make the person a regular user again.
+
+1. The person registers in the application and logs in once (for example, opens
+   their profile). That first visit creates their row in `patas.users`.
+2. Make them an admin:
+
+   - **Local (Docker Compose):** from the repository root,
+
+     ```sh
+     docker compose exec backend python scripts/make_admin.py person@example.com
+     ```
+
+     After `pnpm seed:demo`, use `admin.demo@example.com`.
+
+   - **Staging or production:** from `patas-backend`, with the `DATABASE_URL` of
+     that environment's Render service. The deployed backend already uses it, so it
+     has the `postgresql+asyncpg://` prefix the backend needs (a URL copied from the
+     Neon dashboard does not),
+
+     ```sh
+     DATABASE_URL='postgresql+asyncpg://...' uv run python scripts/make_admin.py person@example.com
+     ```
+
+     Check out the branch deployed there first (`staging` or `main`) so the
+     command matches its database schema. Never commit the connection string.
+
+To undo it, run the same command with `--revoke`, for example locally:
+
+```sh
+docker compose exec backend python scripts/make_admin.py --revoke admin.demo@example.com
+```
+
+If the email is not found, the person has not used the application since
+registering: ask them to log in once and run the command again.
 
 ### Applying migrations after updates
 
