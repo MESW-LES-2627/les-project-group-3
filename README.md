@@ -76,7 +76,7 @@ not need to install Python, `uv`, Node.js, or pnpm on your machine.
 ### Prerequisites
 
 - Docker Engine with the Docker Compose v2 plugin
-- Ports `3000`, `5433`, and `8000` available on your machine
+- Ports `3000`, `5433`, `8000`, and `9090` available on your machine
 
 Run all commands below from the repository root, where `docker-compose.yml` is located.
 
@@ -150,6 +150,12 @@ production secrets.
 
    The frontend is on port `3000`, the backend API is on port `8000`, and
    PostgreSQL is published on port `5433`.
+
+   Photos and PDFs sent in a conversation are kept in `s3mock`, a local stand-in
+   for Cloudflare R2 that starts with the stack on port `9090`. Its files are lost
+   when the container is removed. To use a real bucket instead, set
+   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_ENDPOINT_URL`, and
+   `AWS_STORAGE_BUCKET_NAME` in `.env`.
 
 ### Demo: publish an animal and see it in the catalog
 
