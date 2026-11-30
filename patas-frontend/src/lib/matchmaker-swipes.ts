@@ -16,6 +16,8 @@ export type SwipeAnimal = {
   owner_username: string;
   name: string;
   species: string;
+  // The first photo, or null when the animal has none.
+  photo_url: string | null;
   age_in_months: number | null;
   district: string | null;
   size: string | null;
@@ -98,6 +100,7 @@ export function isSwipeAnimal(value: unknown): value is SwipeAnimal {
     typeof animal.owner_username === "string" &&
     typeof animal.name === "string" &&
     typeof animal.species === "string" &&
+    (animal.photo_url === null || typeof animal.photo_url === "string") &&
     (animal.age_in_months === null ||
       typeof animal.age_in_months === "number") &&
     (animal.district === null || typeof animal.district === "string") &&
@@ -117,6 +120,22 @@ export function movesOn(outcome: SwipeOutcome): boolean {
     outcome.problem === "not-available" ||
     outcome.problem === "already-swiped"
   );
+}
+
+// A press that moves less than this is a tap, so on the photo it opens the profile.
+export const TAP_SLOP_PX = 8;
+// How far the card must be dragged to save or pass.
+export const SWIPE_DISTANCE_PX = 90;
+
+export function isDrag(distance: number): boolean {
+  return Math.abs(distance) > TAP_SLOP_PX;
+}
+
+// Dragged right saves, left passes, and a shorter drag decides nothing.
+export function swipeFor(distance: number): SwipeDisposition | null {
+  if (distance > SWIPE_DISTANCE_PX) return "saved";
+  if (distance < -SWIPE_DISTANCE_PX) return "passed";
+  return null;
 }
 
 export function reasonKindLabel(kind: ReasonKind): string {

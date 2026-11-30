@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isDrag,
   isSwipeAnimal,
   isSwipeDisposition,
   movesOn,
   reasonKindLabel,
+  SWIPE_DISTANCE_PX,
   SWIPE_MESSAGES,
+  swipeFor,
+  TAP_SLOP_PX,
   type SwipeFailure,
 } from "@/lib/matchmaker-swipes";
 
@@ -16,6 +20,7 @@ const animal = {
   owner_username: "ana_owner",
   name: "Rex",
   species: "dog",
+  photo_url: null,
   age_in_months: 36,
   district: "porto",
   size: "medium",
@@ -34,6 +39,14 @@ describe("Matchmaker swipe responses", () => {
     expect(isSwipeAnimal({ ...animal, fit: { score: 120 } })).toBe(false);
     expect(isSwipeAnimal({ ...animal, owner_id: undefined })).toBe(false);
     expect(isSwipeAnimal({ ...animal, requested: undefined })).toBe(false);
+  });
+
+  it("needs the animal's photo, as a URL or null (US-30)", () => {
+    expect(
+      isSwipeAnimal({ ...animal, photo_url: "https://photos.example.com/rex.jpg" }),
+    ).toBe(true);
+    expect(isSwipeAnimal({ ...animal, photo_url: 7 })).toBe(false);
+    expect(isSwipeAnimal({ ...animal, photo_url: undefined })).toBe(false);
   });
 
   it("accepts only passed and saved swipe decisions", () => {
@@ -66,5 +79,29 @@ describe("movesOn", () => {
   it("stays on the card when trying again could work", () => {
     expect(movesOn(failed("unavailable"))).toBe(false);
     expect(movesOn(failed("no-profile"))).toBe(false);
+  });
+});
+
+describe("telling a tap from a swipe", () => {
+  it("keeps a press that hardly moves a tap, so the photo opens the profile", () => {
+    expect(isDrag(0)).toBe(false);
+    expect(isDrag(TAP_SLOP_PX)).toBe(false);
+    expect(isDrag(-TAP_SLOP_PX)).toBe(false);
+  });
+
+  it("turns a press that moves further either way into a drag", () => {
+    expect(isDrag(TAP_SLOP_PX + 1)).toBe(true);
+    expect(isDrag(-TAP_SLOP_PX - 1)).toBe(true);
+  });
+
+  it("saves when dragged far enough right and passes when far enough left", () => {
+    expect(swipeFor(SWIPE_DISTANCE_PX + 1)).toBe("saved");
+    expect(swipeFor(-SWIPE_DISTANCE_PX - 1)).toBe("passed");
+  });
+
+  it("decides nothing for a shorter drag", () => {
+    expect(swipeFor(SWIPE_DISTANCE_PX)).toBeNull();
+    expect(swipeFor(-SWIPE_DISTANCE_PX)).toBeNull();
+    expect(swipeFor(TAP_SLOP_PX + 1)).toBeNull();
   });
 });
