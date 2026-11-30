@@ -1,12 +1,14 @@
+import asyncio
 from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from patas_backend.models.adoption import AdoptionApplicationRepository
-from patas_backend.models.conversation import MessageRepository, MessageView
+from patas_backend.models.conversation import ChatFile, MessageRepository, MessageView
 from patas_backend.models.user import User
 from patas_backend.services.events import EventDispatcher
+from patas_backend.services.file_store import FileStore
 from patas_backend.services.locking import lock_animal_and_application
 
 
@@ -17,9 +19,11 @@ class ConversationService:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         dispatcher: EventDispatcher,
+        files: FileStore,
     ) -> None:
         self._session_factory = session_factory
         self._dispatcher = dispatcher
+        self._files = files
 
     async def post(
         self, actor: User, application_id: UUID, body: str
@@ -40,6 +44,34 @@ class ConversationService:
             messages = MessageRepository(session)
             await messages.add(message)
             # Writing does not change the request, so there is nothing to update.
+            events = await self._dispatcher.dispatch(application.pull_events(), session)
+            view = await messages.get_view(message.id)
+        await self._dispatcher.publish(events)
+        return view
+
+    async def share(
+        self, actor: User, application_id: UUID, data: bytes, name: str
+    ) -> MessageView | None:
+        """One side sends a photo or a PDF.
+
+        None if there is no such request or the caller is neither side. Raises
+        InvalidFile for a file that cannot be sent, InvalidTransition if the request
+        is not accepted, and FilesUnavailable if storage fails; nothing is saved then.
+        """
+        # Checking and redrawing a photo is CPU work: before the lock, off the loop.
+        chat_file = await asyncio.to_thread(ChatFile.from_upload, data, name)
+        async with self._session_factory.begin() as session:
+            application = await lock_animal_and_application(session, application_id)
+            if application is None or not application.is_participant(actor.id):
+                return None
+            attachment = chat_file.attachment_for(application_id)
+            message = application.share_file(actor.id, attachment, datetime.now(UTC))
+            # Kept before the commit: if storage fails, the message rolls back too.
+            await self._files.put(
+                attachment.key, chat_file.data, attachment.content_type
+            )
+            messages = MessageRepository(session)
+            await messages.add(message)
             events = await self._dispatcher.dispatch(application.pull_events(), session)
             view = await messages.get_view(message.id)
         await self._dispatcher.publish(events)

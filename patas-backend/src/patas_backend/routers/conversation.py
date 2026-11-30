@@ -7,9 +7,16 @@ from pydantic import BaseModel, ConfigDict
 
 from patas_backend.auth.dependencies import get_current_user
 from patas_backend.models.adoption import InvalidTransition
-from patas_backend.models.conversation import InvalidMessage, MessageKind, MessageView
+from patas_backend.models.conversation import (
+    MAX_FILE_BYTES,
+    InvalidFile,
+    InvalidMessage,
+    MessageKind,
+    MessageView,
+)
 from patas_backend.models.user import User
 from patas_backend.services.conversation import ConversationService
+from patas_backend.services.file_store import FilesUnavailable
 
 router = APIRouter()
 
@@ -69,7 +76,9 @@ class MessageResponse(BaseModel):
 
 def get_conversation_service(request: Request) -> ConversationService:
     return ConversationService(
-        request.app.state.session_factory, request.app.state.dispatcher
+        request.app.state.session_factory,
+        request.app.state.dispatcher,
+        request.app.state.file_store,
     )
 
 
@@ -117,3 +126,50 @@ async def post_message(
         # Also for someone who is neither side: to them the request does not exist.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
     return MessageResponse.from_view(view)
+
+
+@router.post(
+    "/applications/{application_id}/files",
+    response_model=MessageResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def send_file(
+    application_id: UUID,
+    request: Request,
+    actor: Annotated[User, Depends(get_current_user)],
+    service: Annotated[ConversationService, Depends(get_conversation_service)],
+    name: str = "",
+) -> MessageResponse:
+    """Owner or applicant sends a photo or a PDF while the request is accepted. The
+    body is the file itself; its type is read from its bytes, never from a header."""
+    data = await _read_at_most(request, MAX_FILE_BYTES + 1)
+    try:
+        view = await service.share(actor, application_id, data, name)
+    except InvalidFile as error:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)
+        ) from error
+    except InvalidTransition as error:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {"code": "conversation_closed", "message": str(error)},
+        ) from error
+    except FilesUnavailable as error:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Files cannot be sent right now"
+        ) from error
+    if view is None:
+        # Also for someone who is neither side: to them the request does not exist.
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
+    return MessageResponse.from_view(view)
+
+
+async def _read_at_most(request: Request, limit: int) -> bytes:
+    """The body, but no more than `limit` bytes: one byte over the maximum is
+    enough to refuse the file, and a huge upload is never held in memory."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) >= limit:
+            break
+    return bytes(body[:limit])

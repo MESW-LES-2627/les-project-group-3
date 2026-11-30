@@ -2,10 +2,11 @@ import io
 import unicodedata
 import warnings
 from dataclasses import dataclass
+from uuid import UUID, uuid4
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from patas_backend.models.conversation.attachment import MessageKind
+from patas_backend.models.conversation.attachment import Attachment, MessageKind
 from patas_backend.models.conversation.errors import InvalidFile
 
 # Placeholders until the team agrees (ADR 0030).
@@ -56,6 +57,17 @@ class ChatFile:
             content_type="image/jpeg",
             extension=".jpg",
             name=_clean_name(name, ".jpg", "photo"),
+        )
+
+    def attachment_for(self, application_id: UUID) -> Attachment:
+        """The file as a message carries it, under a new random key. In a public
+        bucket, a key nobody can guess is what keeps the file private."""
+        return Attachment(
+            kind=self.kind,
+            key=f"conversations/{application_id}/{uuid4()}{self.extension}",
+            name=self.name,
+            size=len(self.data),
+            content_type=self.content_type,
         )
 
 
