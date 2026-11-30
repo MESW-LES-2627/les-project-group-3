@@ -174,16 +174,18 @@ describe("postFile", () => {
   it("sends the bytes with the name and returns the saved message", async () => {
     answer(201, shared);
 
-    const outcome = await postFile(ID, photo, "my garden.jpg");
+    const outcome = await postFile(ID, photo, "Cartão de vacinação.jpg");
 
     expect(outcome).toEqual({ ok: true, message: shared });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toMatch(
-      new RegExp(`/applications/${ID}/files\\?name=my%20garden\\.jpg$`),
-    );
+    // The name stays out of the address, which access logs keep.
+    expect(String(url)).toMatch(new RegExp(`/applications/${ID}/files$`));
     expect(init?.method).toBe("POST");
     expect(init?.body).toBe(photo);
     const headers = new Headers(init?.headers);
+    expect(headers.get("X-File-Name")).toBe(
+      "Cart%C3%A3o%20de%20vacina%C3%A7%C3%A3o.jpg",
+    );
     expect(headers.get("Content-Type")).toBe("application/octet-stream");
     expect(headers.get("Authorization")).toBe("Bearer test-token");
   });

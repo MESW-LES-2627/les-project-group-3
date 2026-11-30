@@ -2,6 +2,7 @@
 real database. Ana owns Rex, Bruno's request was accepted, Carla is someone else."""
 
 import io
+from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import httpx
@@ -45,11 +46,13 @@ async def _send(
 ) -> httpx.Response:
     return await client.post(
         f"/applications/{request}/files",
-        params={"name": name} if name is not None else {},
         content=data,
         headers={
             **_bearer(issuer.token(**who)),
             "Content-Type": "application/octet-stream",
+            # In a header, not the address: a name like "Citizen card - Ana.pdf" must
+            # not end up in access logs.
+            **({"X-File-Name": quote(name)} if name is not None else {}),
         },
     )
 
@@ -240,3 +243,16 @@ class TestWhenStorageIsNotSetUp:
 
         assert response.status_code == 503
         assert await _stored_messages(engine) == 0
+
+
+async def test_the_name_travels_in_a_header_and_keeps_its_accents(
+    client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
+) -> None:
+    request = await _with(engine, S.ACCEPTED)
+
+    response = await _send(
+        client, issuer, BRUNO, request, PDF, "Cartão de vacinação.pdf"
+    )
+
+    assert response.status_code == 201
+    assert response.json()["file"]["name"] == "Cartão de vacinação.pdf"

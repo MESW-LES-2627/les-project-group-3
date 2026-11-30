@@ -6,6 +6,7 @@ Rex, Bruno's request is the one Ana accepts, and Carla is someone else.
 """
 
 import io
+from urllib.parse import quote
 from uuid import UUID
 
 import httpx
@@ -66,11 +67,11 @@ async def _send(
 ) -> httpx.Response:
     return await client.post(
         f"/applications/{request}/files",
-        params={"name": name},
         content=data,
         headers={
             **_bearer(issuer.token(**who)),
             "Content-Type": "application/octet-stream",
+            "X-File-Name": quote(name),
         },
     )
 

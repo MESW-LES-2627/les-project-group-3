@@ -107,8 +107,10 @@ export async function postMessage(
   return sendProblem("unavailable");
 }
 
-// US-22: the file as raw bytes, its name in the address: the backend reads the type
-// from the bytes. Checked here first, so a refused file never travels further.
+// US-22: the file as raw bytes; the backend reads the type from the bytes. The name
+// goes in a header, percent-encoded, never in the address: a name like "Citizen
+// card - Ana.pdf" is personal, and addresses are written to access logs. Checked
+// here first, so a refused file never travels further.
 export async function postFile(
   applicationId: string,
   file: Blob,
@@ -125,18 +127,16 @@ export async function postFile(
 
   let response: Response;
   try {
-    response = await fetch(
-      `${filesUrl(applicationId)}?name=${encodeURIComponent(name)}`,
-      {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/octet-stream",
-        },
-        body: file,
+    response = await fetch(filesUrl(applicationId), {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/octet-stream",
+        "X-File-Name": encodeURIComponent(name),
       },
-    );
+      body: file,
+    });
   } catch {
     return sendProblem("unavailable");
   }

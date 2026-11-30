@@ -32,8 +32,11 @@ Cloudflare R2 bucket that is public (its development URL serves any key).
    kept as it is; anything else must open in Pillow as JPEG, PNG or WebP. Every photo
    is redrawn as a new JPEG (turned upright from its EXIF orientation first, at most
    2048 px, quality 85, transparency on white): the new file has no EXIF at all. An
-   image of more than 40 million pixels is refused before its pixels are loaded
-   (decompression bomb). Files are at most 4 MB. File names lose folders and control
+   image of more than 24 million pixels is refused before its pixels are loaded
+   (decompression bomb), and the rest is turned and shrunk in place first, so one
+   redraw holds a single full-size copy. Broken or crafted images are a 422, never
+   a server error. Storage calls give up after 5 s to connect and 15 s to answer,
+   with one retry, since a file is kept while the request's rows are locked. Files are at most 4 MB. File names lose folders and control
    characters and end in the stored extension.
 3. **The request's State decides when files are sent and opened.** Only
    `AcceptedState` lets a file be sent (409 `conversation_closed` otherwise), like a
@@ -45,8 +48,9 @@ Cloudflare R2 bucket that is public (its development URL serves any key).
    are blocked, not deleted.
 4. **The file passes through the backend in one request.** The browser shrinks a
    photo (canvas, 2048 px, JPEG) only so it fits Vercel's limit; the privacy step is
-   the server's. `POST /applications/{id}/files?name=` carries the raw bytes (no
-   multipart, so no new dependency for it). The file is stored after the State allows
+   the server's. `POST /applications/{id}/files` carries the raw bytes (no
+   multipart, so no new dependency for it) and the name in a percent-encoded
+   `X-File-Name` header, never in the address, which access logs keep. The file is stored after the State allows
    it and before the commit: a storage failure is a 503 and leaves no message. The
    Server Action body limit is 5 MB.
 5. **Files stay in the existing public bucket, under keys that never leave the

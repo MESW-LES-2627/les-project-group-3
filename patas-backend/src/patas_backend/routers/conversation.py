@@ -1,9 +1,9 @@
 from datetime import datetime
 from typing import Annotated
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict
 
 from patas_backend.auth.dependencies import get_current_user
@@ -148,13 +148,18 @@ async def send_file(
     request: Request,
     actor: Annotated[User, Depends(get_current_user)],
     service: Annotated[ConversationService, Depends(get_conversation_service)],
-    name: str = "",
+    # A header, not the address: a name like "Citizen card - Ana.pdf" is personal
+    # and the address is written to access logs. Percent-encoded, since a header
+    # carries ASCII only.
+    file_name: Annotated[str, Header(alias="X-File-Name")] = "",
 ) -> MessageResponse:
     """Owner or applicant sends a photo or a PDF while the request is accepted. The
     body is the file itself; its type is read from its bytes, never from a header."""
     data = await _read_at_most(request, MAX_FILE_BYTES + 1)
     try:
-        view = await service.share(actor, application_id, data, name)
+        view = await service.share(
+            actor, application_id, data, unquote(file_name, errors="replace")
+        )
     except InvalidFile as error:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)

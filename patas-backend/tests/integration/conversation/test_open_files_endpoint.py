@@ -1,6 +1,7 @@
 """US-22: opening a file of a conversation, through the endpoint and the real
 database. Ana owns Rex, Bruno's request was accepted, Carla is someone else."""
 
+from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import httpx
@@ -25,11 +26,11 @@ async def _send(
 ) -> str:
     response = await client.post(
         f"/applications/{request}/files",
-        params={"name": name},
         content=PDF,
         headers={
             **_bearer(issuer.token(**BRUNO)),
             "Content-Type": "application/octet-stream",
+            "X-File-Name": quote(name),
         },
     )
     assert response.status_code == 201, response.text
