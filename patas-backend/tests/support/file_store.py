@@ -15,11 +15,15 @@ class MemoryFileStore:
         return stored[0] if stored else None
 
 
-class FailingFileStore(MemoryFileStore):
+class UnreadableFileStore(MemoryFileStore):
+    """Files are kept, but R2 fails when one is read back."""
+
+    async def get(self, key: str) -> bytes | None:
+        raise FilesUnavailable("storage is unreachable")
+
+
+class FailingFileStore(UnreadableFileStore):
     """R2 is down: every call fails the way the real store reports it."""
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:
-        raise FilesUnavailable("storage is unreachable")
-
-    async def get(self, key: str) -> bytes | None:
         raise FilesUnavailable("storage is unreachable")

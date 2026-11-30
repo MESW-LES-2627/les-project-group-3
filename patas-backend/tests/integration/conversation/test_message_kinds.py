@@ -98,6 +98,7 @@ async def test_the_conversation_shows_a_file_but_never_its_key(
         "name": "garden.jpg",
         "size": 48_213,
         "content_type": "image/jpeg",
+        "available": True,
     }
     assert KEY not in response.text
 

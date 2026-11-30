@@ -96,6 +96,7 @@ async def test_bruno_sends_a_photo_and_both_sides_see_it(
         "name": "garden.jpg",
         "size": len(data),
         "content_type": "image/jpeg",
+        "available": True,
     }
     assert key not in response.text
     for who in (ANA, BRUNO):

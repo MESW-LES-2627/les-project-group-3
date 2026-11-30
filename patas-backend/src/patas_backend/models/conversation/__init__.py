@@ -5,7 +5,11 @@ from patas_backend.models.conversation.chat_file import (
     MAX_PHOTO_SIDE,
     ChatFile,
 )
-from patas_backend.models.conversation.errors import InvalidFile, InvalidMessage
+from patas_backend.models.conversation.errors import (
+    FilesClosed,
+    InvalidFile,
+    InvalidMessage,
+)
 from patas_backend.models.conversation.events import MessagePosted
 from patas_backend.models.conversation.message import MAX_MESSAGE_LENGTH, Message
 from patas_backend.models.conversation.message_notice import MessageNotice
@@ -19,6 +23,7 @@ __all__ = [
     "MAX_PHOTO_SIDE",
     "Attachment",
     "ChatFile",
+    "FilesClosed",
     "InvalidFile",
     "InvalidMessage",
     "Message",
