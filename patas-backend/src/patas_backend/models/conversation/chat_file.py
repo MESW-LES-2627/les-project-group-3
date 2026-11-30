@@ -1,4 +1,5 @@
 import io
+import struct
 import unicodedata
 import warnings
 from dataclasses import dataclass
@@ -12,9 +13,11 @@ from patas_backend.models.conversation.errors import InvalidFile
 # Placeholders until the team agrees (ADR 0030).
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_PHOTO_SIDE = 2048
-# A small file can open into a huge image (a "decompression bomb"): refuse it
-# before its pixels are loaded.
-MAX_PHOTO_PIXELS = 40_000_000
+# A small file can open into a huge image (a "decompression bomb"): refuse it before
+# its pixels are loaded. The browser never sends more than 2048 px a side (about 4
+# million pixels); this leaves room for a photo sent without it, and keeps one
+# redraw well within the backend's memory.
+MAX_PHOTO_PIXELS = 24_000_000
 MAX_FILE_NAME = 120
 PHOTO_QUALITY = 85
 _PHOTO_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
@@ -82,18 +85,32 @@ def _redrawn_photo(data: bytes) -> bytes:
                 width, height = image.size  # read from the header, nothing loaded
                 if width * height > MAX_PHOTO_PIXELS:
                     raise InvalidFile("the photo is too large")
+                # A JPEG can decode straight at a fraction of its size.
+                image.draft("RGB", (MAX_PHOTO_SIDE, MAX_PHOTO_SIDE))
                 # A phone stores the pixels sideways plus an EXIF "turn me": the
-                # EXIF goes, so turn the pixels now.
-                upright = ImageOps.exif_transpose(image)
-                flat = _on_white(upright)
-                flat.thumbnail((MAX_PHOTO_SIDE, MAX_PHOTO_SIDE))
+                # EXIF goes, so turn the pixels now. Turned and shrunk in place,
+                # before anything else, so only one full-size copy is ever held.
+                ImageOps.exif_transpose(image, in_place=True)
+                image.thumbnail((MAX_PHOTO_SIDE, MAX_PHOTO_SIDE))
+                flat = _on_white(image)
+                # Only the pixels: a comment or any other text the file carried
+                # would otherwise be written into the new JPEG. No exif= argument
+                # either: the new JPEG has no EXIF at all.
+                flat.info = {}
                 out = io.BytesIO()
-                # No exif= argument: the new JPEG has no EXIF at all.
                 flat.save(out, "JPEG", quality=PHOTO_QUALITY)
                 return out.getvalue()
+    except InvalidFile:
+        raise
     except (
         UnidentifiedImageError,
         OSError,
+        # Pillow refuses some broken or crafted files with these too (a text chunk
+        # that decompresses too far, a broken PNG): never a server error.
+        ValueError,
+        SyntaxError,
+        EOFError,
+        struct.error,
         Image.DecompressionBombError,
         Image.DecompressionBombWarning,
     ) as error:

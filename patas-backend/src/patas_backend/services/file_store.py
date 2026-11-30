@@ -4,9 +4,20 @@ import asyncio
 from typing import Protocol
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from patas_backend.config import Settings
+
+# A file is kept while the request's rows are locked (ConversationService.share): a
+# hanging R2 must not hold declines and messages of that animal for minutes, as
+# botocore's defaults would (60 s, up to 5 attempts).
+_GIVE_UP_QUICKLY = Config(
+    connect_timeout=5,
+    read_timeout=15,
+    # One try and one retry in all.
+    retries={"total_max_attempts": 2, "mode": "standard"},
+)
 
 
 class FilesUnavailable(Exception):
@@ -46,6 +57,7 @@ class R2FileStore:
             region_name="auto",
             aws_access_key_id=settings.aws_access_key_id or None,
             aws_secret_access_key=settings.aws_secret_access_key or None,
+            config=_GIVE_UP_QUICKLY,
         )
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:

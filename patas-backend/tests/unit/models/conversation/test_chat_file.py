@@ -2,9 +2,11 @@
 anyone can see it. Images are built in memory with Pillow."""
 
 import io
+import random
 
 import pytest
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
 from patas_backend.models.conversation import (
     MAX_FILE_BYTES,
@@ -174,3 +176,68 @@ def test_a_document_name_is_cleaned(sent: str, kept: str) -> None:
 )
 def test_a_photo_name_ends_in_jpg(sent: str, kept: str) -> None:
     assert ChatFile.from_upload(_photo(), sent).name == kept
+
+
+# Final review: crafted or broken images are refused, never a server error, and a
+# redrawn photo keeps nothing of the original but its pixels.
+
+
+def test_a_png_with_a_huge_text_chunk_is_refused() -> None:
+    # A few kB on disk; its text chunk decompresses to 2 MB (Pillow refuses > 1 MB).
+    info = PngInfo()
+    info.add_text("note", "a" * 2_000_000, zip=True)
+    out = io.BytesIO()
+    Image.new("RGB", (10, 10)).save(out, "PNG", pnginfo=info)
+    assert len(out.getvalue()) < 100_000
+
+    with pytest.raises(InvalidFile):
+        ChatFile.from_upload(out.getvalue(), "note.png")
+
+
+def test_a_png_cut_after_its_first_data_chunk_is_refused() -> None:
+    # Noise does not compress, so Pillow writes it in several data chunks.
+    noise = Image.frombytes(
+        "RGB", (300, 300), random.Random(7).randbytes(300 * 300 * 3)
+    )
+    out = io.BytesIO()
+    noise.save(out, "PNG")
+    data = out.getvalue()
+    first = data.index(b"IDAT") - 4  # the chunk starts with its 4-byte length
+    length = int.from_bytes(data[first : first + 4], "big")
+    end_of_first = first + 12 + length
+    assert data.find(b"IDAT", end_of_first) != -1  # the test image has a second one
+
+    with pytest.raises(InvalidFile):
+        ChatFile.from_upload(data[:end_of_first], "cut.png")
+
+
+@pytest.mark.parametrize("image_format", ["JPEG", "PNG"])
+def test_a_comment_in_the_photo_is_not_kept(image_format: str) -> None:
+    out = io.BytesIO()
+    if image_format == "JPEG":
+        Image.new("RGB", (40, 30), "red").save(out, "JPEG", comment=b"Rua X, 12")
+    else:
+        info = PngInfo()
+        info.add_text("comment", "Rua X, 12")
+        Image.new("RGB", (40, 30), "red").save(out, "PNG", pnginfo=info)
+    assert b"Rua X, 12" in out.getvalue()
+
+    kept = ChatFile.from_upload(out.getvalue(), "home.jpg")
+
+    assert b"Rua X, 12" not in kept.data
+    assert "comment" not in _opened(kept.data).info
+
+
+def test_a_photo_over_24_million_pixels_is_refused() -> None:
+    sent = _photo(size=(6000, 4001), image_format="PNG", mode="L")
+
+    with pytest.raises(InvalidFile):
+        ChatFile.from_upload(sent, "big.png")
+
+
+def test_a_photo_of_24_million_pixels_is_kept_and_shrunk() -> None:
+    sent = _photo(size=(6000, 4000), image_format="PNG", mode="L")
+
+    kept = ChatFile.from_upload(sent, "big.png")
+
+    assert _opened(kept.data).size == (MAX_PHOTO_SIDE, 1365)
