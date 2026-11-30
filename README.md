@@ -184,7 +184,7 @@ handoff automatically.
 
 The application cannot make anyone an admin, on purpose: `is_platform_admin` in
 `patas.users` is set only by `patas-backend/scripts/make_admin.py`, run by someone
-with access to the database ([ADR 0030](docs/architecture/adr/0030-granting-platform-admin.md)).
+with access to the database ([ADR 0031](docs/architecture/adr/0031-granting-platform-admin.md)).
 The command does not create accounts, and it is safe to run again. Add `--revoke`
 before the email to make the person a regular user again.
 

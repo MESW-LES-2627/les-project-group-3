@@ -7,7 +7,7 @@
 | **Scope** | F1 (authentication), vertical prototype |
 | **Related** | [AuthenticationResearch](../../research/AuthenticationResearch.md), [VerticalPrototypeSpec](../../iterations/0/VerticalPrototypeSpec.md) |
 
-> **Amended by [0030-granting-platform-admin](0030-granting-platform-admin.md):** how
+> **Amended by [0031-granting-platform-admin](0031-granting-platform-admin.md):** how
 > `is_platform_admin` is set (an operator command, never the API or the token).
 
 ## Context

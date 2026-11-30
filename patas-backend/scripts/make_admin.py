@@ -1,5 +1,5 @@
 """Make an existing user a platform admin, or a regular user again with --revoke.
-The API cannot do this, on purpose (ADR 0030): only someone with access to the
+The API cannot do this, on purpose (ADR 0031): only someone with access to the
 database can. Usage, with the stack running:
 
     docker compose exec backend python scripts/make_admin.py [--revoke] <email>

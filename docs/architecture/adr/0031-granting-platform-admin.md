@@ -1,4 +1,4 @@
-# ADR 0030: Granting platform admin rights
+# ADR 0031: Granting platform admin rights
 
 | | |
 | :-- | :-- |
