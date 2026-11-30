@@ -98,19 +98,20 @@ Each application has exactly **one conversation**. There are no free direct mess
 * **Lifetime:** opens when the application is accepted (D8); becomes read-only when the application reaches a final state (`Adopted`, `Declined`, `Withdrawn`, `Closed`).
 * **Message kinds:**
   * *Text*
-  * *Photo* (see [section 7](#7-photos))
+  * *Photo or PDF document* (see [section 7](#7-photos-and-documents))
   * *Request card*: sent by the owner with one tap, answered by the applicant. Initial set: "Send photos of your home", "Send photos of your other pets", "Propose a time to meet" (date, time and place).
   * *System message*: Matchmaker profile card at the start, status changes, handover confirmations.
 * **Guidelines panel** next to the chat, advisory only, never blocking: suggested questions for the owner (who lives in the home, outdoor space, hours alone, experience), safety tips (meet in a public place first) and the platform rule that **adoption is not a sale**.
 * **Report** on any message, handled by moderation (A7).
 * **Contact details are never shown by the platform.** Everything needed happens in the conversation.
-* **Built so far (US-21, ADR 0029):** text messages only. Photos (US-22), request cards (US-23) and system messages do not exist yet; the status shows in the page's header.
+* **Built so far (US-21, ADR 0029; US-22, ADR 0030):** text, photos and PDF documents. Request cards (US-23) and system messages do not exist yet; the status shows in the page's header.
 
-## 7. Photos
+## 7. Photos and documents
 
-* Visible **only to the two participants** of the conversation. No public URLs: files are served after an authorization check or through short-lived signed links.
-* On upload: allowed types JPEG, PNG and WebP; size limit; the image is re-encoded and **EXIF metadata is removed** (phone photos carry GPS coordinates, which would reveal the applicant's address).
-* Kept for a limited time after the application closes (D6), then deleted (GDPR data minimisation).
+* Visible **only to the two participants** of the conversation. No public URLs: files are served by Patas after an authorization check (ADR 0030).
+* On upload: allowed types JPEG, PNG, WebP and **PDF**; at most 4 MB; a photo is re-encoded and **EXIF metadata is removed** (phone photos carry GPS coordinates, which would reveal the applicant's address); a PDF is kept as it is.
+* When the application ends without an adoption, its files no longer open for either side; after an adoption they stay (the new owner keeps the vaccination record).
+* Kept for a limited time after the application closes (D6), then deleted (GDPR data minimisation) (not built yet: files are blocked, not deleted).
 * Stored in the same storage as the animal photos (storage ADR, iteration 2).
 
 ## 8. Handover
