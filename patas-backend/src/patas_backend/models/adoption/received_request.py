@@ -9,11 +9,13 @@ from patas_backend.models.adoption.status import ApplicationStatus
 
 @dataclass(frozen=True)
 class ReceivedRequest:
-    """One request received by the animal's owner, with its saved profile."""
+    """One request received by the animal's owner, with its saved profile and the
+    animal's name and photo."""
 
     id: UUID
     animal_id: UUID
     animal_name: str
+    animal_photo_url: str | None
     applicant_id: UUID
     applicant_name: str
     applicant_username: str
