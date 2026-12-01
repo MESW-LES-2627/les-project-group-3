@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -9,7 +10,10 @@ from patas_backend.models.compatibility import (
     CompatibilityResult,
     strategy_for,
 )
-from patas_backend.models.matchmaker_profile import MatchmakerProfileRepository
+from patas_backend.models.matchmaker_profile import (
+    MatchmakerProfile,
+    MatchmakerProfileRepository,
+)
 from patas_backend.models.matchmaker_swipe import (
     AlreadySwiped,
     MatchmakerSwipe,
@@ -33,14 +37,26 @@ class SwipeAnimal:
     requested: bool = False
 
 
-def _fit_rank(result: SwipeAnimal) -> tuple[bool, int, str]:
-    if result.fit is None:
-        return False, 0, str(result.animal.id)
-    return (
-        not result.fit.is_compatible,
-        -result.fit.score,
-        str(result.animal.id),
-    )
+type SwipeRank = tuple[bool, int, bool, str]
+
+
+def rank_for(adopter: MatchmakerProfile) -> Callable[[SwipeAnimal], SwipeRank]:
+    """The sort key for one adopter: best fit first. The district only breaks a
+    tie between equal fits (US-29), so it never lifts a worse fit; the id keeps
+    the order stable."""
+
+    def rank(result: SwipeAnimal) -> SwipeRank:
+        far = not adopter.is_near(result.animal.district)
+        if result.fit is None:
+            return False, 0, far, str(result.animal.id)
+        return (
+            not result.fit.is_compatible,
+            -result.fit.score,
+            far,
+            str(result.animal.id),
+        )
+
+    return rank
 
 
 class MatchmakerSwipeService:
@@ -63,7 +79,7 @@ class MatchmakerSwipeService:
             SwipeAnimal(animal, strategy.evaluate(profile, animal.match_profile()))
             for animal in sample
         ]
-        ranked.sort(key=_fit_rank)
+        ranked.sort(key=rank_for(profile))
         return ranked[:FEED_SIZE]
 
     async def list_saved(self, user: User) -> list[SwipeAnimal]:
@@ -83,7 +99,7 @@ class MatchmakerSwipeService:
             )
             for animal, requested in saved
         ]
-        ranked.sort(key=_fit_rank)
+        ranked.sort(key=rank_for(profile))
         return ranked
 
     async def record_swipe(

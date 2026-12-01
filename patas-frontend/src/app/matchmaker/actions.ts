@@ -5,7 +5,7 @@ import {
   saveMatchmakerProfile,
 } from "@/lib/matchmaker-api";
 import {
-  isMatchmakerAnswers,
+  isMatchmakerProfile,
   type DeleteOutcome,
   type SaveOutcome,
 } from "@/lib/matchmaker-profile";
@@ -29,12 +29,12 @@ const UUID_PATTERN =
 // A Server Action is a public endpoint, so the answers are checked again here even
 // though the form only sends complete ones. The backend checks them a third time.
 export async function saveProfileAction(
-  answers: unknown,
+  profile: unknown,
 ): Promise<SaveOutcome> {
-  if (!isMatchmakerAnswers(answers)) {
+  if (!isMatchmakerProfile(profile)) {
     return { ok: false, error: "Please answer every question before saving." };
   }
-  return saveMatchmakerProfile(answers);
+  return saveMatchmakerProfile(profile);
 }
 
 export async function deleteProfileAction(): Promise<DeleteOutcome> {

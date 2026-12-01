@@ -6,6 +6,7 @@ import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from patas_backend.models.animal import District
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile import (
     HousingType,
@@ -122,6 +123,21 @@ async def test_saving_again_replaces_the_answers_and_keeps_one_profile(
 
     assert await _get(session_factory, carla) == changed
     assert await _count(session_factory) == 1
+
+
+async def test_the_district_is_stored_and_cleared_by_a_save_without_one(
+    session_factory: Factory, carla: UUID
+) -> None:
+    with_district = _profile(carla, district=District.PORTO)
+    await _save(session_factory, with_district)
+    assert await _get(session_factory, carla) == with_district
+
+    # A save replaces every answer, so leaving the district out clears it.
+    await _save(session_factory, _profile(carla))
+
+    stored = await _get(session_factory, carla)
+    assert stored is not None
+    assert stored.district is None
 
 
 async def test_saving_again_refreshes_updated_at(
