@@ -37,7 +37,7 @@ seven answers only.
 4. **Ordering stays within the sample.** The feed still ranks a random sample of up
    to 100 animals (ADR 0026 decision 1); the SQL does not prefer the adopter's
    district. ADR 0026 is unchanged.
-5. **The district is optional, and a save replaces it too.** Migration `0015` adds a
+5. **The district is optional, and a save replaces it too.** Migration `0016` adds a
    nullable `district` column to `patas.matchmaker_profiles`. In
    `PUT /me/matchmaker-profile` the `district` is a district or null, and leaving it
    out saves null, because a `PUT` replaces the whole profile (ADR 0008 decision 8).
@@ -76,3 +76,5 @@ seven answers only.
   ranked like one in Madeira.
 * (−) The backend and frontend must be deployed together: the frontend rejects a
   profile response without `district`.
+* (−) Migration `0016` is also used by US-32 (#124). Whichever of the two merges
+  second renumbers its revision to `0017` and its `down_revision` to `0016`.

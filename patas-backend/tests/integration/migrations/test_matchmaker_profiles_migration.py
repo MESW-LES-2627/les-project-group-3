@@ -180,17 +180,17 @@ async def test_rejects_an_unknown_district(engine: AsyncEngine, user_id: UUID) -
             )
 
 
-async def test_downgrading_0015_drops_the_column_and_keeps_the_type(
+async def test_downgrading_0016_drops_the_column_and_keeps_the_type(
     scratch_database: tuple[Config, str],
 ) -> None:
     config, url = scratch_database
     await asyncio.to_thread(command.upgrade, config, "head")
     engine = create_async_engine(url)
     async with engine.connect() as conn:
-        # Without this, a missing 0015 would make the downgrade a silent no-op.
+        # Without this, a missing 0016 would make the downgrade a silent no-op.
         at_head = (await conn.execute(_DISTRICT_COLUMN)).one_or_none()
     assert at_head is not None
-    await asyncio.to_thread(command.downgrade, config, "0014")
+    await asyncio.to_thread(command.downgrade, config, "0015")
     async with engine.connect() as conn:
         column = (await conn.execute(_DISTRICT_COLUMN)).one_or_none()
         kind = await conn.scalar(text("SELECT to_regtype('patas.district')"))
