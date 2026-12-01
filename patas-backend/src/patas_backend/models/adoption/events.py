@@ -10,6 +10,12 @@ class ApplicationEvent(DomainEvent):
     animal_id: UUID
 
 
+# A new request, for the owner to answer.
+@dataclass(frozen=True)
+class ApplicationSubmitted(ApplicationEvent):
+    pass
+
+
 @dataclass(frozen=True)
 class ApplicationAccepted(ApplicationEvent):
     pass
