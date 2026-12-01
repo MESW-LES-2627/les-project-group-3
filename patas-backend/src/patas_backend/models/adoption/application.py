@@ -11,7 +11,7 @@ from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.profile_snapshot import ProfileSnapshot
 from patas_backend.models.adoption.state import STATES, ApplicationState
 from patas_backend.models.adoption.status import ApplicationStatus
-from patas_backend.models.conversation import Message
+from patas_backend.models.conversation import Attachment, Message
 from patas_backend.models.events import DomainEvent
 
 MAX_NOTE_LENGTH = 1000
@@ -139,6 +139,21 @@ class AdoptionApplication:
                 "Only the owner or the applicant can write in the conversation"
             )
         return self._state.post_message(self, by_user_id, body, at)
+
+    def share_file(
+        self, by_user_id: UUID, attachment: Attachment, at: datetime
+    ) -> Message:
+        """US-22: one side sends a photo or a document. Only while accepted."""
+        if not self.is_participant(by_user_id):
+            raise ApplicationUnauthorized(
+                "Only the owner or the applicant can send a file in the conversation"
+            )
+        return self._state.share_file(self, by_user_id, attachment, at)
+
+    @property
+    def files_open(self) -> bool:
+        """US-22: whether the files of the conversation can be opened now."""
+        return self._state.files_open
 
     def is_participant(self, user_id: UUID) -> bool:
         """The owner and the applicant are the only two sides of a request."""

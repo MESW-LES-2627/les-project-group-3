@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import {
   loadMessagesAction,
+  sendFileAction,
   sendMessageAction,
   setHandoverItemAction,
 } from "@/app/requests/actions";
@@ -102,11 +103,15 @@ async function ConversationContent({ params }: Props) {
       {messages === null ? null : messages.kind === "ok" ? (
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-0">
           <ChatThread
+            // A new status mounts a fresh chat from the refreshed messages, so a
+            // file closed by the request ending shows as no longer available.
+            key={request.status}
             applicationId={request.id}
             myId={session.user.id}
             initialMessages={messages.messages}
             canSend={canSend(request.status)}
             send={sendMessageAction}
+            sendFile={sendFileAction}
             loadAfter={loadMessagesAction}
           />
           {checklist ? (
