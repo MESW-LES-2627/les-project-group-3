@@ -2,7 +2,7 @@ from uuid import UUID
 
 import pytest
 
-from patas_backend.models.animal import AnimalSize
+from patas_backend.models.animal import AnimalSize, District
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile import (
     HousingType,
@@ -95,3 +95,34 @@ def test_more_room_at_home_never_offers_less_space() -> None:
     offered = [_profile(housing=h).space_offered for h in HousingType]
 
     assert offered == sorted(offered, key=list(AnimalSize).index)
+
+
+def test_a_profile_without_a_district_has_none() -> None:
+    assert _profile().district is None
+
+
+@pytest.mark.parametrize("district", District)
+def test_any_district_can_be_saved(district: District) -> None:
+    assert _profile(district=district.value).district is district
+
+
+def test_an_unknown_district_is_rejected() -> None:
+    with pytest.raises(InvalidMatchmakerProfile, match="district"):
+        _profile(district="atlantis")
+
+
+@pytest.mark.parametrize(
+    ("mine", "animals", "near"),
+    [
+        (District.PORTO, District.PORTO, True),
+        (District.PORTO, District.LISBOA, False),
+        (District.PORTO, None, False),
+        (None, District.PORTO, False),
+        # Two unknowns are not the same place.
+        (None, None, False),
+    ],
+)
+def test_an_animal_is_near_only_in_the_adopters_own_district(
+    mine: District | None, animals: District | None, near: bool
+) -> None:
+    assert _profile(district=mine).is_near(animals) is near

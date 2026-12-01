@@ -1,11 +1,14 @@
+import asyncio
 from uuid import UUID
 
 import pytest
 import pytest_asyncio
+from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from alembic import command
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile import HousingType
 
@@ -148,3 +151,50 @@ async def test_database_enums_match_the_domain_scales(
             text(f"SELECT enum_range(NULL::patas.{database_type})::text[]")
         )
     assert values == [member.value for member in scale]
+
+
+_DISTRICT_COLUMN = text(
+    "SELECT is_nullable, udt_schema, udt_name FROM information_schema.columns "
+    "WHERE table_schema = 'patas' AND table_name = 'matchmaker_profiles' "
+    "AND column_name = 'district'"
+)
+
+
+async def test_the_district_is_optional_and_shares_the_animals_type(
+    engine: AsyncEngine,
+) -> None:
+    # A profile saved before US-29 has none, so the column must allow NULL.
+    async with engine.connect() as conn:
+        row = (await conn.execute(_DISTRICT_COLUMN)).one()
+    assert (row.is_nullable, row.udt_schema, row.udt_name) == (
+        "YES", "patas", "district",
+    )  # fmt: skip
+
+
+async def test_rejects_an_unknown_district(engine: AsyncEngine, user_id: UUID) -> None:
+    await _insert_profile(engine)
+    with pytest.raises(DBAPIError, match="invalid input value for enum"):
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("UPDATE patas.matchmaker_profiles SET district = 'atlantis'")
+            )
+
+
+async def test_downgrading_0015_drops_the_column_and_keeps_the_type(
+    scratch_database: tuple[Config, str],
+) -> None:
+    config, url = scratch_database
+    await asyncio.to_thread(command.upgrade, config, "head")
+    engine = create_async_engine(url)
+    async with engine.connect() as conn:
+        # Without this, a missing 0015 would make the downgrade a silent no-op.
+        at_head = (await conn.execute(_DISTRICT_COLUMN)).one_or_none()
+    assert at_head is not None
+    await asyncio.to_thread(command.downgrade, config, "0014")
+    async with engine.connect() as conn:
+        column = (await conn.execute(_DISTRICT_COLUMN)).one_or_none()
+        kind = await conn.scalar(text("SELECT to_regtype('patas.district')"))
+    await engine.dispose()
+    assert column is None
+    # The animals still use it.
+    assert kind is not None
