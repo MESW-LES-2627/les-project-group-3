@@ -7,6 +7,11 @@
 | **Scope** | US-08 frontend: the `/matchmaker` page and its form |
 | **Related** | [0005-fetch-animal-data](0005-fetch-animal-data.md), [0007-ui-improvements](0007-ui-improvements.md), [0008-matchmaker-profile](0008-matchmaker-profile.md) |
 
+> **Amended by [0033-district-in-the-matchmaker](0033-district-in-the-matchmaker.md):**
+> decisions 5 and 9 cover the seven answers. The optional district select starts on
+> "Not specified", is not required, and is labelled private, because no owner ever
+> sees it (decisions 5 and 7).
+
 ## Context
 
 The Matchmaker profile page is the first form in the frontend that needs live

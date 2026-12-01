@@ -143,7 +143,8 @@ def test_size_is_exposed_but_never_used_to_guess_the_space_needed() -> None:
 
 
 def test_every_adopter_answer_has_an_animal_counterpart() -> None:
-    answers = {f.name for f in fields(MatchmakerProfile)} - {"user_id"}
+    # The district is never scored: it only orders a loose match (US-29).
+    answers = {f.name for f in fields(MatchmakerProfile)} - {"user_id", "district"}
 
     assert set(COUNTERPART) == answers
     assert set(COUNTERPART.values()) <= {f.name for f in fields(AnimalMatchProfile)}

@@ -160,6 +160,8 @@ class AnimalResponse(BaseModel):
     special_care_notes: str | None
     other_details: str | None
     photo_urls: list[str]
+    # The first photo, for lists that show one (ADR 0032).
+    photo_url: str | None
     match_profile: AnimalMatchProfileResponse
 
     @classmethod
@@ -192,6 +194,7 @@ class AnimalResponse(BaseModel):
             special_care_notes=animal.special_care_notes,
             other_details=animal.other_details,
             photo_urls=animal.photo_urls,
+            photo_url=animal.cover_photo_url,
             match_profile=AnimalMatchProfileResponse.from_domain(
                 animal.match_profile()
             ),

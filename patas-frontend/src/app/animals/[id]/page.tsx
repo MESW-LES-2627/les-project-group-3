@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +9,7 @@ import { AdoptionSection } from "@/components/adoption/adoption-section";
 import { FitSection } from "@/components/compatibility/fit-section";
 import { animalStatusLabel } from "@/lib/adoption-status";
 import { districtLabel } from "@/lib/animal-profile";
+import { auth } from "@/lib/auth";
 import { backendUrl } from "@/lib/backend";
 import { personLabel } from "@/lib/username";
 
@@ -66,6 +68,35 @@ async function getAnimal(id: string): Promise<Animal | null> {
   return (await response.json()) as Animal;
 }
 
+// An unpublished animal is hidden from everyone but its owner, who still opens
+// it from My animals or a request (ADR 0032).
+async function getOwnAnimal(id: string): Promise<Animal | null> {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  if (!session) {
+    return null;
+  }
+  const { token } = await auth.api.getToken({ headers: requestHeaders });
+  const response = await fetch(
+    `${backendUrl()}/me/animals/${encodeURIComponent(id)}`,
+    { cache: "no-store", headers: { Authorization: `Bearer ${token}` } },
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(`Unable to load animal: backend returned ${response.status}`);
+  }
+
+  return (await response.json()) as Animal;
+}
+
+async function findAnimal(id: string): Promise<Animal | null> {
+  return (await getAnimal(id)) ?? (await getOwnAnimal(id));
+}
+
 function formatValue(value: string): string {
   return value.replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase());
 }
@@ -118,7 +149,7 @@ function TextDetail({ title, value }: { title: string; value: string | null }) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   try {
-    const animal = await getAnimal(id);
+    const animal = await findAnimal(id);
     return {
       title: animal ? `${animal.name} | Patas` : "Animal Not Found | Patas",
     };
@@ -131,7 +162,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function AnimalDetail({ params }: Props) {
   const { id } = await params;
-  const animal = await getAnimal(id);
+  const animal = await findAnimal(id);
 
   if (!animal) {
     notFound();
@@ -139,6 +170,16 @@ async function AnimalDetail({ params }: Props) {
 
   return (
     <section className="rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
+      {animal.adoption_status === "unavailable" && (
+        <p className="mb-6 rounded-xl bg-muted/10 px-4 py-3 text-sm text-muted">
+          Only you can see this page: {animal.name} is not visible in the
+          catalog. Republish it from{" "}
+          <Link href="/animals/mine" className="font-semibold text-forest underline">
+            My animals
+          </Link>{" "}
+          to show it again.
+        </p>
+      )}
       {animal.photo_urls.length > 0 && (
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {animal.photo_urls.map((url, index) => (

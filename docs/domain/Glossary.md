@@ -26,7 +26,9 @@ the adoption flow is in [AdoptionPipeline](AdoptionPipeline.md).
 ## Matchmaker
 - **Matchmaker:** suggests animals from a lifestyle quiz.
 - **Matchmaker Profile:** a user's saved quiz answers, including household (children, dogs,
-  cats). Visitors' answers are kept only for the session.
+  cats), and an optional district that puts nearby animals first among equal fits in a
+  loose match. The district is never shown to others. Visitors' answers are kept only for
+  the session.
 - **Compatibility Score:** how well an animal fits a Matchmaker Profile, with the reasons.
 
 ## Adoption

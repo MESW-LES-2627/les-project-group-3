@@ -7,6 +7,11 @@
 | **Scope** | US-08 (save my Matchmaker profile); the scales shared with US-07 |
 | **Related** | [0001-authentication](0001-authentication.md) §7, [0004-animal-aggregate](0004-animal-aggregate.md), [0006-application-services](0006-application-services.md), [MatchingAlgorithms](../../research/MatchingAlgorithms.md), [Glossary](../../domain/Glossary.md) |
 
+> **Amended by [0033-district-in-the-matchmaker](0033-district-in-the-matchmaker.md):**
+> every answer but the district is required (decision 2); the district is an
+> optional, nullable column (decision 4); `PUT` without it saves none, and the
+> response is the seven answers plus `district`, null when unset (decision 8).
+
 ## Context
 
 A registered user saves their home and lifestyle once, so the platform can later

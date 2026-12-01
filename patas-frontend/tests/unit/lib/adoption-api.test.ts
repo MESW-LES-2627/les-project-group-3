@@ -28,6 +28,7 @@ const application = {
 const sentRequest = {
   ...application,
   animal_name: "Bolt",
+  animal_photo_url: null,
   owner_note: null,
   handover_checked: [],
   accepted_at: null,
@@ -38,6 +39,7 @@ const receivedRequest = {
   id: ID,
   animal_id: ID,
   animal_name: "Bolt",
+  animal_photo_url: null,
   applicant_name: "Bruno",
   applicant_username: "bruno",
   status: "open",

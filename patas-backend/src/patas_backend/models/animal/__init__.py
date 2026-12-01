@@ -4,6 +4,7 @@ from patas_backend.models.animal.animal import (
     AnimalUnauthorized,
     InvalidAnimal,
     InvalidAnimalTransition,
+    cover_photo,
 )
 from patas_backend.models.animal.catalog_filter import CatalogFilter
 from patas_backend.models.animal.catalog_page import CatalogPage
@@ -38,6 +39,7 @@ __all__ = [
     "FirstTimeOwnerSuitability",
     "InvalidAnimal",
     "InvalidAnimalTransition",
+    "cover_photo",
     "NeuteredStatus",
     "Species",
 ]

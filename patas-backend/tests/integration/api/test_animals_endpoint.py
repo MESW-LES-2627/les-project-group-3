@@ -75,6 +75,7 @@ async def test_catalog_is_public_and_lists_published_animals(
             "special_care_notes": None,
             "other_details": None,
             "photo_urls": [],
+            "photo_url": None,
             "match_profile": {
                 "activity": None,
                 "max_time_alone": None,

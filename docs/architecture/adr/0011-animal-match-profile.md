@@ -15,6 +15,11 @@
 > **Amended by [0016-catalog-filters](0016-catalog-filters.md):** the catalog's
 > age-group filter reads the match profile's `life_stage`.
 
+> **Amended by [0033-district-in-the-matchmaker](0033-district-in-the-matchmaker.md):**
+> the adopter's optional `district` has no counterpart in the match profile
+> (decisions 3 and 7): it is never scored, only compared with the animal's own
+> district to order equal fits.
+
 ## Context
 
 The Matchmaker profile (ADR 0008) holds an adopter's answers on shared scales.

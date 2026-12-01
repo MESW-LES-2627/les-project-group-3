@@ -117,6 +117,20 @@ def test_photos_are_kept_when_publishing() -> None:
     assert _publish(photo_urls=photos).photo_urls == photos
 
 
+def test_the_first_photo_stands_for_the_animal_in_lists() -> None:
+    # Not in alphabetical order, so "first" cannot pass for "smallest".
+    photos = [
+        "https://media.example/animals/rex-b.jpg",
+        "https://media.example/animals/rex-a.jpg",
+    ]
+
+    assert _publish(photo_urls=photos).cover_photo_url == photos[0]
+
+
+def test_an_animal_without_photos_has_no_cover_photo() -> None:
+    assert _publish().cover_photo_url is None
+
+
 def test_an_animal_has_at_most_ten_photos() -> None:
     photos = [f"https://media.example/animals/rex-{n}.jpg" for n in range(11)]
 

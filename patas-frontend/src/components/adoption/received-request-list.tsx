@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { AnswerPanel } from "@/components/adoption/answer-panel";
 import { ConfirmHandoverButton } from "@/components/adoption/confirm-handover-button";
 import { OpenConversationLink } from "@/components/adoption/open-conversation-link";
+import { AnimalPhoto } from "@/components/animal/animal-photo";
 import {
   filterByStatus,
   statusFilterOf,
@@ -143,23 +144,33 @@ export function ReceivedRequestList({
               key={request.id}
               className="rounded-2xl border border-line bg-surface p-5 shadow-sm"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xl font-semibold text-forest">
-                  {request.animal_name}
-                </h3>
-                <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
-                  {applicationStatusLabel(request.status)}
-                </span>
+              <div className="flex gap-4">
+                <AnimalPhoto
+                  url={request.animal_photo_url}
+                  name={request.animal_name}
+                  href={`/animals/${request.animal_id}`}
+                  className="size-20 shrink-0 rounded-xl"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xl font-semibold text-forest">
+                      {request.animal_name}
+                    </h3>
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
+                      {applicationStatusLabel(request.status)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted">
+                    Received {DATE.format(new Date(request.created_at))}
+                  </p>
+                  <p className="mt-2 text-sm text-muted">
+                    Requested by{" "}
+                    <span className="font-semibold text-forest">
+                      {personLabel(request.applicant_name, request.applicant_username)}
+                    </span>
+                  </p>
+                </div>
               </div>
-              <p className="mt-1 text-xs text-muted">
-                Received {DATE.format(new Date(request.created_at))}
-              </p>
-              <p className="mt-2 text-sm text-muted">
-                Requested by{" "}
-                <span className="font-semibold text-forest">
-                  {personLabel(request.applicant_name, request.applicant_username)}
-                </span>
-              </p>
 
               <p className="mt-4 text-sm font-medium text-forest">
                 Applicant&apos;s note

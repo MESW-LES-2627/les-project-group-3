@@ -53,6 +53,7 @@ class SwipeAnimalResponse(BaseModel):
     owner_username: str
     name: str
     species: Species
+    photo_url: str | None
     age_in_months: int | None
     district: str | None
     size: str | None
@@ -70,6 +71,7 @@ class SwipeAnimalResponse(BaseModel):
             owner_username=animal.owner_username,
             name=animal.name,
             species=animal.species,
+            photo_url=animal.cover_photo_url,
             age_in_months=animal.age_in_months,
             district=animal.district.value if animal.district is not None else None,
             size=animal.size.value if animal.size is not None else None,

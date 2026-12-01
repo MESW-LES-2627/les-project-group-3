@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 
 from patas_backend.models.adoption import ProfileSnapshot
+from patas_backend.models.animal import District
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile import HousingType, MatchmakerProfile
 
@@ -29,6 +30,8 @@ def _profile() -> MatchmakerProfile:
         has_children=False,
         has_dogs=True,
         has_cats=False,
+        # Saved, yet never copied: the district stays private (US-29).
+        district=District.PORTO,
     )
 
 
