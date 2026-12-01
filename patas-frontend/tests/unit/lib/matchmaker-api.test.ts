@@ -24,9 +24,9 @@ import {
   getMatchmakerProfile,
   saveMatchmakerProfile,
 } from "@/lib/matchmaker-api";
-import type { MatchmakerAnswers } from "@/lib/matchmaker-profile";
+import type { MatchmakerProfile } from "@/lib/matchmaker-profile";
 
-const answers: MatchmakerAnswers = {
+const answers: MatchmakerProfile = {
   housing: "apartment",
   time_away: "half_day",
   activity: "moderate",
@@ -34,6 +34,7 @@ const answers: MatchmakerAnswers = {
   has_children: false,
   has_dogs: true,
   has_cats: false,
+  district: "porto",
 };
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -101,6 +102,12 @@ describe("getMatchmakerProfile", () => {
     await expect(getMatchmakerProfile()).rejects.toThrow("invalid data");
   });
 
+  it("throws when the saved district is not one it knows", async () => {
+    answer(200, { ...answers, district: "narnia" });
+
+    await expect(getMatchmakerProfile()).rejects.toThrow("invalid data");
+  });
+
   it("throws when the network fails", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
 
@@ -124,6 +131,18 @@ describe("saveMatchmakerProfile", () => {
     expect(new Headers(init?.headers).get("Content-Type")).toBe(
       "application/json",
     );
+  });
+
+  it("sends an unset district as null, so saving clears a district saved before", async () => {
+    const withoutDistrict = { ...answers, district: null };
+    answer(200, withoutDistrict);
+
+    expect(await saveMatchmakerProfile(withoutDistrict)).toEqual({
+      ok: true,
+      answers: withoutDistrict,
+    });
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ district: null });
   });
 
   it("shows the rule the domain refused in its own words", async () => {

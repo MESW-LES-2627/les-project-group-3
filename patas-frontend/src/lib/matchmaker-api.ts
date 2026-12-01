@@ -11,9 +11,9 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { backendUrl } from "@/lib/backend";
 import {
-  isMatchmakerAnswers,
+  isMatchmakerProfile,
   type DeleteOutcome,
-  type MatchmakerAnswers,
+  type MatchmakerProfile,
   type SaveOutcome,
 } from "@/lib/matchmaker-profile";
 
@@ -35,7 +35,7 @@ export async function bearerToken(): Promise<string> {
 async function callBackend(
   token: string,
   method: "GET" | "PUT" | "DELETE",
-  body?: MatchmakerAnswers,
+  body?: MatchmakerProfile,
 ): Promise<Response | null> {
   try {
     return await fetch(`${backendUrl()}/me/matchmaker-profile`, {
@@ -52,7 +52,7 @@ async function callBackend(
   }
 }
 
-export async function getMatchmakerProfile(): Promise<MatchmakerAnswers | null> {
+export async function getMatchmakerProfile(): Promise<MatchmakerProfile | null> {
   const response = await callBackend(await bearerToken(), "GET");
   if (response === null) {
     throw new Error("Unable to load the Matchmaker profile: service unavailable");
@@ -66,16 +66,16 @@ export async function getMatchmakerProfile(): Promise<MatchmakerAnswers | null> 
     );
   }
   const payload: unknown = await response.json();
-  if (!isMatchmakerAnswers(payload)) {
+  if (!isMatchmakerProfile(payload)) {
     throw new Error("Unable to load the Matchmaker profile: invalid data");
   }
   return payload;
 }
 
 export async function saveMatchmakerProfile(
-  answers: MatchmakerAnswers,
+  profile: MatchmakerProfile,
 ): Promise<SaveOutcome> {
-  const response = await callBackend(await bearerToken(), "PUT", answers);
+  const response = await callBackend(await bearerToken(), "PUT", profile);
   if (response === null) {
     return { ok: false, error: UNAVAILABLE };
   }
@@ -97,7 +97,7 @@ export async function saveMatchmakerProfile(
     };
   }
   const payload: unknown = await response.json();
-  if (!isMatchmakerAnswers(payload)) {
+  if (!isMatchmakerProfile(payload)) {
     return { ok: false, error: "Saving failed (the backend sent invalid data)" };
   }
   return { ok: true, answers: payload };

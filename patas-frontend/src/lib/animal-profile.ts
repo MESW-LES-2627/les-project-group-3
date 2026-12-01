@@ -47,6 +47,12 @@ export const DISTRICT_OPTIONS = [
   { value: "madeira", label: "Madeira" },
 ] as const;
 
+export type District = (typeof DISTRICT_OPTIONS)[number]["value"];
+
+export function isDistrict(value: unknown): value is District {
+  return DISTRICT_OPTIONS.some((option) => option.value === value);
+}
+
 // The match profile's life stages; the labels repeat the backend's thresholds.
 export const AGE_GROUP_OPTIONS = [
   { value: "baby", label: "Baby (< 1 year)" },
