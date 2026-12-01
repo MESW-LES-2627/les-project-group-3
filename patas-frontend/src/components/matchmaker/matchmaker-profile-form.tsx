@@ -251,7 +251,7 @@ export function MatchmakerProfileForm({
                 ))}
               </select>
               <p id={`${districtId}-hint`} className="mt-2 text-sm text-muted">
-                Optional and private: only used to show animals near you first.
+                Optional and private: puts nearby animals first among equally good matches.
               </p>
             </div>
           </div>
