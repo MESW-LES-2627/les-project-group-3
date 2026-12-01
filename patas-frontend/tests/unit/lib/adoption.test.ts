@@ -22,6 +22,7 @@ function sent(status: string, id = "r1"): SentRequest {
     id,
     animal_id: "a1",
     animal_name: "Bolt",
+    animal_photo_url: null,
     status,
     note: "I have a garden",
     owner_note: null,
@@ -48,6 +49,7 @@ function received(concerns: unknown[] = []): Record<string, unknown> {
     id: "r1",
     animal_id: "a1",
     animal_name: "Bolt",
+    animal_photo_url: null,
     applicant_name: "Bruno",
     applicant_username: "bruno",
     status: "open",
@@ -212,6 +214,24 @@ describe("response shape guards", () => {
     expect(isSentRequest({ ...sent("open"), created_at: 5 })).toBe(false);
     expect(isSentRequest(null)).toBe(false);
     expect(isSentRequest("open")).toBe(false);
+  });
+
+  it("needs the animal's photo on both lists, as a URL or null (US-30)", () => {
+    const photo = "https://photos.example.com/bolt.jpg";
+    expect(isSentRequest({ ...sent("open"), animal_photo_url: photo })).toBe(true);
+    expect(isReceivedRequest({ ...received(), animal_photo_url: photo })).toBe(
+      true,
+    );
+    expect(isSentRequest({ ...sent("open"), animal_photo_url: 5 })).toBe(false);
+    expect(isReceivedRequest({ ...received(), animal_photo_url: [photo] })).toBe(
+      false,
+    );
+    const sentWithout: Record<string, unknown> = { ...sent("open") };
+    delete sentWithout.animal_photo_url;
+    expect(isSentRequest(sentWithout)).toBe(false);
+    const receivedWithout = received();
+    delete receivedWithout.animal_photo_url;
+    expect(isReceivedRequest(receivedWithout)).toBe(false);
   });
 
   it("needs the list of ticked checklist items, as strings", () => {

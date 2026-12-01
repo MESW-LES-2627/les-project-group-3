@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { RequestForm } from "@/components/adoption/request-form";
+import { AnimalPhoto } from "@/components/animal/animal-photo";
 import { districtLabel } from "@/lib/animal-profile";
 import type { RequestOutcome } from "@/lib/adoption";
 import { personLabel } from "@/lib/username";
@@ -70,6 +71,12 @@ export function MatchmakerSavedList({ initialAnimals, remove, request }: Props) 
             key={animal.id}
             className="rounded-2xl border border-line bg-surface p-5 shadow-sm"
           >
+            <AnimalPhoto
+              url={animal.photo_url}
+              name={animal.name}
+              href={`/animals/${animal.id}`}
+              className="mb-4 h-48 w-full rounded-xl"
+            />
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-leaf">

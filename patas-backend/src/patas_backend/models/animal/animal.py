@@ -60,6 +60,11 @@ def validate_photo_urls(photo_urls: list[str]) -> list[str]:
     return list(photo_urls)
 
 
+def cover_photo(photo_urls: list[str]) -> str | None:
+    """The photo that stands for the animal wherever it is listed: the first one."""
+    return photo_urls[0] if photo_urls else None
+
+
 def validate_optional_text(value: str | None) -> str | None:
     if value is None:
         return None
@@ -172,6 +177,10 @@ class Animal:
     def is_published(self) -> bool:
         """An animal is published if its adoption status is not unavailable."""
         return self.adoption_status != AdoptionStatus.UNAVAILABLE
+
+    @property
+    def cover_photo_url(self) -> str | None:
+        return cover_photo(self.photo_urls)
 
     def is_owned_by(self, user_id: UUID) -> bool:
         return self.owner_id == user_id
