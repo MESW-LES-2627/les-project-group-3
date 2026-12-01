@@ -24,6 +24,7 @@ from patas_backend.routers import (
 from patas_backend.services.adoption_handlers import register_adoption_handlers
 from patas_backend.services.email import EmailSender, build_email_sender
 from patas_backend.services.events import EventDispatcher
+from patas_backend.services.file_store import FileStore, build_file_store
 from patas_backend.services.live import (
     AblyPublisher,
     LiveAnnouncer,
@@ -40,6 +41,7 @@ def create_app(
     key_provider: JwksKeyProvider | None = None,
     publisher: LivePublisher | None = None,
     email_sender: EmailSender | None = None,
+    file_store: FileStore | None = None,
 ) -> FastAPI:
     """Build the app. `key_provider`, `publisher`, and `email_sender` are seams
     for tests."""
@@ -72,6 +74,7 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.state.email_sender = email_sender or build_email_sender(settings)
+    app.state.file_store = file_store or build_file_store(settings)
     # The one place that decides who reacts to which domain event. A new feature
     # (chat, notifications) registers its handlers here, not in the adoption code.
     dispatcher = EventDispatcher()

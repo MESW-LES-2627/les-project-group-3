@@ -12,7 +12,7 @@ from patas_backend.models.adoption.events import (
 )
 from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.status import ApplicationStatus
-from patas_backend.models.conversation import Message, MessagePosted
+from patas_backend.models.conversation import Attachment, Message, MessagePosted
 
 if TYPE_CHECKING:
     from patas_backend.models.adoption.application import AdoptionApplication
@@ -29,6 +29,10 @@ class ApplicationState:
     """
 
     status: ClassVar[ApplicationStatus]
+    # US-22, rule (b): may the two sides open the files of the conversation?
+    # Closed unless a state opens them: a request that ends without an adoption
+    # must not leave someone's personal documents with the other side.
+    files_open: ClassVar[bool] = False
 
     def accept(
         self, app: "AdoptionApplication", note: str | None, at: datetime
@@ -58,6 +62,15 @@ class ApplicationState:
         self, app: "AdoptionApplication", sender_id: UUID, body: str, at: datetime
     ) -> Message:
         self._refuse("written to")
+
+    def share_file(
+        self,
+        app: "AdoptionApplication",
+        sender_id: UUID,
+        attachment: Attachment,
+        at: datetime,
+    ) -> Message:
+        self._refuse("sent a file")
 
     def _refuse(self, action: str) -> NoReturn:
         raise InvalidTransition(
@@ -112,6 +125,7 @@ class OpenState(_ActiveState):
 
 class AcceptedState(_ActiveState):
     status = S.ACCEPTED
+    files_open = True
 
     def set_handover_item(
         self, app: "AdoptionApplication", item: HandoverItem, checked: bool
@@ -125,6 +139,23 @@ class AcceptedState(_ActiveState):
     ) -> Message:
         message = Message.write(
             application_id=app.id, sender_id=sender_id, body=body, at=at
+        )
+        app._record(
+            MessagePosted(
+                application_id=app.id, message_id=message.id, sender_id=sender_id
+            )
+        )
+        return message
+
+    def share_file(
+        self,
+        app: "AdoptionApplication",
+        sender_id: UUID,
+        attachment: Attachment,
+        at: datetime,
+    ) -> Message:
+        message = Message.share(
+            application_id=app.id, sender_id=sender_id, attachment=attachment, at=at
         )
         app._record(
             MessagePosted(
@@ -169,6 +200,8 @@ class ClosedState(ApplicationState):
 
 class AdoptedState(ApplicationState):
     status = S.ADOPTED
+    # The new owner keeps the vaccination record and the rest of what was sent.
+    files_open = True
 
 
 STATES: dict[ApplicationStatus, ApplicationState] = {

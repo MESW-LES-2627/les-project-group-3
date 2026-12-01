@@ -84,6 +84,19 @@ class Settings(BaseSettings):
     ] = False
 
     @property
+    def files_configured(self) -> bool:
+        """Files in conversations need the keys and the bucket, not the public URL:
+        they are never served from it (ADR 0030)."""
+        return all(
+            (
+                self.aws_access_key_id,
+                self.aws_secret_access_key,
+                self.aws_s3_endpoint_url,
+                self.aws_storage_bucket_name,
+            )
+        )
+
+    @property
     def uploads_configured(self) -> bool:
         """Photo uploads need all of these; a missing one would give broken URLs."""
         return all(

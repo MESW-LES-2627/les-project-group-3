@@ -76,7 +76,7 @@ not need to install Python, `uv`, Node.js, or pnpm on your machine.
 ### Prerequisites
 
 - Docker Engine with the Docker Compose v2 plugin
-- Ports `3000`, `5433`, and `8000` available on your machine
+- Ports `3000`, `5433`, `8000`, and `9090` available on your machine
 
 Run all commands below from the repository root, where `docker-compose.yml` is located.
 
@@ -151,6 +151,12 @@ production secrets.
    The frontend is on port `3000`, the backend API is on port `8000`, and
    PostgreSQL is published on port `5433`.
 
+   Photos and PDFs sent in a conversation are kept in `s3mock`, a local stand-in
+   for Cloudflare R2 that starts with the stack on port `9090`. Its files are lost
+   when the container is removed. To use a real bucket instead, set
+   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_ENDPOINT_URL`, and
+   `AWS_STORAGE_BUCKET_NAME` in `.env`.
+
 ### Demo: publish an animal and see it in the catalog
 
 1. Open <http://localhost:3000>. Visitors land on the public catalog (`/animals`).
@@ -165,6 +171,10 @@ Optional: `pnpm seed:demo` (in `patas-frontend`, with the stack running) fills t
 catalog with sample animals published by three demo users through the application.
 Their password is printed by the script and is for local use only.
 
+It also registers `admin.demo@example.com` (same password, no animals). It is a
+regular user until you make it an admin, see
+[Creating a platform admin](#creating-a-platform-admin).
+
 Then `docker compose exec backend python scripts/seed_applications.py` adds sample
 adoption requests in every state (open, accepted, declined, withdrawn, closed,
 adopted) on top of those animals. It is safe to run again.
@@ -175,6 +185,47 @@ users cannot sign in. It is safe to run again.
 
 `pnpm smoke:auth` (in `patas-frontend`, with the stack running) checks the same
 handoff automatically.
+
+### Creating a platform admin
+
+The application cannot make anyone an admin, on purpose: `is_platform_admin` in
+`patas.users` is set only by `patas-backend/scripts/make_admin.py`, run by someone
+with access to the database ([ADR 0031](docs/architecture/adr/0031-granting-platform-admin.md)).
+The command does not create accounts, and it is safe to run again. Add `--revoke`
+before the email to make the person a regular user again.
+
+1. The person registers in the application and logs in once (for example, opens
+   their profile). That first visit creates their row in `patas.users`.
+2. Make them an admin:
+
+   - **Local (Docker Compose):** from the repository root,
+
+     ```sh
+     docker compose exec backend python scripts/make_admin.py person@example.com
+     ```
+
+     After `pnpm seed:demo`, use `admin.demo@example.com`.
+
+   - **Staging or production:** from `patas-backend`, with the `DATABASE_URL` of
+     that environment's Render service. The deployed backend already uses it, so it
+     has the `postgresql+asyncpg://` prefix the backend needs (a URL copied from the
+     Neon dashboard does not),
+
+     ```sh
+     DATABASE_URL='postgresql+asyncpg://...' uv run python scripts/make_admin.py person@example.com
+     ```
+
+     Check out the branch deployed there first (`staging` or `main`) so the
+     command matches its database schema. Never commit the connection string.
+
+To undo it, run the same command with `--revoke`, for example locally:
+
+```sh
+docker compose exec backend python scripts/make_admin.py --revoke admin.demo@example.com
+```
+
+If the email is not found, the person has not used the application since
+registering: ask them to log in once and run the command again.
 
 ### Applying migrations after updates
 
