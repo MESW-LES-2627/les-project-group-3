@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -6,14 +7,19 @@ import { FormSkeleton } from "@/components/matchmaker/form-skeleton";
 import { MatchmakerSavedList } from "@/components/matchmaker/matchmaker-saved-list";
 import { MatchmakerProfileForm } from "@/components/matchmaker/matchmaker-profile-form";
 import { MatchmakerSwipeFeed } from "@/components/matchmaker/matchmaker-swipe-feed";
+import { auth } from "@/lib/auth";
 import { getMatchmakerProfile } from "@/lib/matchmaker-api";
+import { VISITOR_WORDING } from "@/lib/matchmaker-profile";
 import { getSavedAnimals, getSwipeFeed } from "@/lib/matchmaker-swipes-api";
+import { readVisitorAnswers } from "@/lib/visitor-answers-api";
 
 import {
+  clearVisitorAnswersAction,
   deleteProfileAction,
   recordSwipeAction,
   removeSavedAnimalAction,
   saveProfileAction,
+  saveVisitorAnswersAction,
   swipeFeedAction,
 } from "./actions";
 import { requestToAdoptAction } from "@/app/animals/[id]/actions";
@@ -30,6 +36,64 @@ async function SavedProfileForm() {
       save={saveProfileAction}
       remove={deleteProfileAction}
     />
+  );
+}
+
+// Placeholder wording: the team still has to agree on it (ADR 0034).
+function VisitorNote() {
+  return (
+    <p className="mb-8 max-w-2xl rounded-xl border border-line bg-surface p-4 text-sm leading-6 text-muted">
+      Your answers stay only in this browser and are forgotten when you close
+      it. Nothing is saved on our servers.{" "}
+      <Link href="/register" className="font-semibold text-forest underline">
+        Create an account
+      </Link>{" "}
+      to keep them.
+    </p>
+  );
+}
+
+// A visitor's answers live in their session cookie, never in the backend (ADR 0034).
+async function VisitorProfileForm() {
+  const answers = await readVisitorAnswers();
+  return (
+    <>
+      <VisitorNote />
+      <MatchmakerProfileForm
+        saved={answers}
+        save={saveVisitorAnswersAction}
+        remove={clearVisitorAnswersAction}
+        wording={VISITOR_WORDING}
+      />
+    </>
+  );
+}
+
+// Swiping and saving keep a list per person, so they need an account.
+function SignInPrompt() {
+  return (
+    <section className="rounded-2xl border border-dashed border-line bg-surface px-6 py-10 text-center">
+      <h2 className="text-xl font-semibold text-forest">
+        Log in to swipe and save animals
+      </h2>
+      <p className="mt-2 text-sm text-muted">
+        Your swipes and saved animals are kept in your account.
+      </p>
+      <div className="mt-5 flex flex-wrap justify-center gap-3">
+        <Link
+          href="/login"
+          className="inline-flex min-h-11 items-center rounded-xl bg-forest px-5 text-sm font-semibold text-white hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        >
+          Log in
+        </Link>
+        <Link
+          href="/register"
+          className="inline-flex min-h-11 items-center rounded-xl border border-forest px-5 text-sm font-semibold text-forest hover:bg-leaf/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        >
+          Join Patas
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -129,7 +193,16 @@ function LoadingPanel({ tab }: { tab: MatchmakerTab }) {
   return <p className="text-sm text-muted">Loading Matchmaker...</p>;
 }
 
-function TabContent({ tab }: { tab: MatchmakerTab }) {
+function TabContent({
+  tab,
+  signedIn,
+}: {
+  tab: MatchmakerTab;
+  signedIn: boolean;
+}) {
+  if (!signedIn) {
+    return tab === "profile" ? <VisitorProfileForm /> : <SignInPrompt />;
+  }
   if (tab === "swipe") return <SwipeTab />;
   if (tab === "saved") return <SavedTab />;
   return <SavedProfileForm />;
@@ -149,11 +222,14 @@ async function MatchmakerContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const tab = requestedTab((await searchParams).tab);
+  const session = await auth.api.getSession({ headers: await headers() });
+  const signedIn = session !== null;
   const titles: Record<MatchmakerTab, { title: string; description: string }> = {
     profile: {
       title: "Tell us about your home",
-      description:
-        "Answer these once and the Matchmaker can suggest animals that fit your life. You can change your answers whenever you like.",
+      description: signedIn
+        ? "Answer these once and the Matchmaker can suggest animals that fit your life. You can change your answers whenever you like."
+        : "Answer a few questions and see how well each animal fits your home. No account needed.",
     },
     swipe: {
       title: "Find your best fit",
@@ -176,7 +252,7 @@ async function MatchmakerContent({
       </header>
       <MatchmakerTabs selected={tab} />
       <Suspense fallback={<LoadingPanel tab={tab} />}>
-        <TabContent tab={tab} />
+        <TabContent tab={tab} signedIn={signedIn} />
       </Suspense>
     </main>
   );

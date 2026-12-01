@@ -8,9 +8,19 @@ export type BarMessage = {
   announce: boolean;
 };
 
-type SaveBarProps = { message: BarMessage; pending: boolean };
+type SaveBarProps = {
+  message: BarMessage;
+  pending: boolean;
+  submitLabel: string;
+  pendingLabel: string;
+};
 
-export function SaveBar({ message, pending }: SaveBarProps) {
+export function SaveBar({
+  message,
+  pending,
+  submitLabel,
+  pendingLabel,
+}: SaveBarProps) {
   const Icon =
     message.tone === "success"
       ? CircleCheck
@@ -50,7 +60,7 @@ export function SaveBar({ message, pending }: SaveBarProps) {
               className="size-4 motion-safe:animate-spin"
             />
           )}
-          {pending ? "Saving…" : "Save my profile"}
+          {pending ? pendingLabel : submitLabel}
         </button>
       </div>
     </div>

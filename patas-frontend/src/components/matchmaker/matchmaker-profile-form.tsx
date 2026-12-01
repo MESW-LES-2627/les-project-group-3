@@ -23,6 +23,7 @@ import {
   EXPERIENCE_OPTIONS,
   HOUSEHOLD,
   HOUSING_OPTIONS,
+  PROFILE_WORDING,
   QUESTIONS,
   SECTIONS,
   TIME_AWAY_OPTIONS,
@@ -36,6 +37,7 @@ import {
   type Draft,
   type Energy,
   type Experience,
+  type FormWording,
   type HouseholdKey,
   type Housing,
   type MatchmakerAnswers,
@@ -75,6 +77,7 @@ type MatchmakerProfileFormProps = {
   saved: MatchmakerAnswers | null;
   save: (answers: MatchmakerAnswers) => Promise<SaveOutcome>;
   remove: () => Promise<DeleteOutcome>;
+  wording?: FormWording;
 };
 
 function FormSection({
@@ -99,6 +102,7 @@ export function MatchmakerProfileForm({
   saved,
   save,
   remove,
+  wording = PROFILE_WORDING,
 }: MatchmakerProfileFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const changes = useRef(0);
@@ -147,7 +151,7 @@ export function MatchmakerProfileForm({
         setStored(result.answers);
         setDraft(draftFrom(result.answers));
         setShowErrors(false);
-        setFeedback({ tone: "success", text: "Profile saved" });
+        setFeedback({ tone: "success", text: wording.saved });
       } else {
         setFeedback({ tone: "error", text: result.error });
       }
@@ -159,7 +163,7 @@ export function MatchmakerProfileForm({
     setDraft(draftFrom(null));
     setChanged(null);
     setShowErrors(false);
-    setFeedback({ tone: "success", text: "Profile deleted" });
+    setFeedback({ tone: "success", text: wording.removed });
   }
 
   const left = ANSWER_KEYS.length - answeredCount(draft);
@@ -172,10 +176,10 @@ export function MatchmakerProfileForm({
           announce: false,
         }
       : matchesSaved(draft, stored)
-        ? { tone: "success", text: "All changes saved", announce: false }
+        ? { tone: "success", text: wording.upToDate, announce: false }
         : {
             tone: "neutral",
-            text: "You have unsaved changes",
+            text: wording.unsaved,
             announce: false,
           };
 
@@ -257,10 +261,21 @@ export function MatchmakerProfileForm({
           </div>
         </FormSection>
 
-        {stored && <DeleteProfile remove={remove} onDeleted={onDeleted} />}
+        {stored && (
+          <DeleteProfile
+            remove={remove}
+            onDeleted={onDeleted}
+            wording={wording.remove}
+          />
+        )}
       </div>
 
-      <SaveBar message={message} pending={pending} />
+      <SaveBar
+        message={message}
+        pending={pending}
+        submitLabel={wording.submit}
+        pendingLabel={wording.pending}
+      />
     </form>
   );
 }

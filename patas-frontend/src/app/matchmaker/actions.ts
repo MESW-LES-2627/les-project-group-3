@@ -6,6 +6,8 @@ import {
 } from "@/lib/matchmaker-api";
 import {
   isMatchmakerAnswers,
+  PROFILE_WORDING,
+  VISITOR_WORDING,
   type DeleteOutcome,
   type SaveOutcome,
 } from "@/lib/matchmaker-profile";
@@ -22,6 +24,10 @@ import {
   type SwipeFeedOutcome,
   type SwipeOutcome,
 } from "@/lib/matchmaker-swipes";
+import {
+  forgetVisitorAnswers,
+  keepVisitorAnswers,
+} from "@/lib/visitor-answers-api";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,13 +38,30 @@ export async function saveProfileAction(
   answers: unknown,
 ): Promise<SaveOutcome> {
   if (!isMatchmakerAnswers(answers)) {
-    return { ok: false, error: "Please answer every question before saving." };
+    return { ok: false, error: PROFILE_WORDING.incomplete };
   }
   return saveMatchmakerProfile(answers);
 }
 
 export async function deleteProfileAction(): Promise<DeleteOutcome> {
   return deleteMatchmakerProfile();
+}
+
+// A visitor's answers go to their session cookie only; nothing reaches the backend
+// (ADR 0034). Checked here for the same reason as above.
+export async function saveVisitorAnswersAction(
+  answers: unknown,
+): Promise<SaveOutcome> {
+  if (!isMatchmakerAnswers(answers)) {
+    return { ok: false, error: VISITOR_WORDING.incomplete };
+  }
+  return { ok: true, answers: await keepVisitorAnswers(answers) };
+}
+
+// Also called on logout, so the next person on a shared browser does not get them.
+export async function clearVisitorAnswersAction(): Promise<DeleteOutcome> {
+  await forgetVisitorAnswers();
+  return { ok: true };
 }
 
 export async function swipeFeedAction(): Promise<SwipeFeedOutcome> {

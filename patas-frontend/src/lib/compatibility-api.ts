@@ -1,6 +1,7 @@
-// Server-side only: the call from the frontend to the backend's compatibility
-// endpoint. The browser never calls FastAPI directly (ADR 0005): this runs on the
-// Next.js server and adds the signed-in user's token.
+// Server-side only: the calls from the frontend to the backend's compatibility
+// endpoints. The browser never calls FastAPI directly (ADR 0005): this runs on the
+// Next.js server and adds the signed-in user's token. A visitor's preview sends
+// their answers instead and no token (ADR 0034).
 //
 // This file only handles HTTP. The score, the reasons and what counts as not
 // suitable are the backend's.
@@ -12,6 +13,7 @@ import {
   type Mode,
 } from "@/lib/compatibility";
 import { bearerToken } from "@/lib/matchmaker-api";
+import type { MatchmakerAnswers } from "@/lib/matchmaker-profile";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,7 +46,45 @@ export async function getFit(animalId: string, mode: Mode): Promise<FitOutcome> 
   } catch {
     return problem("unavailable");
   }
+  return outcomeOf(response);
+}
 
+// A visitor has no saved profile, so their answers travel with the request. The
+// backend scores them and stores nothing.
+export async function getVisitorFit(
+  answers: MatchmakerAnswers | null,
+  animalId: string,
+  mode: Mode,
+): Promise<FitOutcome> {
+  if (answers === null) {
+    return {
+      ok: false,
+      problem: "no-profile",
+      message: "Answer the Matchmaker quiz first, then come back.",
+    };
+  }
+  if (!UUID_PATTERN.test(animalId)) {
+    return problem("not-found");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${backendUrl()}/animals/${encodeURIComponent(animalId)}/compatibility/preview?mode=${mode}`,
+      {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(answers),
+      },
+    );
+  } catch {
+    return problem("unavailable");
+  }
+  return outcomeOf(response);
+}
+
+async function outcomeOf(response: Response): Promise<FitOutcome> {
   if (response.status === 409) {
     return problem("no-profile");
   }
