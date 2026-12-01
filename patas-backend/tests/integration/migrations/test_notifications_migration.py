@@ -95,17 +95,17 @@ async def test_a_notification_is_only_a_pointer_to_its_request(
         assert await conn.scalar(_COUNT) == 0
 
 
-async def test_downgrading_0015_drops_the_table_and_its_kind(
+async def test_downgrading_0016_drops_the_table_and_its_kind(
     scratch_database: tuple[Config, str],
 ) -> None:
     config, url = scratch_database
     await asyncio.to_thread(command.upgrade, config, "head")
     engine = create_async_engine(url)
     async with engine.connect() as conn:
-        # Without this, a missing 0015 would make the downgrade a silent no-op.
+        # Without this, a missing 0016 would make the downgrade a silent no-op.
         at_head = await conn.scalar(text("SELECT to_regclass('patas.notifications')"))
     assert at_head is not None
-    await asyncio.to_thread(command.downgrade, config, "0014")
+    await asyncio.to_thread(command.downgrade, config, "0015")
     async with engine.connect() as conn:
         table = await conn.scalar(text("SELECT to_regclass('patas.notifications')"))
         kind = await conn.scalar(text("SELECT to_regtype('patas.notification_kind')"))

@@ -31,7 +31,7 @@ dispatched.
    (`models/adoption/events.py`), is recorded by `AdoptionApplication.request()`, and
    `request_to_adopt` now dispatches and publishes like every other use case.
 2. **A `Notification` entity in `patas.notifications`** (`models/notification/`,
-   migration `0015`): `id`, `recipient_id` (FK users, `ON DELETE CASCADE`), `kind`
+   migration `0016`): `id`, `recipient_id` (FK users, `ON DELETE CASCADE`), `kind`
    (enum `patas.notification_kind`, `NotificationKind` in the domain),
    `application_id` (FK requests, `ON DELETE CASCADE`: it is only a pointer to its
    request), `created_at` and `read_at`. It keeps **no names**: the animal's name and
@@ -148,8 +148,8 @@ are implemented. The code already follows these proposals:
 * (−) The four kinds are listed in the backend enum, the database enum (a new kind
   needs a migration) and `src/lib/notifications.ts`. A test checks the database enum
   against `NotificationKind`; the frontend list is kept in step by hand.
-* (−) Migration `0015` is also used by other branches of this iteration. The branch
-  merged second renumbers its revision to `0016` and its `down_revision` to `0015`.
+* (−) Migration `0016` is also used by US-29 (#152). Whichever of the two merges
+  second renumbers its revision to `0017` and its `down_revision` to `0016`.
 * The automated part of AT-36 is `test_at_36_...`: it goes through the endpoints to
   the database, including a refused request and a refused accept that notify nobody.
   The header, the page and the redirect are checked by hand in a browser.
