@@ -1,0 +1,165 @@
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import Row, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from patas_backend.models.notification.notification import (
+    Notification,
+    NotificationKind,
+)
+from patas_backend.models.notification.notification_view import NotificationView
+
+# A conversation keeps one unread "new message" notification, which moves to the
+# top, so a chat does not flood the list. Other kinds never match the partial index,
+# so they are always inserted.
+_INSERT = text(
+    """
+    INSERT INTO patas.notifications
+        (id, recipient_id, kind, application_id, created_at)
+    VALUES (
+        :id, :recipient_id, CAST(:kind AS patas.notification_kind),
+        :application_id, :created_at
+    )
+    ON CONFLICT (recipient_id, application_id)
+        WHERE kind = 'message_posted' AND read_at IS NULL
+    DO UPDATE SET created_at = EXCLUDED.created_at
+    """
+)
+# Two opens at once keep the first time.
+_UPDATE = text(
+    """
+    UPDATE patas.notifications SET read_at = :read_at
+    WHERE id = :id AND recipient_id = :recipient_id AND read_at IS NULL
+    """
+)
+# Every query names the recipient: nobody reads another person's notifications.
+_SELECT_ONE = text(
+    """
+    SELECT id, recipient_id, kind, application_id, created_at, read_at
+    FROM patas.notifications
+    WHERE id = :id AND recipient_id = :recipient_id
+    """
+)
+# A notification goes with its request (CASCADE), and an animal with requests or
+# their owner cannot be deleted (RESTRICT), so the inner joins never drop one.
+_VIEW = """
+    SELECT n.id, n.kind, n.application_id, n.created_at, n.read_at,
+           an.name AS animal_name, u.name AS other_name,
+           u.username AS other_username
+    FROM patas.notifications n
+    JOIN patas.adoption_applications a ON a.id = n.application_id
+    JOIN patas.animals an ON an.id = a.animal_id
+    -- the other side of the request, as AdoptionApplication.other_side
+    JOIN patas.users u ON u.id = CASE
+        WHEN a.owner_id = n.recipient_id THEN a.applicant_id ELSE a.owner_id
+    END
+"""
+_SELECT_VIEW = text(_VIEW + " WHERE n.id = :id AND n.recipient_id = :recipient_id")
+# Unread ones are picked first, so an old unread one beyond the limit can still be
+# opened and the count can reach zero; those picked are shown newest first.
+# created_at can tie, so id keeps the order the same on every read.
+_SELECT_NEWEST = text(
+    "SELECT * FROM ("
+    + _VIEW
+    + """
+        WHERE n.recipient_id = :recipient_id
+        ORDER BY n.read_at IS NULL DESC, n.created_at DESC, n.id DESC
+        LIMIT :limit
+    ) shown
+    ORDER BY created_at DESC, id DESC
+    """
+)
+_COUNT_UNREAD = text(
+    """
+    SELECT count(*) FROM patas.notifications
+    WHERE recipient_id = :recipient_id AND read_at IS NULL
+    """
+)
+
+
+def _view(row: Row[Any]) -> NotificationView:
+    return NotificationView(
+        id=row.id,
+        kind=NotificationKind(row.kind),
+        application_id=row.application_id,
+        animal_name=row.animal_name,
+        other_name=row.other_name,
+        other_username=row.other_username,
+        created_at=row.created_at,
+        read_at=row.read_at,
+    )
+
+
+class NotificationRepository:
+    """Persistence for Notification. The caller owns the transaction; this never
+    commits."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, notification: Notification) -> None:
+        """A new message merged into an unread one keeps that row's id, not this
+        notification's."""
+        await self._session.execute(
+            _INSERT,
+            {
+                "id": notification.id,
+                "recipient_id": notification.recipient_id,
+                "kind": notification.kind.value,
+                "application_id": notification.application_id,
+                "created_at": notification.created_at,
+            },
+        )
+
+    async def update(self, notification: Notification) -> None:
+        await self._session.execute(
+            _UPDATE,
+            {
+                "id": notification.id,
+                "recipient_id": notification.recipient_id,
+                "read_at": notification.read_at,
+            },
+        )
+
+    async def get(
+        self, notification_id: UUID, recipient_id: UUID
+    ) -> Notification | None:
+        """The recipient's notification, or None, also when it is someone else's."""
+        result = await self._session.execute(
+            _SELECT_ONE, {"id": notification_id, "recipient_id": recipient_id}
+        )
+        row = result.first()
+        if row is None:
+            return None
+        return Notification(
+            id=row.id,
+            recipient_id=row.recipient_id,
+            kind=NotificationKind(row.kind),
+            application_id=row.application_id,
+            created_at=row.created_at,
+            read_at=row.read_at,
+        )
+
+    async def get_view(
+        self, notification_id: UUID, recipient_id: UUID
+    ) -> NotificationView | None:
+        result = await self._session.execute(
+            _SELECT_VIEW, {"id": notification_id, "recipient_id": recipient_id}
+        )
+        row = result.first()
+        return _view(row) if row is not None else None
+
+    async def list_for(self, recipient_id: UUID, limit: int) -> list[NotificationView]:
+        """Up to limit of the recipient's notifications, unread ones picked first,
+        shown newest first."""
+        result = await self._session.execute(
+            _SELECT_NEWEST, {"recipient_id": recipient_id, "limit": limit}
+        )
+        return [_view(row) for row in result]
+
+    async def count_unread(self, recipient_id: UUID) -> int:
+        result = await self._session.execute(
+            _COUNT_UNREAD, {"recipient_id": recipient_id}
+        )
+        return result.scalar_one()
