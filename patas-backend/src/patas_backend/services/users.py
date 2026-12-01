@@ -1,6 +1,12 @@
+from collections.abc import Callable
+
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from patas_backend.models.user import User, UserRepository, validate_username
+
+
+class UserNotFound(Exception):
+    """No user has this email yet (they have never used the app after signing up)."""
 
 
 class UserService:
@@ -35,3 +41,28 @@ class UserService:
         cleaned = validate_username(username)
         async with self._session_factory() as session:
             return not await UserRepository(session).is_username_taken(cleaned)
+
+    async def grant_platform_admin(self, email: str) -> User:
+        """Make the user with this email a platform admin. Safe to repeat.
+
+        Raises UserNotFound when no patas.users row has the email.
+        """
+        return await self._change_admin_rights(email, User.grant_platform_admin)
+
+    async def revoke_platform_admin(self, email: str) -> User:
+        """Make the user with this email a regular user again. Safe to repeat.
+
+        Raises UserNotFound when no patas.users row has the email.
+        """
+        return await self._change_admin_rights(email, User.revoke_platform_admin)
+
+    async def _change_admin_rights(
+        self, email: str, change: Callable[[User], None]
+    ) -> User:
+        async with self._session_factory.begin() as session:
+            repo = UserRepository(session)
+            user = await repo.find_by_email_for_update(email)
+            if user is None:
+                raise UserNotFound(email)
+            change(user)
+            return await repo.update(user)
