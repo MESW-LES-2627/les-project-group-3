@@ -83,6 +83,15 @@ class Settings(BaseSettings):
         Field(validation_alias=AliasChoices("SMTP_START_TLS", "PATAS_SMTP_START_TLS")),
     ] = False
 
+    internal_email_secret: Annotated[
+        str,
+        Field(
+            validation_alias=AliasChoices(
+                "INTERNAL_EMAIL_SECRET", "PATAS_INTERNAL_EMAIL_SECRET"
+            )
+        ),
+    ] = ""
+
     @property
     def files_configured(self) -> bool:
         """Files in conversations need the keys and the bucket, not the public URL:
