@@ -79,7 +79,7 @@ stateDiagram-v2
 
 ## 5. Cross-Aggregate Rules
 
-`Animal` and `AdoptionApplication` are separate aggregates. They are coordinated through domain events: handlers run in the use case's transaction, and announcements (chat, email, notifications) run after the commit ([ADR 0017](../architecture/adr/0017-adoption-base.md)).
+`Animal` and `AdoptionApplication` are separate aggregates. They are coordinated through domain events: handlers run in the use case's transaction, and announcements (chat, email) run after the commit ([ADR 0017](../architecture/adr/0017-adoption-base.md)); in-app notifications are written in the transaction ([ADR 0035](../architecture/adr/0035-notifications.md)).
 
 | Event | Reaction |
 | :-- | :-- |
@@ -129,7 +129,7 @@ The adoption is completed only when **both** sides confirm: the owner ("I handed
 The adoption base is implemented and explained in [ADR 0017](../architecture/adr/0017-adoption-base.md). In short:
 
 * **State pattern:** one class per application status (`OpenState`, `AcceptedState`, `DeclinedState`, `WithdrawnState`, `ClosedState`, `AdoptedState`) exposing `accept()`, `decline()`, `withdraw()`, `confirm_handover()` and `close()`. An invalid operation raises `InvalidTransition`. The animal has guarded methods instead (`reserve()`, `release()`, `mark_adopted()`).
-* **Domain events:** aggregates record events (`ApplicationAccepted`, `ApplicationDeclined`, `ApplicationWithdrawn`, `ApplicationAdopted`, `ApplicationClosed`, `AnimalUnpublished`). A dispatcher runs the in-transaction handlers and, after the commit, the announcements (notifications, system messages, chat pushes).
+* **Domain events:** aggregates record events (`ApplicationSubmitted`, `ApplicationAccepted`, `ApplicationDeclined`, `ApplicationWithdrawn`, `ApplicationAdopted`, `ApplicationClosed`, `AnimalUnpublished`). A dispatcher runs the in-transaction handlers, which include writing the in-app notifications ([ADR 0035](../architecture/adr/0035-notifications.md)), and, after the commit, the announcements (system messages, chat pushes).
 * **Chat transport:** Ably, one channel per person (`user:<id>`), published by an after-commit handler. The notices carry ids and names, never the text, which the page fetches from Patas. See [ADR 0029](../architecture/adr/0029-chat.md).
 
 ## 10. Open Decisions
