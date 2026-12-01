@@ -16,6 +16,7 @@ CARLAS_ANSWERS = {
     "has_children": False,
     "has_dogs": False,
     "has_cats": True,
+    "district": None,
 }
 BRUNOS_ANSWERS = {
     "housing": "house_with_yard",
@@ -25,6 +26,7 @@ BRUNOS_ANSWERS = {
     "has_children": True,
     "has_dogs": True,
     "has_cats": False,
+    "district": None,
 }
 PROFILE = "/me/matchmaker-profile"
 

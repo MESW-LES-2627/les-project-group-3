@@ -34,6 +34,7 @@ const animal = {
   owner_username: "ana_owner",
   name: "Rex",
   species: "dog",
+  photo_url: null,
   age_in_months: 36,
   district: "porto",
   size: "medium",

@@ -10,7 +10,8 @@ class ProfileSnapshot:
     """A copy of a Matchmaker profile's answers, kept with one application.
 
     The owner sees what the applicant declared when asking, even if the applicant
-    later edits or deletes their profile.
+    later edits or deletes their profile. The district is deliberately not
+    copied: it stays private to the adopter (US-29).
     """
 
     housing: HousingType

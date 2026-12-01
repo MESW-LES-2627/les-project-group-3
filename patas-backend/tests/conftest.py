@@ -6,6 +6,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from alembic.config import Config
+from file_store import MemoryFileStore
 from live import RecordingPublisher
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -82,12 +83,19 @@ def email_sender() -> InMemoryEmailSender:
     return InMemoryEmailSender()
 
 
+@pytest.fixture
+def files() -> MemoryFileStore | None:
+    """Where the app keeps the files of conversations (R2 in production)."""
+    return MemoryFileStore()
+
+
 @pytest_asyncio.fixture
 async def make_client(
     engine: AsyncEngine,
     migrated_database_url: str,
     live: RecordingPublisher,
     email_sender: InMemoryEmailSender,
+    files: MemoryFileStore | None,
 ) -> AsyncIterator[ClientFactory]:
     """Builds clients for the real FastAPI app, wired to the test database."""
     # Imported here, not at the top: building the app needs TLS, which crashes on some
@@ -106,6 +114,7 @@ async def make_client(
             key_provider=key_provider,
             publisher=live,
             email_sender=email_sender,
+            file_store=files,
         )
         client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://testserver"

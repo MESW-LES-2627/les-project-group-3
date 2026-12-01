@@ -91,6 +91,7 @@ export type SentRequest = {
   id: string;
   animal_id: string;
   animal_name: string;
+  animal_photo_url: string | null;
   status: string;
   note: string;
   owner_note: string | null;
@@ -115,6 +116,7 @@ export function isSentRequest(value: unknown): value is SentRequest {
     typeof r.id === "string" &&
     typeof r.animal_id === "string" &&
     typeof r.animal_name === "string" &&
+    (r.animal_photo_url === null || typeof r.animal_photo_url === "string") &&
     typeof r.status === "string" &&
     typeof r.note === "string" &&
     (r.owner_note === null || typeof r.owner_note === "string") &&
@@ -136,6 +138,7 @@ export type ReceivedRequest = {
   id: string;
   animal_id: string;
   animal_name: string;
+  animal_photo_url: string | null;
   applicant_name: string;
   applicant_username: string;
   status: string;
@@ -160,6 +163,8 @@ export function isReceivedRequest(value: unknown): value is ReceivedRequest {
     typeof request.id === "string" &&
     typeof request.animal_id === "string" &&
     typeof request.animal_name === "string" &&
+    (request.animal_photo_url === null ||
+      typeof request.animal_photo_url === "string") &&
     typeof request.applicant_name === "string" &&
     typeof request.applicant_username === "string" &&
     typeof request.status === "string" &&

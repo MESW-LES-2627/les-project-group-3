@@ -42,6 +42,14 @@ class User:
         """
         return cls(id=id, name=name, email=email, username=derive_username(name))
 
+    def grant_platform_admin(self) -> None:
+        """Make the user a platform admin. Only an operator does this."""
+        self.is_platform_admin = True
+
+    def revoke_platform_admin(self) -> None:
+        """Make the user a regular user again. Only an operator does this."""
+        self.is_platform_admin = False
+
     def change_name(self, name: str) -> None:
         """Change the user's name, enforcing domain invariants."""
         self.name = validate_name(name)

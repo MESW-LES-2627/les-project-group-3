@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from patas_backend.models.animal import District
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile import (
     HousingType,
@@ -31,6 +32,7 @@ class MatchmakerProfileService:
         has_children: bool,
         has_dogs: bool,
         has_cats: bool,
+        district: District | None = None,
     ) -> MatchmakerProfile:
         """Create the user's profile or replace all of its answers."""
         # Built before the transaction opens: an invalid profile raises
@@ -44,6 +46,7 @@ class MatchmakerProfileService:
             has_children=has_children,
             has_dogs=has_dogs,
             has_cats=has_cats,
+            district=district,
         )
         async with self._session_factory.begin() as session:
             await MatchmakerProfileRepository(session).save(profile)

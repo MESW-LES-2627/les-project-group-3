@@ -18,6 +18,7 @@ const posted = {
   sender_name: "Bruno",
   sender_username: "bruno",
   animal_name: "Rex",
+  kind: "text",
 };
 
 function messageFromBruno(): LiveEvent {
@@ -94,5 +95,29 @@ describe("toastFor", () => {
     expect(changed).not.toBeNull();
     expect(toastFor(changed as LiveEvent, "/animals", ANA)).toBeNull();
     expect(toastFor({ name: "reconnected" }, "/animals", ANA)).toBeNull();
+  });
+});
+
+describe("US-22: what kind of message arrived", () => {
+  it("drops a notice without a known kind", () => {
+    const withoutKind: Record<string, unknown> = { ...posted };
+    delete withoutKind.kind;
+    expect(parseLiveEvent("message.posted", withoutKind)).toBeNull();
+    expect(parseLiveEvent("message.posted", { ...posted, kind: "video" })).toBeNull();
+  });
+
+  it("says a photo or a document was sent", () => {
+    const photo = parseLiveEvent("message.posted", { ...posted, kind: "photo" });
+    const document = parseLiveEvent("message.posted", {
+      ...posted,
+      kind: "document",
+    });
+
+    expect(toastFor(photo as LiveEvent, "/animals", ANA)?.text).toBe(
+      "Bruno (@bruno) sent a photo about Rex",
+    );
+    expect(toastFor(document as LiveEvent, "/animals", ANA)?.text).toBe(
+      "Bruno (@bruno) sent a document about Rex",
+    );
   });
 });

@@ -88,6 +88,7 @@ class SentRequestResponse(BaseModel):
     id: UUID
     animal_id: UUID
     animal_name: str
+    animal_photo_url: str | None
     status: ApplicationStatus
     note: str
     owner_note: str | None
@@ -104,6 +105,7 @@ class SentRequestResponse(BaseModel):
             id=request.id,
             animal_id=request.animal_id,
             animal_name=request.animal_name,
+            animal_photo_url=request.animal_photo_url,
             status=request.status,
             note=request.applicant_note,
             owner_note=request.owner_note,
@@ -133,6 +135,7 @@ class ReceivedRequestResponse(BaseModel):
     id: UUID
     animal_id: UUID
     animal_name: str
+    animal_photo_url: str | None
     applicant_name: str
     applicant_username: str
     status: ApplicationStatus
@@ -153,6 +156,7 @@ class ReceivedRequestResponse(BaseModel):
             id=request.id,
             animal_id=request.animal_id,
             animal_name=request.animal_name,
+            animal_photo_url=request.animal_photo_url,
             applicant_name=request.applicant_name,
             applicant_username=request.applicant_username,
             status=request.status,

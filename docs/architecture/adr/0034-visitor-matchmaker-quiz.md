@@ -5,7 +5,7 @@
 | **Status** | Proposed |
 | **Date** | 2026-11-30 |
 | **Scope** | US-31 (#123); AT-35 (#141) |
-| **Related** | [0005-fetch-animal-data](0005-fetch-animal-data.md), [0007-ui-improvements](0007-ui-improvements.md), [0008-matchmaker-profile](0008-matchmaker-profile.md), [0009-matchmaker-profile-page](0009-matchmaker-profile-page.md), [0013-compatibility-scoring](0013-compatibility-scoring.md), [0026-matchmaker-swiping](0026-matchmaker-swiping.md) |
+| **Related** | [0005-fetch-animal-data](0005-fetch-animal-data.md), [0007-ui-improvements](0007-ui-improvements.md), [0008-matchmaker-profile](0008-matchmaker-profile.md), [0009-matchmaker-profile-page](0009-matchmaker-profile-page.md), [0013-compatibility-scoring](0013-compatibility-scoring.md), [0026-matchmaker-swiping](0026-matchmaker-swiping.md), [0033-district-in-the-matchmaker](0033-district-in-the-matchmaker.md) |
 
 ## Context
 
@@ -28,7 +28,9 @@ animal page is rendered by server components.
    answers plus their owner** (`models/matchmaker_profile/matchmaker_profile.py`).
    `MatchmakerAnswers` holds the seven answers, their invariants (every answer
    required, enums on their scale, real booleans) and `space_offered`.
-   `MatchmakerProfile(MatchmakerAnswers)` only adds `user_id`. The strategy, the fit
+   `MatchmakerProfile(MatchmakerAnswers)` adds `user_id` and the optional district of
+   [0033-district-in-the-matchmaker](0033-district-in-the-matchmaker.md), which only
+   orders the swipe feed, so a visitor has none. The strategy, the fit
    graph, its dimensions, interactions and rules (`models/compatibility/`) now take
    `MatchmakerAnswers`, in their annotations only, so a visitor's answers and a saved
    profile go through one scoring path. The error keeps its name,
@@ -70,7 +72,8 @@ animal page is rendered by server components.
      tab shows the same `MatchmakerProfileForm` with the visitor actions, the visitor
      wording and a note that the answers stay only in this browser and are not
      saved, with a link to register. Its Swipe and Saved tabs ask a visitor to log
-     in or register.
+     in or register. The visitor form does not show the district select
+     (`askDistrict={false}`), and the visitor's answers carry no district.
    * The form, `SaveBar`, `DeleteProfile` and the save Server Actions take every
      text about keeping or removing the answers from a `FormWording`
      (`src/lib/matchmaker-profile.ts`): `PROFILE_WORDING` keeps today's texts and

@@ -8,7 +8,7 @@ from patas_backend.models.adoption.status import ApplicationStatus
 
 @dataclass(frozen=True)
 class SentRequest:
-    """One row of the applicant's list of requests, with the animal's name.
+    """One row of the applicant's list of requests, with the animal's name and photo.
 
     A read model: it answers what the list shows and holds no rules. Changes go
     through AdoptionApplication, never through this.
@@ -17,6 +17,7 @@ class SentRequest:
     id: UUID
     animal_id: UUID
     animal_name: str
+    animal_photo_url: str | None
     status: ApplicationStatus
     applicant_note: str
     owner_note: str | None

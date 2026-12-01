@@ -11,6 +11,7 @@ from patas_backend.models.adoption.profile_snapshot import ProfileSnapshot
 from patas_backend.models.adoption.received_request import ReceivedRequest
 from patas_backend.models.adoption.sent_request import SentRequest
 from patas_backend.models.adoption.status import ApplicationStatus
+from patas_backend.models.animal import cover_photo
 
 _COLUMNS = """
     id, animal_id, owner_id, applicant_id, applicant_note, applicant_profile,
@@ -74,12 +75,13 @@ _SELECT_OPEN_FOR_ANIMAL_FOR_UPDATE = text(
     FOR UPDATE
     """
 )
-# The applicant's list (US-17). It joins the animal for its name and leaves out the
-# profile snapshot, which is for the owner. The foreign key restricts deleting an
-# animal with applications, so the inner join never drops a row.
+# The applicant's list (US-17). It joins the animal for its name and photos and
+# leaves out the profile snapshot, which is for the owner. The foreign key restricts
+# deleting an animal with applications, so the inner join never drops a row.
 _SELECT_SENT_BY_APPLICANT = text(
     """
-    SELECT a.id, a.animal_id, an.name AS animal_name, a.status,
+    SELECT a.id, a.animal_id, an.name AS animal_name,
+           an.photo_urls AS animal_photo_urls, a.status,
            a.applicant_note, a.owner_note, a.owner_confirmed_at,
            a.applicant_confirmed_at, a.handover_checked, a.accepted_at,
            a.created_at
@@ -91,7 +93,8 @@ _SELECT_SENT_BY_APPLICANT = text(
 )
 _SELECT_RECEIVED_BY_OWNER = text(
     """
-    SELECT a.id, a.animal_id, an.name AS animal_name, a.applicant_id,
+    SELECT a.id, a.animal_id, an.name AS animal_name,
+           an.photo_urls AS animal_photo_urls, a.applicant_id,
            u.name AS applicant_name, u.username AS applicant_username,
            a.status, a.applicant_note,
            a.applicant_profile, a.owner_note,
@@ -222,6 +225,7 @@ class AdoptionApplicationRepository:
                 id=row.id,
                 animal_id=row.animal_id,
                 animal_name=row.animal_name,
+                animal_photo_url=cover_photo(row.animal_photo_urls),
                 status=ApplicationStatus(row.status),
                 applicant_note=row.applicant_note,
                 owner_note=row.owner_note,
@@ -244,6 +248,7 @@ class AdoptionApplicationRepository:
                 id=row.id,
                 animal_id=row.animal_id,
                 animal_name=row.animal_name,
+                animal_photo_url=cover_photo(row.animal_photo_urls),
                 applicant_id=row.applicant_id,
                 applicant_name=row.applicant_name,
                 applicant_username=row.applicant_username,

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { AnimalPhoto } from "@/components/animal/animal-photo";
 import { animalStatusLabel } from "@/lib/adoption-status";
 import { auth } from "@/lib/auth";
 import { backendUrl } from "@/lib/backend";
@@ -24,6 +25,7 @@ type Animal = {
   owner_username: string;
   age_in_months: number | null;
   adoption_status: string;
+  photo_url: string | null;
 };
 
 function isAnimal(value: unknown): value is Animal {
@@ -40,7 +42,8 @@ function isAnimal(value: unknown): value is Animal {
     typeof animal.owner_name === "string" &&
     typeof animal.owner_username === "string" &&
     (animal.age_in_months === null || typeof animal.age_in_months === "number") &&
-    typeof animal.adoption_status === "string"
+    typeof animal.adoption_status === "string" &&
+    (animal.photo_url === null || typeof animal.photo_url === "string")
   );
 }
 
@@ -103,8 +106,14 @@ async function MyAnimalList({ token }: { token: string }) {
           return (
             <li
               key={animal.id}
-              className="flex min-h-48 flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-leaf/40 hover:shadow-md"
+              className="flex min-h-48 flex-col overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-leaf/40 hover:shadow-md"
             >
+              <AnimalPhoto
+                url={animal.photo_url}
+                name={animal.name}
+                href={`/animals/${animal.id}`}
+                className="-mx-5 -mt-5 mb-5 h-48"
+              />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="rounded-full bg-leaf/10 px-3 py-1 text-xs font-semibold capitalize text-leaf">
                   {animal.species}

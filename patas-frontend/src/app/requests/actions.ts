@@ -23,7 +23,7 @@ import {
   type MessagesResult,
   type SendOutcome,
 } from "@/lib/conversation";
-import { getMessages, postMessage } from "@/lib/conversation-api";
+import { getMessages, postFile, postMessage } from "@/lib/conversation-api";
 import { HANDOVER_ITEM_KEYS } from "@/lib/handover-checklist";
 
 // A Server Action is a public endpoint: the arguments are checked again here, and the
@@ -162,4 +162,20 @@ export async function loadMessagesAction(
     return { kind: "unavailable" };
   }
   return getMessages(applicationId, after ?? undefined);
+}
+
+// US-22: a photo (already shrunk by the browser) or a PDF, in the form field "file".
+export async function sendFileAction(
+  applicationId: unknown,
+  form: unknown,
+): Promise<SendOutcome> {
+  const file = form instanceof FormData ? form.get("file") : null;
+  if (typeof applicationId !== "string" || !(file instanceof File)) {
+    return {
+      ok: false,
+      problem: "unavailable",
+      message: SEND_MESSAGES.unavailable,
+    };
+  }
+  return postFile(applicationId, file, file.name);
 }

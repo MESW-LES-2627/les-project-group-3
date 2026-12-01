@@ -60,10 +60,11 @@ async function VisitorProfileForm() {
     <>
       <VisitorNote />
       <MatchmakerProfileForm
-        saved={answers}
+        saved={answers && { ...answers, district: null }}
         save={saveVisitorAnswersAction}
         remove={clearVisitorAnswersAction}
         wording={VISITOR_WORDING}
+        askDistrict={false}
       />
     </>
   );

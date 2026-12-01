@@ -6,6 +6,7 @@ import {
 } from "@/lib/matchmaker-api";
 import {
   isMatchmakerAnswers,
+  isMatchmakerProfile,
   PROFILE_WORDING,
   VISITOR_WORDING,
   type DeleteOutcome,
@@ -35,12 +36,12 @@ const UUID_PATTERN =
 // A Server Action is a public endpoint, so the answers are checked again here even
 // though the form only sends complete ones. The backend checks them a third time.
 export async function saveProfileAction(
-  answers: unknown,
+  profile: unknown,
 ): Promise<SaveOutcome> {
-  if (!isMatchmakerAnswers(answers)) {
+  if (!isMatchmakerProfile(profile)) {
     return { ok: false, error: PROFILE_WORDING.incomplete };
   }
-  return saveMatchmakerProfile(answers);
+  return saveMatchmakerProfile(profile);
 }
 
 export async function deleteProfileAction(): Promise<DeleteOutcome> {
@@ -55,7 +56,11 @@ export async function saveVisitorAnswersAction(
   if (!isMatchmakerAnswers(answers)) {
     return { ok: false, error: VISITOR_WORDING.incomplete };
   }
-  return { ok: true, answers: await keepVisitorAnswers(answers) };
+  // A visitor is never asked for a district, so none is kept.
+  return {
+    ok: true,
+    answers: { ...(await keepVisitorAnswers(answers)), district: null },
+  };
 }
 
 // Also called on logout, so the next person on a shared browser does not get them.

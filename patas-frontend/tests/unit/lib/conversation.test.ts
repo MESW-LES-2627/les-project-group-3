@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { ReceivedRequest, SentRequest } from "@/lib/adoption";
 import {
+  FILE_MAX_BYTES,
   MESSAGE_MAX,
+  attachmentUrl,
   canSend,
+  fileProblem,
+  formatFileSize,
+  isPhotoType,
   findConversation,
   hasConversation,
   isChatMessage,
@@ -19,6 +24,7 @@ function sent(id: string): SentRequest {
     id,
     animal_id: "a1",
     animal_name: "Rex",
+    animal_photo_url: null,
     status: "accepted",
     note: "I have a garden",
     owner_note: null,
@@ -35,6 +41,7 @@ function received(id: string): ReceivedRequest {
     id,
     animal_id: "a2",
     animal_name: "Bolt",
+    animal_photo_url: null,
     applicant_name: "Bruno",
     applicant_username: "bruno",
     status: "accepted",
@@ -87,7 +94,9 @@ function message(id: string, sent_at: string, body = "Hi"): ChatMessage {
     sender_id: "u1",
     sender_name: "Bruno",
     sender_username: "bruno",
+    kind: "text",
     body,
+    file: null,
     sent_at,
   };
 }
@@ -197,5 +206,112 @@ describe("withSent and withFetched (how far the chat has fetched)", () => {
 
   it("keeps the cursor when a fetch brings nothing new", () => {
     expect(withFetched({ messages: [m0], cursor: "m0" }, []).cursor).toBe("m0");
+  });
+});
+
+// US-22: photos and PDFs in the conversation.
+
+const photoMessage = {
+  id: "m9",
+  application_id: "r1",
+  sender_id: "u1",
+  sender_name: "Bruno",
+  sender_username: "bruno",
+  kind: "photo",
+  body: null,
+  file: {
+    name: "garden.jpg",
+    size: 48213,
+    content_type: "image/jpeg",
+    available: true,
+  },
+  sent_at: "2026-11-30T10:00:00Z",
+};
+
+describe("isChatMessage with files", () => {
+  it("accepts a photo or a document as the backend sends it", () => {
+    expect(isChatMessage(photoMessage)).toBe(true);
+    expect(
+      isChatMessage({
+        ...photoMessage,
+        kind: "document",
+        file: { ...photoMessage.file, content_type: "application/pdf" },
+      }),
+    ).toBe(true);
+  });
+
+  it("refuses a message that mixes or misses its text and its file", () => {
+    expect(isChatMessage({ ...photoMessage, file: null })).toBe(false);
+    expect(isChatMessage({ ...photoMessage, body: "hi" })).toBe(false);
+    expect(
+      isChatMessage({ ...message("m1", "2026-11-26T10:00:00Z"), body: null }),
+    ).toBe(false);
+    expect(
+      isChatMessage({
+        ...message("m1", "2026-11-26T10:00:00Z"),
+        file: photoMessage.file,
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses an unknown kind or a file without its fields", () => {
+    expect(isChatMessage({ ...photoMessage, kind: "video" })).toBe(false);
+    const withoutAvailable: Record<string, unknown> = { ...photoMessage.file };
+    delete withoutAvailable.available;
+    expect(isChatMessage({ ...photoMessage, file: withoutAvailable })).toBe(
+      false,
+    );
+    expect(
+      isChatMessage({ ...photoMessage, file: { ...photoMessage.file, size: "1" } }),
+    ).toBe(false);
+  });
+});
+
+describe("fileProblem", () => {
+  it("accepts photos and PDFs", () => {
+    for (const type of ["image/jpeg", "image/png", "image/webp", "application/pdf"]) {
+      expect(fileProblem({ type, size: 1000 })).toBeNull();
+    }
+  });
+
+  it("refuses any other type, like the backend", () => {
+    for (const type of ["image/svg+xml", "image/gif", "text/plain", ""]) {
+      expect(fileProblem({ type, size: 1000 })).toBe("file-type");
+    }
+  });
+
+  it("accepts exactly 4 MB and refuses one byte more", () => {
+    expect(fileProblem({ type: "application/pdf", size: FILE_MAX_BYTES })).toBeNull();
+    expect(fileProblem({ type: "application/pdf", size: FILE_MAX_BYTES + 1 })).toBe(
+      "file-too-big",
+    );
+  });
+
+  it("refuses an empty file", () => {
+    expect(fileProblem({ type: "application/pdf", size: 0 })).toBe("file-type");
+  });
+});
+
+describe("formatFileSize", () => {
+  it("shows kilobytes under a megabyte and megabytes above", () => {
+    expect(formatFileSize(820 * 1024)).toBe("820 KB");
+    expect(formatFileSize(200)).toBe("1 KB");
+    expect(formatFileSize(1.4 * 1024 * 1024)).toBe("1.4 MB");
+  });
+});
+
+describe("attachmentUrl", () => {
+  it("is our own link, never the storage address", () => {
+    expect(attachmentUrl("r1", "m9")).toBe("/api/attachments/r1/m9");
+  });
+});
+
+describe("isPhotoType", () => {
+  it("knows which files the browser should shrink before sending", () => {
+    expect(isPhotoType("image/jpeg")).toBe(true);
+    expect(isPhotoType("image/png")).toBe(true);
+    expect(isPhotoType("image/webp")).toBe(true);
+    expect(isPhotoType("application/pdf")).toBe(false);
+    expect(isPhotoType("image/svg+xml")).toBe(false);
   });
 });

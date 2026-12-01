@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
-from patas_backend.models.animal import AnimalSize
+from patas_backend.models.animal import AnimalSize, District
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 
 
@@ -37,6 +37,12 @@ def _yes_or_no(field: str, value: object) -> bool:
     if not isinstance(value, bool):
         raise InvalidMatchmakerProfile(f"{field} must be yes or no")
     return value
+
+
+def _optional_district(value: object) -> District | None:
+    if value is None:
+        return None
+    return _choice(District, "district", value)
 
 
 @dataclass
@@ -74,3 +80,17 @@ class MatchmakerProfile(MatchmakerAnswers):
     """A user's saved answers. One per user, so the user is its identity."""
 
     user_id: UUID
+    # Private to the adopter: it only orders a loose match (US-29). A visitor has
+    # no feed to order, so their answers have none.
+    district: District | None = None
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.district = _optional_district(self.district)
+
+    def is_near(self, district: District | None) -> bool:
+        """Whether an animal in this district is in the adopter's own district.
+
+        Unknown on either side is never near.
+        """
+        return self.district is not None and self.district == district
