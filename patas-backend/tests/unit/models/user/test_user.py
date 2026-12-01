@@ -72,3 +72,20 @@ def test_change_username_refuses_a_malformed_one_and_keeps_the_old() -> None:
 def test_a_stored_username_is_checked_when_loaded() -> None:
     with pytest.raises(InvalidUser):
         User(id=USER_ID, name="Ana", email="ana@example.com", username=".ana")
+
+
+def test_grant_platform_admin_makes_the_user_admin() -> None:
+    user = User.provision(id=USER_ID, name="Ana", email="ana@example.com")
+
+    user.grant_platform_admin()
+
+    assert user.is_platform_admin is True
+
+
+def test_revoke_platform_admin_makes_the_user_regular_again() -> None:
+    user = User.provision(id=USER_ID, name="Ana", email="ana@example.com")
+    user.grant_platform_admin()
+
+    user.revoke_platform_admin()
+
+    assert user.is_platform_admin is False

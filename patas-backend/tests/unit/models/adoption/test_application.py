@@ -20,7 +20,12 @@ from patas_backend.models.adoption import (
     ProfileSnapshot,
 )
 from patas_backend.models.adoption.state import STATES
-from patas_backend.models.conversation import InvalidMessage, MessagePosted
+from patas_backend.models.conversation import (
+    Attachment,
+    InvalidMessage,
+    MessageKind,
+    MessagePosted,
+)
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile import HousingType
 
@@ -626,3 +631,73 @@ def test_a_blank_message_records_nothing() -> None:
         application.post_message(APPLICANT, "   ", NOW)
 
     assert application.pull_events() == []
+
+
+# US-22: files are sent only while accepted, and open only while accepted or adopted.
+
+PHOTO = Attachment(
+    kind=MessageKind.PHOTO,
+    key="conversations/a/b.jpg",
+    name="garden.jpg",
+    size=1234,
+    content_type="image/jpeg",
+)
+
+
+@pytest.mark.parametrize("sender", [OWNER, APPLICANT])
+def test_both_sides_can_share_a_file_while_accepted(sender: object) -> None:
+    application = _application(S.ACCEPTED)
+
+    message = application.share_file(sender, PHOTO, NOW)  # type: ignore[arg-type]
+
+    assert message.attachment == PHOTO
+    assert message.sender_id == sender
+    assert message.application_id == application.id
+    assert application.status is S.ACCEPTED
+    assert application.pull_events() == [
+        MessagePosted(
+            application_id=application.id,
+            message_id=message.id,
+            sender_id=sender,  # type: ignore[arg-type]
+        )
+    ]
+
+
+def test_someone_else_cannot_share_a_file() -> None:
+    application = _application(S.ACCEPTED)
+
+    with pytest.raises(ApplicationUnauthorized):
+        application.share_file(STRANGER, PHOTO, NOW)
+
+    assert application.pull_events() == []
+
+
+@pytest.mark.parametrize(
+    "status", [S.OPEN, S.DECLINED, S.WITHDRAWN, S.CLOSED, S.ADOPTED]
+)
+def test_nobody_can_share_a_file_unless_accepted(status: S) -> None:
+    application = _application(status)
+
+    with pytest.raises(InvalidTransition):
+        application.share_file(APPLICANT, PHOTO, NOW)
+
+    assert application.pull_events() == []
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (S.OPEN, False),
+        (S.ACCEPTED, True),
+        # The new owner keeps the vaccination record and the rest.
+        (S.ADOPTED, True),
+        # Ended without an adoption: personal documents stop opening for both.
+        (S.DECLINED, False),
+        (S.WITHDRAWN, False),
+        (S.CLOSED, False),
+    ],
+)
+def test_files_open_only_while_accepted_or_after_adoption(
+    status: S, expected: bool
+) -> None:
+    assert _application(status).files_open is expected

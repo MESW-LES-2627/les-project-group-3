@@ -7,6 +7,7 @@ import time
 from uuid import UUID
 
 from adoption_factory import Factory, World, adoption_dispatcher, persist_application
+from file_store import MemoryFileStore
 from live import RecordingPublisher
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -35,7 +36,7 @@ async def test_a_slow_ably_does_not_hold_the_message(
         dispatcher,
         LiveAnnouncer(SlowPublisher(), session_factory, timeout_seconds=0.2),
     )
-    service = ConversationService(session_factory, dispatcher)
+    service = ConversationService(session_factory, dispatcher, MemoryFileStore())
     bruno = User.provision(id=world.bruno, name="Bruno", email="bruno@example.com")
 
     started = time.monotonic()

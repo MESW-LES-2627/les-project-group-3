@@ -5,8 +5,10 @@ import pytest
 
 from patas_backend.models.conversation import (
     MAX_MESSAGE_LENGTH,
+    Attachment,
     InvalidMessage,
     Message,
+    MessageKind,
 )
 
 NOW = datetime(2026, 11, 26, 10, 0, tzinfo=UTC)
@@ -54,3 +56,45 @@ def test_a_message_of_2001_characters_is_refused() -> None:
 
 def test_the_limit_counts_the_trimmed_message() -> None:
     assert len(_write("  " + "a" * 2000 + "  ").body) == 2000
+
+
+# US-22: a message is text or one file, never both.
+
+PHOTO = Attachment(
+    kind=MessageKind.PHOTO,
+    key="conversations/a/b.jpg",
+    name="garden.jpg",
+    size=1234,
+    content_type="image/jpeg",
+)
+
+
+def test_a_written_message_is_text() -> None:
+    message = _write("Hello")
+
+    assert message.kind is MessageKind.TEXT
+    assert message.attachment is None
+
+
+def test_a_shared_file_is_a_message_without_text() -> None:
+    message = Message.share(
+        application_id=APPLICATION, sender_id=SENDER, attachment=PHOTO, at=NOW
+    )
+
+    assert message.kind is MessageKind.PHOTO
+    assert message.body is None
+    assert message.attachment == PHOTO
+    assert message.application_id == APPLICATION
+    assert message.sender_id == SENDER
+    assert message.sent_at == NOW
+
+
+def test_an_attachment_is_never_text() -> None:
+    with pytest.raises(ValueError):
+        Attachment(
+            kind=MessageKind.TEXT,
+            key="conversations/a/b.jpg",
+            name="garden.jpg",
+            size=1234,
+            content_type="image/jpeg",
+        )

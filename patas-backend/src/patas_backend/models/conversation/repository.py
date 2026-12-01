@@ -4,20 +4,24 @@ from uuid import UUID
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from patas_backend.models.conversation.attachment import MessageKind
 from patas_backend.models.conversation.message import Message
 from patas_backend.models.conversation.message_notice import MessageNotice
 from patas_backend.models.conversation.message_view import MessageView
 
 _INSERT = text(
     """
-    INSERT INTO patas.messages (id, application_id, sender_id, body, sent_at)
-    VALUES (:id, :application_id, :sender_id, :body, :sent_at)
+    INSERT INTO patas.messages (id, application_id, sender_id, kind, body,
+        file_key, file_name, file_size, content_type, sent_at)
+    VALUES (:id, :application_id, :sender_id, :kind, :body,
+        :file_key, :file_name, :file_size, :content_type, :sent_at)
     """
 )
 # The users table never loses a row, so the inner join never drops a message.
 _VIEW = """
     SELECT m.id, m.application_id, m.sender_id, u.name AS sender_name,
-           u.username AS sender_username, m.body, m.sent_at
+           u.username AS sender_username, m.kind, m.body, m.sent_at,
+           m.file_name, m.file_size, m.content_type, m.file_key
     FROM patas.messages m
     JOIN patas.users u ON u.id = m.sender_id
 """
@@ -34,12 +38,12 @@ _SELECT_AFTER = text(
     ORDER BY m.sent_at, m.id
     """
 )
-# Everything the live notice needs, and nothing of the text.
+# Everything the live notice needs, and nothing of the text or the file.
 _SELECT_NOTICE = text(
     """
     SELECT m.application_id, m.id AS message_id, m.sender_id,
            u.name AS sender_name, u.username AS sender_username,
-           an.name AS animal_name, a.owner_id, a.applicant_id
+           an.name AS animal_name, a.owner_id, a.applicant_id, m.kind
     FROM patas.messages m
     JOIN patas.users u ON u.id = m.sender_id
     JOIN patas.adoption_applications a ON a.id = m.application_id
@@ -62,8 +66,13 @@ def _view(row: Row[Any]) -> MessageView:
         sender_id=row.sender_id,
         sender_name=row.sender_name,
         sender_username=row.sender_username,
+        kind=MessageKind(row.kind),
         body=row.body,
         sent_at=row.sent_at,
+        file_name=row.file_name,
+        file_size=row.file_size,
+        content_type=row.content_type,
+        file_key=row.file_key,
     )
 
 
@@ -74,13 +83,19 @@ class MessageRepository:
         self._session = session
 
     async def add(self, message: Message) -> None:
+        attachment = message.attachment
         await self._session.execute(
             _INSERT,
             {
                 "id": message.id,
                 "application_id": message.application_id,
                 "sender_id": message.sender_id,
+                "kind": message.kind.value,
                 "body": message.body,
+                "file_key": attachment.key if attachment else None,
+                "file_name": attachment.name if attachment else None,
+                "file_size": attachment.size if attachment else None,
+                "content_type": attachment.content_type if attachment else None,
                 "sent_at": message.sent_at,
             },
         )
@@ -105,6 +120,7 @@ class MessageRepository:
             animal_name=row.animal_name,
             owner_id=row.owner_id,
             applicant_id=row.applicant_id,
+            kind=MessageKind(row.kind),
         )
 
     async def list_for(

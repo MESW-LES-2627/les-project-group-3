@@ -14,6 +14,7 @@ from adoption_factory import (
     persist_application,
     until_blocked,
 )
+from file_store import MemoryFileStore
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -42,7 +43,9 @@ async def test_a_message_queued_behind_a_decline_is_refused(
         session_factory, world, applicant=world.bruno, status=S.ACCEPTED
     )
     adoption = AdoptionService(session_factory, adoption_dispatcher())
-    conversation = ConversationService(session_factory, adoption_dispatcher())
+    conversation = ConversationService(
+        session_factory, adoption_dispatcher(), MemoryFileStore()
+    )
 
     async with session_factory.begin() as holder:
         await AnimalRepository(holder).get_for_update(world.rex)
@@ -69,7 +72,9 @@ async def test_a_message_ahead_of_a_decline_is_kept(
         session_factory, world, applicant=world.bruno, status=S.ACCEPTED
     )
     adoption = AdoptionService(session_factory, adoption_dispatcher())
-    conversation = ConversationService(session_factory, adoption_dispatcher())
+    conversation = ConversationService(
+        session_factory, adoption_dispatcher(), MemoryFileStore()
+    )
 
     async with session_factory.begin() as holder:
         await AnimalRepository(holder).get_for_update(world.rex)
