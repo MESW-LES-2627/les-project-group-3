@@ -49,5 +49,7 @@ the adoption flow is in [AdoptionPipeline](AdoptionPipeline.md).
 - **Adoption Tracker:** the timeline of an application, built from its status changes.
 
 ## Platform
-- **Notification:** in-app and email message sent on a status change or a new message.
+- **Notification:** tells a person that something happened to one of their requests (a
+  request received, accepted or declined, a new message). Shown in the app, unread until
+  opened; email is planned.
 - **Report:** a complaint about a listing, a user or a message, handled by the Administrator.

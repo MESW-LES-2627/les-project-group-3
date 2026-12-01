@@ -79,6 +79,8 @@ class AdoptionService:
                 applicant_profile=ProfileSnapshot.of(profile),
             )
             await applications.add(application)
+            events = await self._dispatcher.dispatch(application.pull_events(), session)
+        await self._dispatcher.publish(events)
         return application
 
     async def get_active_request(

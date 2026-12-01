@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { Suspense } from "react";
 
 import { auth } from "@/lib/auth";
 
 import { LogoutButton } from "./logout-button";
+import { NotificationsBell } from "./notifications/notifications-bell";
+import { NotificationsLink } from "./notifications/notifications-link";
 
 export async function SiteHeader() {
   const session = await auth.api.getSession({ headers: await headers() });
 
   return (
     <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      {/* Wraps onto a second line when the links do not fit, instead of scrolling sideways. */}
+      <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
         <Link
           href="/animals"
           aria-label="Patas home"
@@ -57,6 +61,10 @@ export async function SiteHeader() {
         <div className="flex shrink-0 items-center gap-3 sm:gap-5">
           {session ? (
             <>
+              {/* Only the count waits for the backend, not the rest of the header. */}
+              <Suspense fallback={<NotificationsBell initialCount={0} />}>
+                <NotificationsLink />
+              </Suspense>
               <Link
                 href="/matchmaker"
                 className="rounded text-sm font-semibold text-forest transition hover:text-leaf focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"

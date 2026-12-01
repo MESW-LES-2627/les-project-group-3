@@ -7,6 +7,10 @@
 | **Scope** | US-14 (#60); AT-16 (#70) |
 | **Related** | [0017-adoption-base](0017-adoption-base.md) (decisions 1, 5, 7 and 8), [0006-application-services](0006-application-services.md), [0018-test-layout](0018-test-layout.md) |
 
+> **Amended by [0035-notifications](0035-notifications.md):** a new request now
+> records `ApplicationSubmitted`, which `request_to_adopt` dispatches and publishes; it
+> notifies the owner (decision 10).
+
 ## Context
 
 The adoption base gave us the application record, its states and a lock order, but

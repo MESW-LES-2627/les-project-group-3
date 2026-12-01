@@ -20,6 +20,7 @@ from patas_backend.routers import (
     health,
     matchmaker_profile,
     matchmaker_swipes,
+    notifications,
 )
 from patas_backend.services.adoption_handlers import register_adoption_handlers
 from patas_backend.services.email import EmailSender, build_email_sender
@@ -31,6 +32,9 @@ from patas_backend.services.live import (
     LivePublisher,
     NullPublisher,
     register_live_handlers,
+)
+from patas_backend.services.notification_handlers import (
+    register_notification_handlers,
 )
 
 logger = logging.getLogger(__name__)
@@ -79,6 +83,9 @@ def create_app(
     # (chat, notifications) registers its handlers here, not in the adoption code.
     dispatcher = EventDispatcher()
     register_adoption_handlers(dispatcher)
+    # After the consistency handlers only to save work: a refused change rolls back
+    # its notification anyway.
+    register_notification_handlers(dispatcher)
     register_live_handlers(dispatcher, LiveAnnouncer(live, app.state.session_factory))
     app.state.dispatcher = dispatcher
     app.state.verifier = JwtVerifier(
@@ -91,6 +98,7 @@ def create_app(
     app.include_router(animals.router)
     app.include_router(adoption.router)
     app.include_router(conversation.router)
+    app.include_router(notifications.router)
     app.include_router(matchmaker_profile.router)
     app.include_router(matchmaker_swipes.router)
     app.include_router(compatibility.router)

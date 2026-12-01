@@ -10,6 +10,7 @@ from patas_backend.models.adoption import (
     ApplicationClosed,
     ApplicationDeclined,
     ApplicationStatus,
+    ApplicationSubmitted,
     ApplicationUnauthorized,
     ApplicationWithdrawn,
     HandoverItem,
@@ -43,7 +44,7 @@ SNAPSHOT = ProfileSnapshot(
 )
 
 
-def _request(**overrides: object) -> AdoptionApplication:
+def _new_request(**overrides: object) -> AdoptionApplication:
     return AdoptionApplication.request(
         **{
             "animal_id": ANIMAL,
@@ -54,6 +55,12 @@ def _request(**overrides: object) -> AdoptionApplication:
             **overrides,
         }
     )
+
+
+def _request(**overrides: object) -> AdoptionApplication:
+    application = _new_request(**overrides)
+    application.pull_events()  # the submission; tests below look at what follows
+    return application
 
 
 def _application(status: S = S.OPEN) -> AdoptionApplication:
@@ -107,6 +114,27 @@ def test_a_new_request_is_open_and_carries_the_applicants_snapshot() -> None:
 
 def test_each_request_gets_its_own_id() -> None:
     assert _request().id != _request().id
+
+
+def test_a_new_request_records_that_it_was_submitted() -> None:
+    application = _new_request()
+
+    assert application.pull_events() == [
+        ApplicationSubmitted(application_id=application.id, animal_id=ANIMAL)
+    ]
+    assert application.pull_events() == []
+
+
+def test_the_other_side_of_the_owner_is_the_applicant_and_back() -> None:
+    application = _request()
+
+    assert application.other_side(OWNER) == APPLICANT
+    assert application.other_side(APPLICANT) == OWNER
+
+
+def test_a_stranger_has_no_other_side() -> None:
+    with pytest.raises(ApplicationUnauthorized):
+        _request().other_side(STRANGER)
 
 
 def test_the_applicant_cannot_be_the_owner() -> None:

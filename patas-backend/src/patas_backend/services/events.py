@@ -17,11 +17,11 @@ class EventDispatcher:
     a base class also receives its subclasses, in registration order):
 
     - in-transaction handlers keep the data consistent, for example reserving the
-      animal when an application is accepted. They run inside the caller's
-      transaction, and if one raises, everything rolls back;
-    - after-commit handlers announce what already happened (Pusher, email,
-      notifications). They get no session, and a failure is logged and never
-      raised, so a push that fails cannot undo an adoption.
+      animal when an application is accepted, or recording a notification. They run
+      inside the caller's transaction, and if one raises, everything rolls back;
+    - after-commit handlers announce what already happened (Ably, email). They get
+      no session, and a failure is logged and never raised, so a push that fails
+      cannot undo an adoption.
 
     A use case dispatches inside its transaction and publishes after it commits:
 

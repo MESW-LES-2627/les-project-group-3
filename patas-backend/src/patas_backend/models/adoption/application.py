@@ -7,6 +7,7 @@ from patas_backend.models.adoption.errors import (
     InvalidApplication,
     OwnerCannotApply,
 )
+from patas_backend.models.adoption.events import ApplicationSubmitted
 from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.profile_snapshot import ProfileSnapshot
 from patas_backend.models.adoption.state import STATES, ApplicationState
@@ -84,8 +85,8 @@ class AdoptionApplication:
         applicant_note: str,
         applicant_profile: ProfileSnapshot,
     ) -> "AdoptionApplication":
-        """A new request. It always starts open."""
-        return cls(
+        """A new request. It always starts open, and records that it was submitted."""
+        application = cls(
             id=uuid4(),
             animal_id=animal_id,
             owner_id=owner_id,
@@ -93,6 +94,10 @@ class AdoptionApplication:
             applicant_note=_validated_note(applicant_note),
             applicant_profile=applicant_profile,
         )
+        application._record(
+            ApplicationSubmitted(application_id=application.id, animal_id=animal_id)
+        )
+        return application
 
     @property
     def _state(self) -> ApplicationState:
@@ -158,6 +163,16 @@ class AdoptionApplication:
     def is_participant(self, user_id: UUID) -> bool:
         """The owner and the applicant are the only two sides of a request."""
         return user_id in (self.owner_id, self.applicant_id)
+
+    def other_side(self, user_id: UUID) -> UUID:
+        """The one who is told what this side did (US-32)."""
+        if user_id == self.owner_id:
+            return self.applicant_id
+        if user_id == self.applicant_id:
+            return self.owner_id
+        raise ApplicationUnauthorized(
+            "Only the owner or the applicant has another side"
+        )
 
     @property
     def has_conversation(self) -> bool:

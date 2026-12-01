@@ -13,6 +13,7 @@ from patas_backend.models.adoption.events import (
     ApplicationClosed,
     ApplicationDeclined,
     ApplicationEvent,
+    ApplicationSubmitted,
     ApplicationWithdrawn,
 )
 from patas_backend.models.adoption.handover_item import HandoverItem
@@ -32,6 +33,7 @@ __all__ = [
     "ApplicationDeclined",
     "ApplicationEvent",
     "ApplicationStatus",
+    "ApplicationSubmitted",
     "ApplicationUnauthorized",
     "ApplicationWithdrawn",
     "HandoverItem",

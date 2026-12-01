@@ -76,5 +76,3 @@ seven answers only.
   ranked like one in Madeira.
 * (−) The backend and frontend must be deployed together: the frontend rejects a
   profile response without `district`.
-* (−) Migration `0016` is also used by US-32 (#124). Whichever of the two merges
-  second renumbers its revision to `0017` and its `down_revision` to `0016`.
