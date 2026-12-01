@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from uuid import UUID
 
 import pytest
@@ -11,7 +12,11 @@ from patas_backend.models.compatibility import (
     strategy_for,
 )
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
-from patas_backend.models.matchmaker_profile import HousingType, MatchmakerProfile
+from patas_backend.models.matchmaker_profile import (
+    HousingType,
+    MatchmakerAnswers,
+    MatchmakerProfile,
+)
 
 
 @pytest.mark.parametrize(
@@ -55,3 +60,30 @@ def test_the_two_modes_judge_the_same_pair_differently() -> None:
 
     assert strategy_for("loose").evaluate(adopter, animal).score == 75
     assert strategy_for("strict").evaluate(adopter, animal).score == 56
+
+
+def test_answers_without_a_user_score_the_same_as_a_saved_profile() -> None:
+    # A visitor has no user id: scoring must never need one.
+    visitor = MatchmakerAnswers(
+        housing=HousingType.APARTMENT,
+        activity=EnergyLevel.MODERATE,
+        time_away=TimeAway.HALF_DAY,
+        experience=ExperienceLevel.SOME,
+        has_children=False,
+        has_dogs=False,
+        has_cats=False,
+    )
+    saved = MatchmakerProfile(
+        user_id=UUID("0b1f2a3c-4d5e-4f60-8a7b-9c0d1e2f3a4b"), **asdict(visitor)
+    )
+    animal = AnimalMatchProfile(
+        activity=EnergyLevel.MODERATE,
+        max_time_alone=TimeAway.FEW_HOURS,
+        experience_needed=ExperienceLevel.NONE,
+        space_needed=AnimalSize.MEDIUM,
+    )
+
+    for mode, score in (("loose", 75), ("strict", 56)):
+        strategy = strategy_for(mode)
+        assert strategy.evaluate(visitor, animal).score == score
+        assert strategy.evaluate(visitor, animal) == strategy.evaluate(saved, animal)

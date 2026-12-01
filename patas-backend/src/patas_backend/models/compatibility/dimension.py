@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from patas_backend.models.animal import AnimalMatchProfile
 from patas_backend.models.compatibility.reason import Reason, ReasonKind
-from patas_backend.models.matchmaker_profile import MatchmakerProfile
+from patas_backend.models.matchmaker_profile import MatchmakerAnswers
 
 
 @dataclass(frozen=True)
@@ -41,13 +41,13 @@ class Dimension[A, B]:
     # A fit of 0 hides the animal in every mode.
     safety: bool
     # None: the dimension does not apply to this adopter.
-    adopter_value: Callable[[MatchmakerProfile], A | None]
+    adopter_value: Callable[[MatchmakerAnswers], A | None]
     animal_value: Callable[[AnimalMatchProfile], B | None]
     table: Mapping[tuple[A, B], float]
     wording: Wording
 
     def assess(
-        self, adopter: MatchmakerProfile, animal: AnimalMatchProfile
+        self, adopter: MatchmakerAnswers, animal: AnimalMatchProfile
     ) -> Assessment | None:
         asked = self.adopter_value(adopter)
         if asked is None:

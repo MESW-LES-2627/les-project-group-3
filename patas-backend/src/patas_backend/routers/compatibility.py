@@ -10,7 +10,9 @@ from patas_backend.models.compatibility import (
     CompatibilityResult,
     ReasonKind,
 )
+from patas_backend.models.matchmaker_profile import MatchmakerAnswers
 from patas_backend.models.user import User
+from patas_backend.routers.matchmaker_profile import SaveMatchmakerProfileRequest
 from patas_backend.services.compatibility import (
     AnimalNotFound,
     CompatibilityService,
@@ -44,6 +46,21 @@ class CompatibilityResponse(BaseModel):
         )
 
 
+class PreviewCompatibilityRequest(SaveMatchmakerProfileRequest):
+    # The same seven answers and type checks as a saved profile: scored, never stored.
+
+    def answers(self) -> MatchmakerAnswers:
+        return MatchmakerAnswers(
+            housing=self.housing,
+            activity=self.activity,
+            time_away=self.time_away,
+            experience=self.experience,
+            has_children=self.has_children,
+            has_dogs=self.has_dogs,
+            has_cats=self.has_cats,
+        )
+
+
 def get_compatibility_service(request: Request) -> CompatibilityService:
     return CompatibilityService(request.app.state.session_factory)
 
@@ -66,4 +83,23 @@ async def get_animal_compatibility(
         ) from error
     except NoMatchmakerProfile as error:
         raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
+    return CompatibilityResponse.from_domain(result, mode)
+
+
+@router.post(
+    "/animals/{animal_id}/compatibility/preview", response_model=CompatibilityResponse
+)
+async def preview_animal_compatibility(
+    animal_id: UUID,
+    body: PreviewCompatibilityRequest,
+    service: Annotated[CompatibilityService, Depends(get_compatibility_service)],
+    mode: CompatibilityMode = CompatibilityMode.LOOSE,
+) -> CompatibilityResponse:
+    """How well this animal fits answers that are not saved. Public: no login,
+    nothing stored."""
+    # POST so the answers, personal data, stay out of URLs and access logs.
+    try:
+        result = await service.preview(body.answers(), animal_id, mode)
+    except AnimalNotFound as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Animal not found") from error
     return CompatibilityResponse.from_domain(result, mode)

@@ -40,10 +40,10 @@ def _yes_or_no(field: str, value: object) -> bool:
 
 
 @dataclass
-class MatchmakerProfile:
-    """A user's saved answers. One per user, so the user is its identity."""
+class MatchmakerAnswers:
+    """The seven quiz answers about a home, whoever gives them. A visitor's are
+    scored and forgotten; a saved profile is these answers owned by a user."""
 
-    user_id: UUID
     housing: HousingType
     activity: EnergyLevel
     time_away: TimeAway
@@ -53,8 +53,8 @@ class MatchmakerProfile:
     has_cats: bool
 
     def __post_init__(self) -> None:
-        # Invariants hold however a profile is built (saved by the user or loaded
-        # from the DB). Every answer is required: there is no partial profile.
+        # Invariants hold however the answers are built (a visitor's request, a
+        # user's save, or a DB row). Every answer is required: no partial answers.
         self.housing = _choice(HousingType, "housing", self.housing)
         self.activity = _choice(EnergyLevel, "activity", self.activity)
         self.time_away = _choice(TimeAway, "time_away", self.time_away)
@@ -67,3 +67,10 @@ class MatchmakerProfile:
     def space_offered(self) -> AnimalSize:
         """The housing on the animal's space scale, to compare with its space needed."""
         return _SPACE_OFFERED[self.housing]
+
+
+@dataclass
+class MatchmakerProfile(MatchmakerAnswers):
+    """A user's saved answers. One per user, so the user is its identity."""
+
+    user_id: UUID
