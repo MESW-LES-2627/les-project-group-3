@@ -423,5 +423,22 @@
       "diff_pct": null
     },
     "mutation_pct": 76.1
+  },
+  {
+    "date": "2026-12-01T11:57:49Z",
+    "branch": "staging",
+    "commit": "3654b02",
+    "title": "Merge pull request #149 from MESW-LES-2627/task/create-admin-accounts",
+    "backend": {
+      "tests": 1027,
+      "branch_pct": 94.9,
+      "diff_pct": 100.0
+    },
+    "frontend": {
+      "tests": 354,
+      "branch_pct": 98.3,
+      "diff_pct": null
+    },
+    "mutation_pct": 76.2
   }
 ]
