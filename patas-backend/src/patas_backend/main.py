@@ -17,6 +17,7 @@ from patas_backend.routers import (
     animals,
     compatibility,
     conversation,
+    conversation_log,
     health,
     internal_emails,
     matchmaker_profile,
@@ -99,6 +100,7 @@ def create_app(
     app.include_router(animals.router)
     app.include_router(adoption.router)
     app.include_router(conversation.router)
+    app.include_router(conversation_log.router)
     app.include_router(notifications.router)
     app.include_router(matchmaker_profile.router)
     app.include_router(matchmaker_swipes.router)
