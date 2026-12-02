@@ -7,7 +7,7 @@ from patas_backend.models.compatibility.dimension import Assessment
 from patas_backend.models.compatibility.fit_graph import FitGraph
 from patas_backend.models.compatibility.result import CompatibilityResult
 from patas_backend.models.compatibility.strategy import CompatibilityStrategy
-from patas_backend.models.matchmaker_profile import MatchmakerProfile
+from patas_backend.models.matchmaker_profile import MatchmakerAnswers
 
 # An assessment with the fit it counts for, a blank answer already valued.
 type Valued = Sequence[tuple[Assessment, float]]
@@ -30,7 +30,7 @@ class FitGraphStrategy(CompatibilityStrategy):
         self._graph = FitGraph.standard() if graph is None else graph
 
     def evaluate(
-        self, adopter: MatchmakerProfile, animal: AnimalMatchProfile
+        self, adopter: MatchmakerAnswers, animal: AnimalMatchProfile
     ) -> CompatibilityResult:
         assessed = self._graph.assess(adopter, animal)
         valued = [(a, self._value(a)) for a in assessed]

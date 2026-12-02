@@ -1,6 +1,7 @@
 from patas_backend.models.matchmaker_profile.matchmaker_profile import (
     HousingType,
     InvalidMatchmakerProfile,
+    MatchmakerAnswers,
     MatchmakerProfile,
 )
 from patas_backend.models.matchmaker_profile.repository import (
@@ -10,6 +11,7 @@ from patas_backend.models.matchmaker_profile.repository import (
 __all__ = [
     "HousingType",
     "InvalidMatchmakerProfile",
+    "MatchmakerAnswers",
     "MatchmakerProfile",
     "MatchmakerProfileRepository",
 ]

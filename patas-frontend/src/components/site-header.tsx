@@ -78,6 +78,13 @@ export async function SiteHeader() {
             </>
           ) : (
             <>
+              {/* Hidden on phones, where three items overflow the row; every animal page links to the quiz. */}
+              <Link
+                href="/matchmaker"
+                className="hidden rounded text-sm font-semibold text-forest transition hover:text-leaf focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest sm:inline"
+              >
+                Matchmaker
+              </Link>
               <Link
                 href="/login"
                 className="text-sm font-semibold text-forest transition hover:text-leaf"

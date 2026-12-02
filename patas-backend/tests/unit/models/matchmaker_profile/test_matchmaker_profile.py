@@ -7,6 +7,7 @@ from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile import (
     HousingType,
     InvalidMatchmakerProfile,
+    MatchmakerAnswers,
     MatchmakerProfile,
 )
 
@@ -97,6 +98,26 @@ def test_more_room_at_home_never_offers_less_space() -> None:
     assert offered == sorted(offered, key=list(AnimalSize).index)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"), [("has_dogs", "no"), ("housing", "castle")]
+)
+def test_answers_without_a_user_keep_the_profile_invariants(
+    field: str, value: object
+) -> None:
+    # A visitor's answers are never saved, but are checked like a saved profile's.
+    answers = {
+        "housing": HousingType.APARTMENT,
+        "activity": EnergyLevel.LOW,
+        "time_away": TimeAway.FEW_HOURS,
+        "experience": ExperienceLevel.SOME,
+        "has_children": False,
+        "has_dogs": False,
+        "has_cats": True,
+    }
+    with pytest.raises(InvalidMatchmakerProfile, match=field):
+        MatchmakerAnswers(**{**answers, field: value})  # type: ignore[arg-type]
+
+
 def test_a_profile_without_a_district_has_none() -> None:
     assert _profile().district is None
 
@@ -126,3 +147,10 @@ def test_an_animal_is_near_only_in_the_adopters_own_district(
     mine: District | None, animals: District | None, near: bool
 ) -> None:
     assert _profile(district=mine).is_near(animals) is near
+
+
+def test_only_a_saved_profile_has_a_district() -> None:
+    # A visitor has no feed to order, so the district is not one of the answers.
+    answers = {f: getattr(_profile(), f) for f in ANSWERS}
+
+    assert not hasattr(MatchmakerAnswers(**answers), "district")

@@ -129,6 +129,63 @@ export type SaveOutcome =
   | { ok: false; error: string };
 export type DeleteOutcome = { ok: true } | { ok: false; error: string };
 
+// What the form says about keeping the answers. A visitor's are never saved, so
+// nothing their form says about them may say "saved" or "saving" (ADR 0034).
+export type FormWording = {
+  submit: string;
+  pending: string;
+  saved: string;
+  upToDate: string;
+  unsaved: string;
+  incomplete: string;
+  removed: string;
+  remove: {
+    title: string;
+    why: string;
+    groupLabel: string;
+    question: string;
+    confirm: string;
+    pending: string;
+  };
+};
+
+export const PROFILE_WORDING: FormWording = {
+  submit: "Save my profile",
+  pending: "Saving…",
+  saved: "Profile saved",
+  upToDate: "All changes saved",
+  unsaved: "You have unsaved changes",
+  incomplete: "Please answer every question before saving.",
+  removed: "Profile deleted",
+  remove: {
+    title: "Delete my profile",
+    why: "This removes all your answers. You can fill them in again whenever you like.",
+    groupLabel: "Confirm deleting your profile",
+    question: "Delete your profile?",
+    confirm: "Yes, delete",
+    pending: "Deleting…",
+  },
+};
+
+// Placeholder wording: the team still has to agree on it.
+export const VISITOR_WORDING: FormWording = {
+  submit: "Use these answers",
+  pending: "Updating…",
+  saved: "Answers kept for this visit",
+  upToDate: "These answers are in use",
+  unsaved: "You have changes not in use yet",
+  incomplete: "Please answer every question first.",
+  removed: "Answers cleared",
+  remove: {
+    title: "Clear my answers",
+    why: "This forgets your answers in this browser. You can answer again whenever you like.",
+    groupLabel: "Confirm clearing your answers",
+    question: "Clear your answers?",
+    confirm: "Yes, clear",
+    pending: "Clearing…",
+  },
+};
+
 export type Option<T extends string> = {
   value: T;
   label: string;

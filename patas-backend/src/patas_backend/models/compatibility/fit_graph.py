@@ -11,14 +11,14 @@ from patas_backend.models.compatibility.dimension import (
 )
 from patas_backend.models.compatibility.interaction import Interaction, Penalty
 from patas_backend.models.matching import ExperienceLevel, TimeAway
-from patas_backend.models.matchmaker_profile import MatchmakerProfile
+from patas_backend.models.matchmaker_profile import MatchmakerAnswers
 
 # This file only wires the graph together. Every number and sentence is in rules.py.
 
 
 def _dimension[A, B](
     name: str,
-    adopter_value: Callable[[MatchmakerProfile], A | None],
+    adopter_value: Callable[[MatchmakerAnswers], A | None],
     animal_value: Callable[[AnimalMatchProfile], B | None],
     table: Mapping[tuple[A, B], float],
     wording: Wording,
@@ -37,7 +37,7 @@ def _dimension[A, B](
 
 def _household(
     name: str,
-    has: Callable[[MatchmakerProfile], bool],
+    has: Callable[[MatchmakerAnswers], bool],
     safe: Callable[[AnimalMatchProfile], bool | None],
 ) -> Dimension[bool, bool]:
     return _dimension(
@@ -51,7 +51,7 @@ def _household(
 
 def _interaction(
     name: str,
-    severity: Callable[[MatchmakerProfile, AnimalMatchProfile], float],
+    severity: Callable[[MatchmakerAnswers, AnimalMatchProfile], float],
 ) -> Interaction:
     return Interaction(
         name=name,
@@ -132,14 +132,14 @@ class FitGraph:
         return cls(STANDARD_DIMENSIONS, STANDARD_INTERACTIONS, rules.MAX_TOTAL_PENALTY)
 
     def assess(
-        self, adopter: MatchmakerProfile, animal: AnimalMatchProfile
+        self, adopter: MatchmakerAnswers, animal: AnimalMatchProfile
     ) -> list[Assessment]:
         """The dimensions that apply to this adopter, measured, in a fixed order."""
         assessed = (d.assess(adopter, animal) for d in self.dimensions)
         return [a for a in assessed if a is not None]
 
     def penalties(
-        self, adopter: MatchmakerProfile, animal: AnimalMatchProfile
+        self, adopter: MatchmakerAnswers, animal: AnimalMatchProfile
     ) -> list[Penalty]:
         """The interactions that fire for this pair, at full strength, in order."""
         fired = (i.assess(adopter, animal) for i in self.interactions)

@@ -12,6 +12,13 @@
 > "Not specified", is not required, and is labelled private, because no owner ever
 > sees it (decisions 5 and 7).
 
+> **Amended by [0034-visitor-matchmaker-quiz](0034-visitor-matchmaker-quiz.md):** the
+> page is also open to visitors, whose answers go to a session cookie through their
+> own Server Actions. The backend never stores them; it only scores them through the
+> public preview endpoint. Only for them does the page promise that
+> nothing is saved; the signed-in form still makes no promise (decision 9). A visitor
+> is not asked for a district.
+
 ## Context
 
 The Matchmaker profile page is the first form in the frontend that needs live

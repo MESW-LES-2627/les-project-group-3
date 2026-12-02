@@ -1,7 +1,8 @@
 // Types and wording for "how well does this animal fit my home". Plain TypeScript:
 // no React and no server imports, so server and client components can share it.
-// The values mirror the backend response of GET /animals/{id}/compatibility; the
-// backend stays the source of truth for the score, the reasons and what fits.
+// The values mirror the backend response of GET /animals/{id}/compatibility and
+// POST /animals/{id}/compatibility/preview; the backend stays the source of truth
+// for the score, the reasons and what fits.
 
 export const MODES = ["loose", "strict"] as const;
 export type Mode = (typeof MODES)[number];

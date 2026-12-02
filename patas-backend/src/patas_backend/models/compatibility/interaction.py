@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from patas_backend.models.animal import AnimalMatchProfile
 from patas_backend.models.compatibility.reason import Reason, ReasonKind
-from patas_backend.models.matchmaker_profile import MatchmakerProfile
+from patas_backend.models.matchmaker_profile import MatchmakerAnswers
 
 
 @dataclass(frozen=True)
@@ -25,11 +25,11 @@ class Interaction:
     name: str
     max_penalty: int
     # How bad the interaction is, from 0 (none) to 1 (as bad as it gets).
-    severity: Callable[[MatchmakerProfile, AnimalMatchProfile], float]
+    severity: Callable[[MatchmakerAnswers, AnimalMatchProfile], float]
     reason: str
 
     def assess(
-        self, adopter: MatchmakerProfile, animal: AnimalMatchProfile
+        self, adopter: MatchmakerAnswers, animal: AnimalMatchProfile
     ) -> Penalty | None:
         severity = self.severity(adopter, animal)
         if severity <= 0.0:

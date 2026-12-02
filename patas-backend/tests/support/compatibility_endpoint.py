@@ -1,6 +1,7 @@
 from uuid import UUID
 
 import httpx
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from token_issuer import TokenIssuer
 
@@ -79,3 +80,30 @@ async def _save_home(
 def _url(animal: Animal, mode: str | None = None) -> str:
     base = f"/animals/{animal.id}/compatibility"
     return base if mode is None else f"{base}?mode={mode}"
+
+
+def _preview_url(animal_id: object, mode: str | None = None) -> str:
+    # An Animal's id or UNKNOWN_ANIMAL.
+    base = f"/animals/{animal_id}/compatibility/preview"
+    return base if mode is None else f"{base}?mode={mode}"
+
+
+_TABLES = text(
+    "SELECT table_schema || '.' || table_name FROM information_schema.tables"
+    " WHERE table_schema IN ('patas', 'patas_auth') AND table_type = 'BASE TABLE'"
+)
+
+
+async def _every_table(engine: AsyncEngine) -> dict[str, str]:
+    """Each table's rows, hashed, so a test can show a call wrote nothing."""
+    async with engine.connect() as conn:
+        tables = (await conn.scalars(_TABLES)).all()
+        return {
+            table: await conn.scalar(
+                text(
+                    "SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text),"
+                    f" '')) FROM {table} t"
+                )
+            )
+            for table in tables
+        }

@@ -3,7 +3,7 @@ from enum import StrEnum
 from patas_backend.models.animal import AnimalMatchProfile
 from patas_backend.models.compatibility.dimension import Wording
 from patas_backend.models.matching import EnergyLevel, LifeStage
-from patas_backend.models.matchmaker_profile import MatchmakerProfile
+from patas_backend.models.matchmaker_profile import MatchmakerAnswers
 
 # The placeholder business rules of the Matchmaker's compatibility score, all in one
 # file for the team to review and agree on (and for the ADR to point at). Nothing
@@ -140,7 +140,7 @@ def _unit(value: StrEnum) -> float:
 
 
 def training_beyond_experience(
-    adopter: MatchmakerProfile, animal: AnimalMatchProfile
+    adopter: MatchmakerAnswers, animal: AnimalMatchProfile
 ) -> float:
     if animal.training_needs is None:
         return 0.0
@@ -148,7 +148,7 @@ def training_beyond_experience(
 
 
 def noise_beyond_housing(
-    adopter: MatchmakerProfile, animal: AnimalMatchProfile
+    adopter: MatchmakerAnswers, animal: AnimalMatchProfile
 ) -> float:
     if animal.noise_level is None:
         return 0.0
@@ -156,7 +156,7 @@ def noise_beyond_housing(
 
 
 def baby_needs_company_and_training(
-    adopter: MatchmakerProfile, animal: AnimalMatchProfile
+    adopter: MatchmakerAnswers, animal: AnimalMatchProfile
 ) -> float:
     if animal.life_stage is not LifeStage.BABY:
         return 0.0
