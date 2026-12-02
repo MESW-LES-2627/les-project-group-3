@@ -13,6 +13,7 @@ from patas_backend.models.conversation.errors import (
 )
 from patas_backend.models.conversation.events import MessagePosted
 from patas_backend.models.conversation.log_entry import MAX_LOG_ENTRY_LENGTH, LogEntry
+from patas_backend.models.conversation.log_repository import LogEntryRepository
 from patas_backend.models.conversation.message import MAX_MESSAGE_LENGTH, Message
 from patas_backend.models.conversation.message_notice import MessageNotice
 from patas_backend.models.conversation.message_view import MessageView
@@ -31,6 +32,7 @@ __all__ = [
     "InvalidLogEntry",
     "InvalidMessage",
     "LogEntry",
+    "LogEntryRepository",
     "Message",
     "MessageKind",
     "MessageNotice",
