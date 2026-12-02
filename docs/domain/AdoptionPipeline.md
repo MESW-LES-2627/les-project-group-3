@@ -105,6 +105,7 @@ Each application has exactly **one conversation**. There are no free direct mess
 * **Report** on any message, handled by moderation (A7).
 * **Contact details are never shown by the platform.** Everything needed happens in the conversation.
 * **Built so far (US-21, ADR 0029; US-22, ADR 0030):** text, photos and PDF documents. Request cards (US-23) and system messages do not exist yet; the status shows in the page's header.
+* **Private log (US-38, ADR 0036):** below the conversation, each side keeps its own dated notes and reminders. Only the author sees them; they change only while the application is `Accepted`.
 
 ## 7. Photos and documents
 
