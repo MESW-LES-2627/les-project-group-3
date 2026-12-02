@@ -98,8 +98,13 @@ export function ConversationLog({
           : await add(applicationId, day, text);
       if (outcome.ok) {
         setEditing(null);
-      } else {
-        setError(outcome.message);
+        return;
+      }
+      setError(outcome.message);
+      // The entry is gone or the request ended: the page now shows that, so the
+      // form closes and only the message stays.
+      if (outcome.problem === "not-found" || outcome.problem === "closed") {
+        setEditing(null);
       }
     });
   }
@@ -169,7 +174,7 @@ export function ConversationLog({
   );
 
   function row(entry: LogEntry) {
-    if (editing?.kind === "edit" && editing.id === entry.id) {
+    if (editable && editing?.kind === "edit" && editing.id === entry.id) {
       return <li key={entry.id}>{form}</li>;
     }
     return (
@@ -191,16 +196,19 @@ export function ConversationLog({
             <button
               type="button"
               onClick={() => open({ kind: "edit", id: entry.id }, entry)}
-              disabled={pending}
-              className="font-semibold text-leaf underline-offset-4 hover:underline disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              // One form at a time, so an open draft is never thrown away.
+              disabled={pending || editing !== null}
+              aria-label={`Edit the entry of ${formatDay(entry.entry_date)}`}
+              className="min-h-11 font-semibold text-leaf underline-offset-4 hover:underline disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
             >
               Edit
             </button>
             <button
               type="button"
               onClick={() => erase(entry)}
-              disabled={pending}
-              className="font-semibold text-red-700 underline-offset-4 hover:underline disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              disabled={pending || editing !== null}
+              aria-label={`Delete the entry of ${formatDay(entry.entry_date)}`}
+              className="min-h-11 font-semibold text-red-700 underline-offset-4 hover:underline disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
             >
               Delete
             </button>
@@ -221,7 +229,8 @@ export function ConversationLog({
           <button
             type="button"
             onClick={() => open({ kind: "new" })}
-            className="ml-auto min-h-11 rounded-xl px-4 text-sm font-semibold text-forest ring-1 ring-line transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            disabled={pending}
+            className="ml-auto min-h-11 rounded-xl px-4 text-sm font-semibold text-forest ring-1 ring-line transition hover:bg-surface disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
           >
             + New entry
           </button>
@@ -235,7 +244,7 @@ export function ConversationLog({
         </p>
       ) : null}
 
-      {editing?.kind === "new" ? form : null}
+      {editable && editing?.kind === "new" ? form : null}
 
       {error ? (
         <p role="alert" className="text-sm font-medium text-red-700">

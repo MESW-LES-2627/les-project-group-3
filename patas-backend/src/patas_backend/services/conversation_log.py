@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime
+from typing import TypeGuard
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -13,7 +14,9 @@ from patas_backend.models.user import User
 from patas_backend.services.locking import lock_animal_and_application
 
 
-def _has_log(application: AdoptionApplication | None, actor: User) -> bool:
+def _has_log(
+    application: AdoptionApplication | None, actor: User
+) -> TypeGuard[AdoptionApplication]:
     """A side has a log exactly where it has a conversation: on a request it is part
     of that was accepted at some point. To anyone else the log does not exist."""
     return (
@@ -55,7 +58,7 @@ class LogService:
             # The same lock order as every adoption use case (ADR 0017, decision 8):
             # a decline and a write take turns, so no entry lands after the end.
             application = await lock_animal_and_application(session, application_id)
-            if application is None or not _has_log(application, actor):
+            if not _has_log(application, actor):
                 return None
             entry = application.write_log(actor.id, entry_date, body, datetime.now(UTC))
             await LogEntryRepository(session).add(entry)
@@ -76,7 +79,7 @@ class LogService:
         """
         async with self._session_factory.begin() as session:
             application = await lock_animal_and_application(session, application_id)
-            if application is None or not _has_log(application, actor):
+            if not _has_log(application, actor):
                 return None
             entries = LogEntryRepository(session)
             entry = await entries.get(entry_id)
@@ -97,7 +100,7 @@ class LogService:
         the caller. Raises InvalidTransition once the request ended."""
         async with self._session_factory.begin() as session:
             application = await lock_animal_and_application(session, application_id)
-            if application is None or not _has_log(application, actor):
+            if not _has_log(application, actor):
                 return False
             entries = LogEntryRepository(session)
             entry = await entries.get(entry_id)

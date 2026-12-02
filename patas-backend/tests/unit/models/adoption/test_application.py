@@ -1,5 +1,5 @@
 from datetime import UTC, date, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -709,10 +709,10 @@ def test_files_open_only_while_accepted_or_after_adoption(
 LOG_DATE = date(2026, 12, 10)
 
 
-def _log_entry(application: AdoptionApplication, author: object) -> LogEntry:
+def _log_entry(application: AdoptionApplication, author: UUID) -> LogEntry:
     return LogEntry.write(
         application_id=application.id,
-        author_id=author,  # type: ignore[arg-type]
+        author_id=author,
         entry_date=LOG_DATE,
         body="Vet visit",
         at=NOW,
@@ -720,10 +720,10 @@ def _log_entry(application: AdoptionApplication, author: object) -> LogEntry:
 
 
 @pytest.mark.parametrize("author", [OWNER, APPLICANT])
-def test_participant_writes_log_while_accepted(author: object) -> None:
+def test_participant_writes_log_while_accepted(author: UUID) -> None:
     application = _application(S.ACCEPTED)
 
-    entry = application.write_log(author, LOG_DATE, " Vet visit ", NOW)  # type: ignore[arg-type]
+    entry = application.write_log(author, LOG_DATE, " Vet visit ", NOW)
 
     assert entry.application_id == application.id
     assert entry.author_id == author
@@ -731,9 +731,9 @@ def test_participant_writes_log_while_accepted(author: object) -> None:
     assert entry.body == "Vet visit"
     assert application.pull_events() == []
 
-    revised = application.revise_log(author, entry, LOG_DATE, "Changed", LATER)  # type: ignore[arg-type]
+    revised = application.revise_log(author, entry, LOG_DATE, "Changed", LATER)
     assert revised.body == "Changed"
-    assert application.erase_log(author, entry) is None  # type: ignore[arg-type]
+    application.erase_log(author, entry)  # allowed while accepted: does not raise
 
 
 @pytest.mark.parametrize(

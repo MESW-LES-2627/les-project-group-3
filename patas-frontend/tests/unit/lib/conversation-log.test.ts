@@ -89,6 +89,8 @@ describe("isDay and isLogEntry", () => {
   it("accepts only a YYYY-MM-DD day", () => {
     expect(isDay("2026-12-02")).toBe(true);
     expect(isDay("02/12/2026")).toBe(false);
+    expect(isDay("2026-02-30")).toBe(false);
+    expect(isDay("2028-02-29")).toBe(true);
     expect(isDay("")).toBe(false);
   });
 

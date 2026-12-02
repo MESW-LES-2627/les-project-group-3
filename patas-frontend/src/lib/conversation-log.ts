@@ -29,8 +29,15 @@ export function isLogEntry(value: unknown): value is LogEntry {
   );
 }
 
+// A real calendar day: "2026-02-30" has the right shape but is not one.
 export function isDay(value: string): boolean {
-  return DAY_PATTERN.test(value) && !Number.isNaN(Date.parse(value));
+  if (!DAY_PATTERN.test(value)) {
+    return false;
+  }
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+  );
 }
 
 // The same rules as the backend, so the person sees the problem before saving.
