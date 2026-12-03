@@ -5,7 +5,16 @@ vi.mock("@/lib/matchmaker-api", () => ({
 }));
 
 import {
+  AdminReportsApiError,
+  getAdminListingReport,
+  getAdminListingReports,
+  getAdminMessageAttachment,
+  getAdminMessageReport,
+  getAdminMessageReports,
+  getAdminRequestReport,
+  getAdminRequestReports,
   getActiveReportTargets,
+  getPlatformAdminStatus,
   submitReport,
 } from "@/lib/reports-api";
 
@@ -89,6 +98,254 @@ describe("submitReport", () => {
       fetchMock.mockResolvedValueOnce(new Response("{", { status: 200 }));
 
       await expect(getActiveReportTargets()).resolves.toEqual([]);
+    });
+  });
+
+  describe("admin report API", () => {
+    it("uses the backend-verified platform admin flag from GET /me", async () => {
+      answer(200, { is_platform_admin: true, role: "untrusted-session-role" });
+
+      await expect(getPlatformAdminStatus("test-token")).resolves.toBe(true);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(String(url)).toMatch(/\/me$/);
+      expect(new Headers(init?.headers).get("Authorization")).toBe(
+        "Bearer test-token",
+      );
+      expect(init?.cache).toBe("no-store");
+
+      answer(200, { is_platform_admin: false });
+      await expect(getPlatformAdminStatus("test-token")).resolves.toBe(false);
+    });
+
+    it("reports 403 explicitly and rejects an invalid /me payload", async () => {
+      answer(403);
+      await expect(getPlatformAdminStatus("test-token")).rejects.toMatchObject({
+        name: "AdminReportsApiError",
+        status: 403,
+      });
+
+      answer(200, { role: "platform_admin" });
+      await expect(getPlatformAdminStatus("test-token")).rejects.toThrow(
+        "invalid data",
+      );
+    });
+
+    it("loads listing and request reports from their distinct endpoints", async () => {
+      const listing = {
+        id: "listing-report",
+        reason: "Unsafe listing",
+        created_at: "2026-12-01T10:00:00Z",
+        reporter: {
+          id: "reporter-id",
+          display_name: "Reporter",
+          username: "reporter",
+        },
+        animal_id: "animal-id",
+        animal_name: "Milo",
+      };
+      const request = {
+        id: "request-report",
+        reason: "Inaccurate request",
+        created_at: "2026-12-01T11:00:00Z",
+        reporter: {
+          id: "reporter-id",
+          display_name: "Reporter",
+          username: "reporter",
+        },
+        applicant_note: "Applicant note",
+        owner_note: null,
+        animal_name: "Milo",
+        application_status: "open",
+      };
+
+      answer(200, [listing]);
+      await expect(getAdminListingReports("test-token")).resolves.toEqual([
+        listing,
+      ]);
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        /\/admin\/reports\/listings$/,
+      );
+
+      answer(200, [request]);
+      await expect(getAdminRequestReports("test-token")).resolves.toEqual([
+        request,
+      ]);
+      expect(String(fetchMock.mock.calls[1][0])).toMatch(
+        /\/admin\/reports\/requests$/,
+      );
+    });
+
+    it("rejects report responses that include a reporter email", async () => {
+      answer(200, [
+        {
+          id: "listing-report",
+          reason: "Unsafe listing",
+          created_at: "2026-12-01T10:00:00Z",
+          reporter: {
+            id: "reporter-id",
+            display_name: "Reporter",
+            username: "reporter",
+            email: "private@example.test",
+          },
+          animal_id: "animal-id",
+          animal_name: "Milo",
+        },
+      ]);
+
+      await expect(getAdminListingReports("test-token")).rejects.toThrow(
+        "invalid data",
+      );
+    });
+
+    it("loads the selected report detail from the matching category endpoint", async () => {
+      const listing = {
+        id: "listing-report",
+        reason: "Unsafe listing",
+        created_at: "2026-12-01T10:00:00Z",
+        reporter: {
+          id: "reporter-id",
+          display_name: "Reporter",
+          username: "reporter",
+        },
+        animal_id: "animal-id",
+        animal_name: "Milo",
+        special_care_notes: null,
+        other_details: "Needs a quiet home",
+        photo_urls: [],
+      };
+      const request = {
+        id: "request-report",
+        reason: "Inaccurate request",
+        created_at: "2026-12-01T11:00:00Z",
+        reporter: {
+          id: "reporter-id",
+          display_name: "Reporter",
+          username: "reporter",
+        },
+        applicant_note: "Applicant note",
+        owner_note: "Owner note",
+        animal_name: "Milo",
+        application_status: "accepted",
+      };
+
+      answer(200, listing);
+      await expect(
+        getAdminListingReport("listing-report", "test-token"),
+      ).resolves.toEqual(listing);
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        /\/admin\/reports\/listings\/listing-report$/,
+      );
+
+      answer(200, request);
+      await expect(
+        getAdminRequestReport("request-report", "test-token"),
+      ).resolves.toEqual(request);
+      expect(String(fetchMock.mock.calls[1][0])).toMatch(
+        /\/admin\/reports\/requests\/request-report$/,
+      );
+    });
+
+    it("preserves backend 403 errors for admin report routes", async () => {
+      answer(403);
+      await expect(getAdminListingReports("test-token")).rejects.toBeInstanceOf(
+        AdminReportsApiError,
+      );
+      answer(403);
+      await expect(getAdminRequestReport("request-report", "test-token")).rejects
+        .toMatchObject({ status: 403 });
+    });
+
+    it("loads pending message reports and conversation messages in API order", async () => {
+      const report = {
+        id: "message-report",
+        reason: "Inappropriate conversation",
+        created_at: "2026-12-01T12:00:00Z",
+        reporter: {
+          id: "reporter-id",
+          display_name: "Reporter",
+          username: "reporter",
+        },
+        animal_name: "Milo",
+      };
+      const detail = {
+        ...report,
+        messages: [
+          {
+            id: "first-message",
+            kind: "text",
+            body: "First",
+            sender: {
+              id: "sender-id",
+              display_name: "Sender",
+              username: "sender",
+            },
+            sent_at: "2026-12-01T09:00:00Z",
+            file_name: null,
+            file_size: null,
+            content_type: null,
+            attachment_url: null,
+          },
+          {
+            id: "second-message",
+            kind: "photo",
+            body: null,
+            sender: {
+              id: "sender-id",
+              display_name: "Sender",
+              username: "sender",
+            },
+            sent_at: "2026-12-01T09:01:00Z",
+            file_name: "photo.jpg",
+            file_size: 100,
+            content_type: "image/jpeg",
+            attachment_url:
+              "/admin/reports/messages/message-report/files/second-message",
+          },
+        ],
+      };
+
+      answer(200, [report]);
+      await expect(getAdminMessageReports("test-token")).resolves.toEqual([
+        report,
+      ]);
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        /\/admin\/reports\/messages$/,
+      );
+
+      answer(200, detail);
+      await expect(
+        getAdminMessageReport("message-report", "test-token"),
+      ).resolves.toEqual(detail);
+      expect(String(fetchMock.mock.calls[1][0])).toMatch(
+        /\/admin\/reports\/messages\/message-report$/,
+      );
+    });
+
+    it("fetches attachments only at the API-provided URL and preserves failures", async () => {
+      const url = "/admin/reports/messages/report-id/files/message-id";
+      fetchMock.mockResolvedValueOnce(
+        new Response("photo bytes", {
+          status: 200,
+          headers: { "Content-Type": "image/jpeg" },
+        }),
+      );
+
+      const response = await getAdminMessageAttachment(url, "test-token");
+      expect(await response.text()).toBe("photo bytes");
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        new RegExp(`${url}$`),
+      );
+      expect(
+        new Headers(fetchMock.mock.calls[0][1]?.headers).get("Authorization"),
+      ).toBe("Bearer test-token");
+
+      answer(503);
+      await expect(
+        getAdminMessageAttachment(url, "test-token"),
+      ).resolves.toMatchObject({ status: 503 });
+      await expect(
+        getAdminMessageAttachment("https://example.test/untrusted", "test-token"),
+      ).rejects.toThrow("invalid URL");
     });
   });
 
