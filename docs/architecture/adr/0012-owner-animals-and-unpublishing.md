@@ -9,6 +9,9 @@
 
 > **Amended by [0023-republishing](0023-republishing.md):** an unpublished animal
 > can be republished, with `POST /animals/{id}/republish` and a Republish button.
+> **Amended by [0038-admin-listing-removal](0038-admin-listing-removal.md):**
+> admin removal is a separate state from owner unpublishing and also hides an
+> animal from public discovery.
 
 ## Context
 
@@ -25,9 +28,10 @@ marked as unpublished.
 1. **Unpublishing maps directly to `AdoptionStatus.UNAVAILABLE`.**
    The existing `patas.adoption_status` database enum and domain enum already have
    `unavailable` (defined in migration `0003` and ADR 0004, matching the adoption pipeline).
-   Using `unavailable` represents the unpublished state without requiring a separate
-   boolean column or duplicate status tracking. An animal is published if and only if
-   `adoption_status != AdoptionStatus.UNAVAILABLE`.
+   Using `unavailable` represents the owner-unpublished state without requiring a
+   separate boolean column or duplicate status tracking. Admin removal is tracked
+   separately; an animal is public only when its adoption status is not unavailable
+   and it has not been removed by an administrator.
 2. **Domain method encapsulates authorization and invariant.**
    `Animal.unpublish(by_user_id: UUID)` verifies `self.owner_id == by_user_id`.
    If the caller is not the owner, `AnimalUnauthorized` is raised (mapped to HTTP 403
