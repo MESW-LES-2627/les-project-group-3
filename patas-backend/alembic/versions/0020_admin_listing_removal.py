@@ -41,8 +41,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint(
-        "animals_admin_removal_reason_check", "animals", schema="patas"
-    )
+    op.drop_constraint("animals_admin_removal_reason_check", "animals", schema="patas")
     op.drop_column("animals", "admin_removal_reason", schema="patas")
     op.drop_column("animals", "is_removed_by_admin", schema="patas")

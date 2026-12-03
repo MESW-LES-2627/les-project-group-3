@@ -98,7 +98,8 @@ def _message() -> MessageView:
 async def test_submit_returns_none_for_a_missing_report_target() -> None:
     error = _integrity_error("reports_reported_animal_id_fkey")
     service = ReportService(
-        _SessionFactory(error), EventDispatcher()  # type: ignore[arg-type]
+        _SessionFactory(error),
+        EventDispatcher(),  # type: ignore[arg-type]
     )
 
     assert await service.submit(_report()) is None
@@ -107,7 +108,8 @@ async def test_submit_returns_none_for_a_missing_report_target() -> None:
 async def test_submit_reraises_unrecognized_integrity_errors() -> None:
     error = _integrity_error("unexpected_constraint")
     service = ReportService(
-        _SessionFactory(error), EventDispatcher()  # type: ignore[arg-type]
+        _SessionFactory(error),
+        EventDispatcher(),  # type: ignore[arg-type]
     )
 
     with pytest.raises(IntegrityError) as raised:
