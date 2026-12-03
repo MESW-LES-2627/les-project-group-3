@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { AnswerPanel } from "@/components/adoption/answer-panel";
 import { ConfirmHandoverButton } from "@/components/adoption/confirm-handover-button";
 import { OpenConversationLink } from "@/components/adoption/open-conversation-link";
+import { ReportButton } from "@/components/report-button";
 import { AnimalPhoto } from "@/components/animal/animal-photo";
 import {
   filterByStatus,
@@ -14,6 +15,11 @@ import {
   type ConfirmHandoverAction,
   type ReceivedRequest,
 } from "@/lib/adoption";
+import {
+  isTargetActivelyReported,
+  type ReportAction,
+  type ReportTarget,
+} from "@/lib/reporting";
 import {
   APPLICATION_STATUS,
   applicationStatusLabel,
@@ -37,6 +43,8 @@ type ReceivedRequestListProps = {
   requests: ReceivedRequest[];
   answer: AnswerAction;
   confirmHandover: ConfirmHandoverAction;
+  report: ReportAction;
+  activeReportTargets: ReportTarget[];
 };
 
 function optionLabel<T extends string>(
@@ -63,6 +71,8 @@ export function ReceivedRequestList({
   requests,
   answer,
   confirmHandover,
+  report,
+  activeReportTargets,
 }: ReceivedRequestListProps) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -156,9 +166,19 @@ export function ReceivedRequestList({
                     <h3 className="text-xl font-semibold text-forest">
                       {request.animal_name}
                     </h3>
-                    <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
-                      {applicationStatusLabel(request.status)}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
+                        {applicationStatusLabel(request.status)}
+                      </span>
+                      <ReportButton
+                        target={{ type: "request", id: request.id }}
+                        action={report}
+                        initiallySubmitted={isTargetActivelyReported(
+                          activeReportTargets,
+                          { type: "request", id: request.id },
+                        )}
+                      />
+                    </div>
                   </div>
                   <p className="mt-1 text-xs text-muted">
                     Received {DATE.format(new Date(request.created_at))}
