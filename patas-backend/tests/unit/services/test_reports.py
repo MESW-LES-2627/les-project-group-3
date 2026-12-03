@@ -136,7 +136,8 @@ async def test_open_message_attachment_returns_none_when_blob_is_missing(
 
     monkeypatch.setattr(ReportRepository, "pending_message_file", pending_message_file)
     service = ReportService(
-        _SuccessfulSessionFactory(), _MissingFileStore()  # type: ignore[arg-type]
+        _SuccessfulSessionFactory(),
+        _MissingFileStore(),  # type: ignore[arg-type]
     )
 
     assert await service.open_message_attachment(uuid4(), uuid4()) is None
@@ -145,7 +146,9 @@ async def test_open_message_attachment_returns_none_when_blob_is_missing(
 async def test_admin_attachment_endpoint_maps_storage_failure_to_503() -> None:
     with pytest.raises(HTTPException) as raised:
         await open_admin_report_message_file(
-            uuid4(), uuid4(), _UnavailableReportService()  # type: ignore[arg-type]
+            uuid4(),
+            uuid4(),
+            _UnavailableReportService(),  # type: ignore[arg-type]
         )
 
     assert raised.value.status_code == 503
