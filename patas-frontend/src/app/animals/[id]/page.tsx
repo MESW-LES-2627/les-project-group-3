@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { AdoptionSection } from "@/components/adoption/adoption-section";
+import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
 import { FitSection } from "@/components/compatibility/fit-section";
 import { ReportButton } from "@/components/report-button";
 import { submitReportAction } from "@/app/reports/actions";
@@ -30,6 +31,8 @@ type Animal = {
   owner_username: string;
   age_in_months: number | null;
   adoption_status: string;
+  is_removed_by_admin: boolean;
+  admin_removal_reason: string | null;
   sex: string | null;
   is_neutered: string | null;
   district: string | null;
@@ -180,7 +183,9 @@ async function AnimalDetail({ params }: Props) {
 
   return (
     <section className="rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
-      {animal.adoption_status === "unavailable" && (
+      {animal.is_removed_by_admin ? (
+        <AdminRemovalNotice reason={animal.admin_removal_reason} />
+      ) : animal.adoption_status === "unavailable" ? (
         <p className="mb-6 rounded-xl bg-muted/10 px-4 py-3 text-sm text-muted">
           Only you can see this page: {animal.name} is not visible in the
           catalog. Republish it from{" "}
@@ -189,7 +194,7 @@ async function AnimalDetail({ params }: Props) {
           </Link>{" "}
           to show it again.
         </p>
-      )}
+      ) : null}
       {animal.photo_urls.length > 0 && (
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {animal.photo_urls.map((url, index) => (
@@ -218,6 +223,11 @@ async function AnimalDetail({ params }: Props) {
       <h1 className="mt-4 text-3xl font-bold text-forest sm:text-4xl">
         {animal.name}
       </h1>
+      {animal.is_removed_by_admin ? (
+        <span className="mt-3 inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+          Removed by administrator
+        </span>
+      ) : null}
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">

@@ -31,6 +31,8 @@ type Animal = {
   owner_username: string;
   age_in_months: number | null;
   adoption_status: string;
+  is_removed_by_admin: boolean;
+  admin_removal_reason: string | null;
   size: string | null;
   district: string | null;
   photo_url: string | null;
@@ -55,6 +57,9 @@ function isAnimal(value: unknown): value is Animal {
     typeof animal.owner_username === "string" &&
     (animal.age_in_months === null || typeof animal.age_in_months === "number") &&
     typeof animal.adoption_status === "string" &&
+    typeof animal.is_removed_by_admin === "boolean" &&
+    (animal.admin_removal_reason === null ||
+      typeof animal.admin_removal_reason === "string") &&
     (animal.size === null || typeof animal.size === "string") &&
     (animal.district === null || typeof animal.district === "string") &&
     (animal.photo_url === null || typeof animal.photo_url === "string")
