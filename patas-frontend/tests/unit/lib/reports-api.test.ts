@@ -302,6 +302,28 @@ describe("submitReport", () => {
       );
     });
 
+    it("rejects invalid removal inputs before making a request", async () => {
+      await expect(removeAdminListing("not-a-uuid", "Reason")).rejects.toThrow(
+        "invalid report ID",
+      );
+      await expect(removeAdminListing(record.id, "   ")).rejects.toThrow(
+        "reason must not be blank",
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("reports unavailable and unsuccessful admin removal requests", async () => {
+      fetchMock.mockRejectedValueOnce(new Error("down"));
+      await expect(
+        removeAdminListing(record.id, "Reason"),
+      ).rejects.toThrow("service unavailable");
+
+      answer(403);
+      await expect(
+        removeAdminListing(record.id, "Reason"),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+
     it("rejects malformed listing photos and conversation messages", async () => {
       answer(200, {
         id: "listing-report",
