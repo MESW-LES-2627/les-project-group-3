@@ -327,11 +327,15 @@ class Animal:
         """Republish an owner-unpublished listing, available again.
 
         The requests closed by unpublishing stay closed. Republishing an available
-        animal changes nothing; a reserved or adopted one is refused. Admin removal
-        is independent, so republishing does not restore an admin-removed listing.
+        animal changes nothing; a reserved or adopted one is refused, and so is an
+        admin-removed one: only an administrator could restore it (ADR 0038).
         """
         if not self.is_owned_by(by_user_id):
             raise AnimalUnauthorized("Only the owner can republish this animal")
+        if self.is_removed_by_admin:
+            raise InvalidAnimalTransition(
+                "this listing was removed by an administrator"
+            )
         if self.adoption_status is AdoptionStatus.AVAILABLE:
             return
         self._move(AdoptionStatus.UNAVAILABLE, AdoptionStatus.AVAILABLE, "republished")

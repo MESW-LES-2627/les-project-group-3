@@ -452,8 +452,7 @@ async def test_admin_removal_hides_listing_resolves_reports_and_closes_open_requ
     republish = await client.post(
         f"/animals/{rex.id}/republish", headers=_bearer(issuer.token(**ANA))
     )
-    assert republish.status_code == 200
-    assert republish.json()["is_removed_by_admin"] is True
+    assert republish.status_code == 409
     assert (await client.get(f"/animals/{rex.id}")).status_code == 404
     assert await _status(engine, open_request) is S.CLOSED
 

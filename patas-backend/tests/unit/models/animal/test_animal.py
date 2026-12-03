@@ -188,14 +188,15 @@ def test_admin_removed_animal_cannot_take_adoption_requests() -> None:
         animal.ensure_open_to_requests()
 
 
-def test_republishing_does_not_restore_an_admin_removed_listing() -> None:
+def test_republishing_an_admin_removed_listing_is_refused() -> None:
     animal = _publish()
     animal.remove_by_admin("Violates listing rules")
     animal.adoption_status = AdoptionStatus.UNAVAILABLE
 
-    animal.republish(OWNER_ID)
+    with pytest.raises(InvalidAnimalTransition, match="removed by an administrator"):
+        animal.republish(OWNER_ID)
 
-    assert animal.adoption_status is AdoptionStatus.AVAILABLE
+    assert animal.adoption_status is AdoptionStatus.UNAVAILABLE
     assert animal.is_removed_by_admin is True
     assert animal.is_published is False
 
