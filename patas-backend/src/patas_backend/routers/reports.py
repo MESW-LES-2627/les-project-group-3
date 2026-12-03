@@ -302,9 +302,7 @@ async def open_admin_report_message_file(
 
 def _admin_inline(name: str) -> str:
     plain = "".join(
-        char
-        if char.isascii() and char.isprintable() and char not in '"\\'
-        else "_"
+        char if char.isascii() and char.isprintable() and char not in '"\\' else "_"
         for char in name
     )
-    return f'inline; filename="{plain}"; filename*=UTF-8\'\'{quote(name, safe="")}'
+    return f"inline; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"

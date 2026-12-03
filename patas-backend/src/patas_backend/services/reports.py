@@ -64,9 +64,7 @@ class ReportService:
         async with self._session_factory.begin() as session:
             return await ReportRepository(session).pending_listing_reports()
 
-    async def pending_listing_report(
-        self, report_id: UUID
-    ) -> dict[str, object] | None:
+    async def pending_listing_report(self, report_id: UUID) -> dict[str, object] | None:
         async with self._session_factory.begin() as session:
             return await ReportRepository(session).pending_listing_report(report_id)
 
@@ -74,9 +72,7 @@ class ReportService:
         async with self._session_factory.begin() as session:
             return await ReportRepository(session).pending_request_reports()
 
-    async def pending_request_report(
-        self, report_id: UUID
-    ) -> dict[str, object] | None:
+    async def pending_request_report(self, report_id: UUID) -> dict[str, object] | None:
         async with self._session_factory.begin() as session:
             return await ReportRepository(session).pending_request_report(report_id)
 
@@ -84,18 +80,12 @@ class ReportService:
         async with self._session_factory.begin() as session:
             return await ReportRepository(session).pending_message_reports()
 
-    async def pending_message_report(
-        self, report_id: UUID
-    ) -> dict[str, Any] | None:
+    async def pending_message_report(self, report_id: UUID) -> dict[str, Any] | None:
         async with self._session_factory.begin() as session:
             report = await ReportRepository(session).pending_message_report(report_id)
         if report is None:
             return None
-        return {
-            key: value
-            for key, value in report.items()
-            if key != "messages"
-        } | {
+        return {key: value for key, value in report.items() if key != "messages"} | {
             "messages": [
                 self._message_response(report_id, message)
                 for message in report["messages"]

@@ -46,9 +46,7 @@ async def test_platform_admin_route_preserves_unauthenticated_401() -> None:
 
 async def test_platform_admin_route_rejects_non_admin() -> None:
     app = _app()
-    app.dependency_overrides[get_current_user] = lambda: _user(
-        is_platform_admin=False
-    )
+    app.dependency_overrides[get_current_user] = lambda: _user(is_platform_admin=False)
 
     response = await _get_admin(app)
 
@@ -57,9 +55,7 @@ async def test_platform_admin_route_rejects_non_admin() -> None:
 
 async def test_platform_admin_route_allows_admin() -> None:
     app = _app()
-    app.dependency_overrides[get_current_user] = lambda: _user(
-        is_platform_admin=True
-    )
+    app.dependency_overrides[get_current_user] = lambda: _user(is_platform_admin=True)
 
     response = await _get_admin(app)
 

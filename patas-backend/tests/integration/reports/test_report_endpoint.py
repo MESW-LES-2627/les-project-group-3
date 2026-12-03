@@ -270,9 +270,7 @@ async def test_admin_report_endpoints_require_platform_admin(
         response = await client.get(path)
         assert response.status_code == 401
 
-    non_admin = _bearer(
-        issuer.token(**ANA, role="admin", is_platform_admin=True)
-    )
+    non_admin = _bearer(issuer.token(**ANA, role="admin", is_platform_admin=True))
     for path in paths:
         response = await client.get(path, headers=non_admin)
         assert response.status_code == 403
@@ -366,9 +364,7 @@ async def test_admin_listing_reports_are_pending_ordered_and_include_details(
     assert reports[0]["animal_name"] == "Milo"
     assert "email" not in listed.text
 
-    detail = await client.get(
-        f"/admin/reports/listings/{UUID(int=1)}", headers=headers
-    )
+    detail = await client.get(f"/admin/reports/listings/{UUID(int=1)}", headers=headers)
     assert detail.status_code == 200
     assert detail.json()["special_care_notes"] == "Medication at noon"
     assert detail.json()["other_details"] is None
@@ -510,9 +506,7 @@ async def test_admin_message_report_endpoints_require_platform_admin(
         response = await client.get(path)
         assert response.status_code == 401
 
-    non_admin = _bearer(
-        issuer.token(**ANA, role="admin", is_platform_admin=True)
-    )
+    non_admin = _bearer(issuer.token(**ANA, role="admin", is_platform_admin=True))
     for path in paths:
         response = await client.get(path, headers=non_admin)
         assert response.status_code == 403
@@ -645,9 +639,7 @@ async def test_admin_message_report_includes_ended_history_and_serves_files(
     assert listed.json()[0]["animal_name"] == "Rex"
     assert "body" not in listed.json()[0]
 
-    detail = await client.get(
-        f"/admin/reports/messages/{report_id}", headers=headers
-    )
+    detail = await client.get(f"/admin/reports/messages/{report_id}", headers=headers)
     assert detail.status_code == 200
     assert detail.json()["reporter"]["display_name"] == "Ana"
     assert detail.json()["animal_name"] == "Rex"
@@ -685,7 +677,7 @@ async def test_admin_message_report_includes_ended_history_and_serves_files(
     assert attachment.headers["cache-control"] == "private, no-store"
     assert attachment.headers["x-content-type-options"] == "nosniff"
     assert attachment.headers["content-disposition"] == (
-        'inline; filename="garden.jpg"; filename*=UTF-8\'\'garden.jpg'
+        "inline; filename=\"garden.jpg\"; filename*=UTF-8''garden.jpg"
     )
 
     mismatched_message = await client.get(
