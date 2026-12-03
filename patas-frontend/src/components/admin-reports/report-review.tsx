@@ -1,0 +1,436 @@
+import Image from "next/image";
+import Link from "next/link";
+
+import type {
+  AdminConversationMessage,
+  AdminListingReportDetail,
+  AdminListingReportSummary,
+  AdminMessageReportDetail,
+  AdminMessageReportSummary,
+  AdminReportSummary,
+  AdminRequestReport,
+} from "@/lib/reports-api";
+
+export type AdminReportsTab = "listings" | "requests" | "messages";
+
+const TABS: { id: AdminReportsTab; label: string }[] = [
+  { id: "listings", label: "Listings" },
+  { id: "requests", label: "Requests" },
+  { id: "messages", label: "Messages" },
+];
+
+export function ReportsLoading({ tab }: { tab: AdminReportsTab }) {
+  const label = tab === "messages" ? "messages" : tab;
+  return (
+    <p role="status" className="text-sm text-muted">
+      Loading {label} reports...
+    </p>
+  );
+}
+
+export function ReportReview({
+  tab,
+  listings = [],
+  requests = [],
+  messages = [],
+  selectedListing,
+  selectedRequest,
+  selectedMessage,
+  unauthorized = false,
+  error,
+}: {
+  tab: AdminReportsTab;
+  listings?: AdminListingReportSummary[];
+  requests?: AdminRequestReport[];
+  messages?: AdminMessageReportSummary[];
+  selectedListing?: AdminListingReportDetail;
+  selectedRequest?: AdminRequestReport;
+  selectedMessage?: AdminMessageReportDetail;
+  unauthorized?: boolean;
+  error?: string;
+}) {
+  return (
+    <>
+      <nav
+        aria-label="Report categories"
+        className="mb-8 grid grid-cols-3 gap-1 border-b border-line"
+      >
+        {TABS.map((item) => (
+          <Link
+            key={item.id}
+            href={`/admin/reports?tab=${item.id}`}
+            aria-current={tab === item.id ? "page" : undefined}
+            className={`-mb-px flex min-h-11 items-center justify-center border-b-2 px-2 text-center text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+              tab === item.id
+                ? "border-forest text-forest"
+                : "border-transparent text-muted hover:text-forest"
+            }`}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+
+      {unauthorized ? (
+        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+          You are not authorized to review reports.
+        </p>
+      ) : error ? (
+        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+          {error}
+        </p>
+      ) : tab === "listings" ? (
+        <ListingsPanel reports={listings} selectedReport={selectedListing} />
+      ) : tab === "requests" ? (
+        <RequestsPanel reports={requests} selectedReport={selectedRequest} />
+      ) : (
+        <MessagesPanel reports={messages} selectedReport={selectedMessage} />
+      )}
+    </>
+  );
+}
+
+function ListingsPanel({
+  reports,
+  selectedReport,
+}: {
+  reports: AdminListingReportSummary[];
+  selectedReport?: AdminListingReportDetail;
+}) {
+  if (reports.length === 0) {
+    return <EmptyState label="listing" />;
+  }
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
+      <ReportList
+        tab="listings"
+        reports={reports}
+        selectedId={selectedReport?.id}
+        targetName={(report) => report.animal_name}
+      />
+      {selectedReport ? (
+        <ListingDetail report={selectedReport} />
+      ) : (
+        <SelectionPrompt />
+      )}
+    </div>
+  );
+}
+
+function RequestsPanel({
+  reports,
+  selectedReport,
+}: {
+  reports: AdminRequestReport[];
+  selectedReport?: AdminRequestReport;
+}) {
+  if (reports.length === 0) {
+    return <EmptyState label="request" />;
+  }
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
+      <ReportList
+        tab="requests"
+        reports={reports}
+        selectedId={selectedReport?.id}
+        targetName={(report) => report.animal_name}
+      />
+      {selectedReport ? (
+        <RequestDetail report={selectedReport} />
+      ) : (
+        <SelectionPrompt />
+      )}
+    </div>
+  );
+}
+
+function MessagesPanel({
+  reports,
+  selectedReport,
+}: {
+  reports: AdminMessageReportSummary[];
+  selectedReport?: AdminMessageReportDetail;
+}) {
+  if (reports.length === 0) {
+    return <EmptyState label="message" />;
+  }
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
+      <ReportList
+        tab="messages"
+        reports={reports}
+        selectedId={selectedReport?.id}
+        targetName={(report) => report.animal_name}
+      />
+      {selectedReport ? (
+        <MessageDetail report={selectedReport} />
+      ) : (
+        <SelectionPrompt />
+      )}
+    </div>
+  );
+}
+
+function ReportList({
+  tab,
+  reports,
+  selectedId,
+  targetName,
+}: {
+  tab: "listings" | "requests" | "messages";
+  reports:
+    | AdminListingReportSummary[]
+    | AdminRequestReport[]
+    | AdminMessageReportSummary[];
+  selectedId?: string;
+  targetName: (
+    report:
+      | AdminListingReportSummary
+      | AdminRequestReport
+      | AdminMessageReportSummary,
+  ) => string;
+}) {
+  return (
+    <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+      {reports.map((report) => (
+        <li key={report.id}>
+          <Link
+            href={`/admin/reports?tab=${tab}&report=${encodeURIComponent(report.id)}`}
+            aria-current={selectedId === report.id ? "true" : undefined}
+            className="block p-4 transition hover:bg-leaf/5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-forest"
+          >
+            <p className="font-semibold text-forest">{report.reason}</p>
+            <p className="mt-1 text-sm text-muted">
+              {tab === "listings"
+                ? "Listing"
+                : tab === "requests"
+                  ? "Request"
+                  : "Conversation"}
+              : {targetName(report)}
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {report.reporter.display_name} (@{report.reporter.username})
+            </p>
+            <time
+              className="mt-2 block text-xs text-muted"
+              dateTime={report.created_at}
+            >
+              {report.created_at}
+            </time>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MessageDetail({ report }: { report: AdminMessageReportDetail }) {
+  return (
+    <article className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+      <ReportMetadata report={report} />
+      <section className="mt-6 border-t border-line pt-5">
+        <h3 className="text-lg font-semibold text-forest">{report.animal_name}</h3>
+        {report.messages.length === 0 ? (
+          <p className="mt-4 text-sm text-muted">
+            No messages in this conversation.
+          </p>
+        ) : (
+          <ol className="mt-4 max-h-[60vh] space-y-4 overflow-y-auto overscroll-contain pr-2">
+            {report.messages.map((message) => (
+              <li
+                key={message.id}
+                className="rounded-lg border border-line bg-background p-4"
+              >
+                <MessageContent message={message} animalName={report.animal_name} />
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </article>
+  );
+}
+
+function MessageContent({
+  message,
+  animalName,
+}: {
+  message: AdminConversationMessage;
+  animalName: string;
+}) {
+  return (
+    <>
+      <p className="text-sm text-ink">
+        <span className="font-semibold">From:</span>{" "}
+        {message.sender.display_name} (@{message.sender.username})
+      </p>
+      <time
+        className="mt-1 block text-xs text-muted"
+        dateTime={message.sent_at}
+      >
+        {message.sent_at}
+      </time>
+      {message.kind === "text" ? (
+        <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-ink">
+          {message.body}
+        </p>
+      ) : (
+        <AttachmentContent message={message} animalName={animalName} />
+      )}
+    </>
+  );
+}
+
+function AttachmentContent({
+  message,
+  animalName,
+}: {
+  message: Exclude<AdminConversationMessage, { kind: "text" }>;
+  animalName: string;
+}) {
+  const url = message.attachment_url;
+  if (!url) {
+    return null;
+  }
+
+  const kindLabel = message.kind === "photo" ? "Photo" : "Document";
+  return (
+    <div className="mt-3">
+      <p className="text-sm text-ink">
+        <span className="font-semibold">Kind:</span> {kindLabel}
+      </p>
+      {message.file_name && (
+        <p className="mt-1 text-sm text-ink">
+          <span className="font-semibold">File name:</span> {message.file_name}
+        </p>
+      )}
+      {message.file_size !== null && (
+        <p className="mt-1 text-sm text-ink">
+          <span className="font-semibold">File size:</span> {message.file_size}{" "}
+          bytes
+        </p>
+      )}
+      {message.content_type && (
+        <p className="mt-1 text-sm text-ink">
+          <span className="font-semibold">File type:</span>{" "}
+          {message.content_type}
+        </p>
+      )}
+      {message.kind === "photo" ? (
+        <object
+          data={url}
+          type={message.content_type ?? undefined}
+          aria-label={`${animalName} conversation photo`}
+          className="mt-3 aspect-[4/3] w-full max-w-xl rounded-lg bg-leaf/5 object-contain"
+        >
+          <p role="status" className="p-3 text-sm text-muted">
+            Photo preview unavailable.{" "}
+            <a className="font-semibold text-forest underline" href={url}>
+              Open photo
+            </a>
+          </p>
+        </object>
+      ) : (
+        <a
+          className="mt-3 inline-flex font-semibold text-forest underline"
+          href={url}
+          download={message.file_name ?? undefined}
+        >
+          Open or download document
+        </a>
+      )}
+    </div>
+  );
+}
+
+function ListingDetail({ report }: { report: AdminListingReportDetail }) {
+  return (
+    <article className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+      <ReportMetadata report={report} />
+      <section className="mt-6 border-t border-line pt-5">
+        <h3 className="text-lg font-semibold text-forest">{report.animal_name}</h3>
+        <OptionalText label="Special care notes" value={report.special_care_notes} />
+        <OptionalText label="Other details" value={report.other_details} />
+        {report.photo_urls.length > 0 && (
+          <div className="mt-5">
+            <h4 className="mb-3 text-sm font-semibold text-forest">Photos</h4>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {report.photo_urls.map((url, index) => (
+                <li key={`${url}-${index}`}>
+                  <Image
+                    src={url}
+                    alt={`${report.animal_name} photo ${index + 1}`}
+                    width={320}
+                    height={240}
+                    unoptimized
+                    className="aspect-[4/3] w-full rounded-lg object-cover"
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    </article>
+  );
+}
+
+function RequestDetail({ report }: { report: AdminRequestReport }) {
+  return (
+    <article className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+      <ReportMetadata report={report} />
+      <section className="mt-6 border-t border-line pt-5">
+        <h3 className="text-lg font-semibold text-forest">{report.animal_name}</h3>
+        <OptionalText label="Applicant note" value={report.applicant_note} />
+        <OptionalText label="Owner note" value={report.owner_note} />
+        <p className="mt-4 text-sm text-ink">
+          <span className="font-semibold">Request status:</span>{" "}
+          {report.application_status}
+        </p>
+      </section>
+    </article>
+  );
+}
+
+function ReportMetadata({ report }: { report: AdminReportSummary }) {
+  return (
+    <header>
+      <h2 className="text-xl font-semibold text-forest">{report.reason}</h2>
+      <p className="mt-3 text-sm text-ink">
+        <span className="font-semibold">Reported by:</span>{" "}
+        {report.reporter.display_name} (@{report.reporter.username})
+      </p>
+      <p className="mt-2 text-sm text-ink">
+        <span className="font-semibold">Submitted:</span>{" "}
+        <time dateTime={report.created_at}>{report.created_at}</time>
+      </p>
+    </header>
+  );
+}
+
+function OptionalText({ label, value }: { label: string; value: string | null }) {
+  if (!value) {
+    return null;
+  }
+  return (
+    <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-ink">
+      <span className="font-semibold">{label}:</span> {value}
+    </p>
+  );
+}
+
+function EmptyState({ label }: { label: "listing" | "request" | "message" }) {
+  return (
+    <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-sm text-muted">
+      No pending {label} reports.
+    </p>
+  );
+}
+
+function SelectionPrompt() {
+  return (
+    <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-sm text-muted">
+      Select a report to review its details.
+    </p>
+  );
+}

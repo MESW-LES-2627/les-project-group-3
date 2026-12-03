@@ -11,6 +11,83 @@ import {
   type ReportTargetType,
 } from "@/lib/reporting";
 
+export type AdminReportSummary = {
+  id: string;
+  reason: string;
+  created_at: string;
+  reporter: {
+    id: string;
+    display_name: string;
+    username: string;
+  };
+};
+
+export type AdminListingReportSummary = AdminReportSummary & {
+  animal_id: string;
+  animal_name: string;
+};
+
+export type AdminListingReportDetail = AdminListingReportSummary & {
+  special_care_notes: string | null;
+  other_details: string | null;
+  photo_urls: string[];
+};
+
+export type AdminRequestReport = AdminReportSummary & {
+  applicant_note: string | null;
+  owner_note: string | null;
+  animal_name: string;
+  application_status: string;
+};
+
+export type AdminMessageReportSummary = AdminReportSummary & {
+  animal_name: string;
+};
+
+type AdminConversationMessageMetadata = {
+  id: string;
+  sender: {
+    id: string;
+    display_name: string;
+    username: string;
+  };
+  sent_at: string;
+  file_name: string | null;
+  file_size: number | null;
+  content_type: string | null;
+};
+
+export type AdminConversationMessage =
+  | (AdminConversationMessageMetadata & {
+      kind: "text";
+      body: string;
+      attachment_url: null;
+    })
+  | (AdminConversationMessageMetadata & {
+      kind: "photo";
+      body: null;
+      attachment_url: string;
+    })
+  | (AdminConversationMessageMetadata & {
+      kind: "document";
+      body: null;
+      attachment_url: string;
+    });
+
+export type AdminMessageReportDetail = AdminMessageReportSummary & {
+  messages: AdminConversationMessage[];
+};
+
+export class AdminReportsApiError extends Error {
+  constructor(
+    readonly status: number,
+    action: string,
+  ) {
+    super(`Unable to ${action}: backend returned ${status}`);
+    this.name = "AdminReportsApiError";
+  }
+}
+
 const TARGET_FIELDS = {
   animal: "reported_animal_id",
   request: "reported_request_id",
@@ -87,6 +164,276 @@ export async function getActiveReportTargets(): Promise<ReportTarget[]> {
   } catch {
     return [];
   }
+}
+
+export async function getPlatformAdminStatus(token: string): Promise<boolean> {
+  let response: Response;
+  try {
+    response = await fetch(`${backendUrl()}/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Unable to verify platform admin status: service unavailable");
+  }
+  if (!response.ok) {
+    throw new AdminReportsApiError(response.status, "verify platform admin status");
+  }
+
+  const payload: unknown = await response.json();
+  if (
+    !isRecord(payload) ||
+    typeof payload.is_platform_admin !== "boolean"
+  ) {
+    throw new Error("Unable to verify platform admin status: invalid data");
+  }
+  return payload.is_platform_admin;
+}
+
+export async function getAdminListingReports(
+  token?: string,
+): Promise<AdminListingReportSummary[]> {
+  return getAdminReportList(
+    "/admin/reports/listings",
+    isAdminListingReportSummary,
+    "load listing reports",
+    token,
+  );
+}
+
+export async function getAdminListingReport(
+  reportId: string,
+  token?: string,
+): Promise<AdminListingReportDetail> {
+  return getAdminReportDetail(
+    `/admin/reports/listings/${encodeURIComponent(reportId)}`,
+    isAdminListingReportDetail,
+    "load listing report",
+    token,
+  );
+}
+
+export async function getAdminRequestReports(
+  token?: string,
+): Promise<AdminRequestReport[]> {
+  return getAdminReportList(
+    "/admin/reports/requests",
+    isAdminRequestReport,
+    "load request reports",
+    token,
+  );
+}
+
+export async function getAdminRequestReport(
+  reportId: string,
+  token?: string,
+): Promise<AdminRequestReport> {
+  return getAdminReportDetail(
+    `/admin/reports/requests/${encodeURIComponent(reportId)}`,
+    isAdminRequestReport,
+    "load request report",
+    token,
+  );
+}
+
+export async function getAdminMessageReports(
+  token?: string,
+): Promise<AdminMessageReportSummary[]> {
+  return getAdminReportList(
+    "/admin/reports/messages",
+    isAdminMessageReportSummary,
+    "load message reports",
+    token,
+  );
+}
+
+export async function getAdminMessageReport(
+  reportId: string,
+  token?: string,
+): Promise<AdminMessageReportDetail> {
+  return getAdminReportDetail(
+    `/admin/reports/messages/${encodeURIComponent(reportId)}`,
+    isAdminMessageReportDetail,
+    "load message report",
+    token,
+  );
+}
+
+export async function getAdminMessageAttachment(
+  attachmentUrl: string,
+  token?: string,
+): Promise<Response> {
+  if (!isAdminMessageAttachmentUrl(attachmentUrl)) {
+    throw new Error("Unable to load message attachment: invalid URL");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${backendUrl()}${attachmentUrl}`, {
+      headers: { Authorization: `Bearer ${token ?? (await bearerToken())}` },
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Unable to load message attachment: service unavailable");
+  }
+  return response;
+}
+
+async function getAdminReportList<T>(
+  path: string,
+  isExpected: (value: unknown) => value is T,
+  action: string,
+  token?: string,
+): Promise<T[]> {
+  const payload = await getAdminReportsJson(path, action, token);
+  if (!Array.isArray(payload) || !payload.every(isExpected)) {
+    throw new Error(`Unable to ${action}: invalid data`);
+  }
+  return payload;
+}
+
+async function getAdminReportDetail<T>(
+  path: string,
+  isExpected: (value: unknown) => value is T,
+  action: string,
+  token?: string,
+): Promise<T> {
+  const payload = await getAdminReportsJson(path, action, token);
+  if (!isExpected(payload)) {
+    throw new Error(`Unable to ${action}: invalid data`);
+  }
+  return payload;
+}
+
+async function getAdminReportsJson(
+  path: string,
+  action: string,
+  token?: string,
+): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(`${backendUrl()}${path}`, {
+      headers: { Authorization: `Bearer ${token ?? (await bearerToken())}` },
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(`Unable to ${action}: service unavailable`);
+  }
+  if (!response.ok) {
+    throw new AdminReportsApiError(response.status, action);
+  }
+  return response.json();
+}
+
+function isAdminReportSummary(
+  value: unknown,
+): value is AdminReportSummary & Record<string, unknown> {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.reason === "string" &&
+    typeof value.created_at === "string" &&
+    isRecord(value.reporter) &&
+    typeof value.reporter.id === "string" &&
+    typeof value.reporter.display_name === "string" &&
+    typeof value.reporter.username === "string" &&
+    !("email" in value.reporter)
+  );
+}
+
+function isAdminListingReportSummary(
+  value: unknown,
+): value is AdminListingReportSummary & Record<string, unknown> {
+  return (
+    isAdminReportSummary(value) &&
+    typeof value.animal_id === "string" &&
+    typeof value.animal_name === "string"
+  );
+}
+
+function isAdminListingReportDetail(
+  value: unknown,
+): value is AdminListingReportDetail {
+  return (
+    isAdminListingReportSummary(value) &&
+    (typeof value.special_care_notes === "string" ||
+      value.special_care_notes === null) &&
+    (typeof value.other_details === "string" || value.other_details === null) &&
+    Array.isArray(value.photo_urls) &&
+    value.photo_urls.every((url: unknown) => typeof url === "string")
+  );
+}
+
+function isAdminRequestReport(value: unknown): value is AdminRequestReport {
+  return (
+    isAdminReportSummary(value) &&
+    (typeof value.applicant_note === "string" || value.applicant_note === null) &&
+    (typeof value.owner_note === "string" || value.owner_note === null) &&
+    typeof value.animal_name === "string" &&
+    typeof value.application_status === "string"
+  );
+}
+
+function isAdminMessageReportSummary(
+  value: unknown,
+): value is AdminMessageReportSummary & Record<string, unknown> {
+  return (
+    isAdminReportSummary(value) &&
+    typeof value.animal_name === "string"
+  );
+}
+
+function isAdminMessageReportDetail(
+  value: unknown,
+): value is AdminMessageReportDetail {
+  return (
+    isAdminMessageReportSummary(value) &&
+    Array.isArray(value.messages) &&
+    value.messages.every(isAdminConversationMessage)
+  );
+}
+
+function isAdminConversationMessage(
+  value: unknown,
+): value is AdminConversationMessage {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    (value.kind !== "text" &&
+      value.kind !== "photo" &&
+      value.kind !== "document") ||
+    typeof value.sent_at !== "string" ||
+    !isRecord(value.sender) ||
+    typeof value.sender.id !== "string" ||
+    typeof value.sender.display_name !== "string" ||
+    typeof value.sender.username !== "string" ||
+    "email" in value.sender ||
+    !(typeof value.file_name === "string" || value.file_name === null) ||
+    !(typeof value.file_size === "number" || value.file_size === null) ||
+    !(typeof value.content_type === "string" || value.content_type === null)
+  ) {
+    return false;
+  }
+
+  if (value.kind === "text") {
+    return (
+      typeof value.body === "string" &&
+      value.attachment_url === null
+    );
+  }
+  return (
+    value.body === null &&
+    typeof value.attachment_url === "string" &&
+    isAdminMessageAttachmentUrl(value.attachment_url)
+  );
+}
+
+function isAdminMessageAttachmentUrl(value: string): boolean {
+  return /^\/admin\/reports\/messages\/[^/]+\/files\/[^/]+$/.test(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 function isActiveReportTargets(value: unknown): value is ReportTarget[] {
