@@ -3,13 +3,20 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 
 import { auth } from "@/lib/auth";
+import { getPlatformAdminStatus } from "@/lib/reports-api";
 
 import { LogoutButton } from "./logout-button";
 import { NotificationsBell } from "./notifications/notifications-bell";
 import { NotificationsLink } from "./notifications/notifications-link";
 
 export async function SiteHeader() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  let isPlatformAdmin = false;
+  if (session) {
+    const { token } = await auth.api.getToken({ headers: requestHeaders });
+    isPlatformAdmin = await getPlatformAdminStatus(token);
+  }
 
   return (
     <header className="border-b border-line bg-surface">
@@ -53,6 +60,10 @@ export async function SiteHeader() {
               >
                 Profile
               </Link>
+              <ReportsNavigationLink
+                signedIn
+                isPlatformAdmin={isPlatformAdmin}
+              />
             </>
           )}
 
@@ -102,5 +113,25 @@ export async function SiteHeader() {
         </div>
       </div>
     </header>
+  );
+}
+
+export function ReportsNavigationLink({
+  signedIn,
+  isPlatformAdmin,
+}: {
+  signedIn: boolean;
+  isPlatformAdmin: boolean;
+}) {
+  if (!signedIn || !isPlatformAdmin) {
+    return null;
+  }
+  return (
+    <Link
+      href="/admin/reports"
+      className="text-sm font-medium text-muted transition hover:text-forest"
+    >
+      Reports
+    </Link>
   );
 }
