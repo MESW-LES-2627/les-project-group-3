@@ -130,6 +130,26 @@ describe("submitReport", () => {
       );
     });
 
+    it("reports unavailable admin status and report API requests", async () => {
+      fetchMock.mockRejectedValueOnce(new Error("down"));
+      await expect(getPlatformAdminStatus("test-token")).rejects.toThrow(
+        "service unavailable",
+      );
+
+      fetchMock.mockRejectedValueOnce(new Error("down"));
+      await expect(getAdminListingReports("test-token")).rejects.toThrow(
+        "service unavailable",
+      );
+
+      fetchMock.mockRejectedValueOnce(new Error("down"));
+      await expect(
+        getAdminMessageAttachment(
+          "/admin/reports/messages/report-id/files/message-id",
+          "test-token",
+        ),
+      ).rejects.toThrow("service unavailable");
+    });
+
     it("loads listing and request reports from their distinct endpoints", async () => {
       const listing = {
         id: "listing-report",
@@ -243,6 +263,43 @@ describe("submitReport", () => {
       expect(String(fetchMock.mock.calls[1][0])).toMatch(
         /\/admin\/reports\/requests\/request-report$/,
       );
+    });
+
+    it("rejects malformed listing photos and conversation messages", async () => {
+      answer(200, {
+        id: "listing-report",
+        reason: "Unsafe listing",
+        created_at: "2026-12-01T10:00:00Z",
+        reporter: {
+          id: "reporter-id",
+          display_name: "Reporter",
+          username: "reporter",
+        },
+        animal_id: "animal-id",
+        animal_name: "Milo",
+        special_care_notes: null,
+        other_details: null,
+        photo_urls: [42],
+      });
+      await expect(
+        getAdminListingReport("listing-report", "test-token"),
+      ).rejects.toThrow("invalid data");
+
+      answer(200, {
+        id: "message-report",
+        reason: "Inappropriate conversation",
+        created_at: "2026-12-01T12:00:00Z",
+        reporter: {
+          id: "reporter-id",
+          display_name: "Reporter",
+          username: "reporter",
+        },
+        animal_name: "Milo",
+        messages: [{}],
+      });
+      await expect(
+        getAdminMessageReport("message-report", "test-token"),
+      ).rejects.toThrow("invalid data");
     });
 
     it("preserves backend 403 errors for admin report routes", async () => {
