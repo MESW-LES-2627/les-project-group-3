@@ -73,26 +73,20 @@ export async function submitReport(
 
 export async function getActiveReportTargets(): Promise<ReportTarget[]> {
   const token = await bearerToken();
-  let response: Response;
   try {
-    response = await fetch(`${backendUrl()}/me/reports/active`, {
+    const response = await fetch(`${backendUrl()}/me/reports/active`, {
       cache: "no-store",
       headers: { Authorization: `Bearer ${token}` },
     });
-  } catch {
-    throw new Error("Unable to load active reports: service unavailable");
-  }
-  if (!response.ok) {
-    throw new Error(
-      `Unable to load active reports: backend returned ${response.status}`,
-    );
-  }
+    if (!response.ok) {
+      return [];
+    }
 
-  const payload: unknown = await response.json();
-  if (!isActiveReportTargets(payload)) {
-    throw new Error("Unable to load active reports: invalid data");
+    const payload: unknown = await response.json();
+    return isActiveReportTargets(payload) ? payload : [];
+  } catch {
+    return [];
   }
-  return payload;
 }
 
 function isActiveReportTargets(value: unknown): value is ReportTarget[] {

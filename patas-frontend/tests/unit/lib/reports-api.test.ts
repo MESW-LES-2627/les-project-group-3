@@ -74,19 +74,21 @@ describe("submitReport", () => {
       expect(init?.cache).toBe("no-store");
     });
 
-    it("rejects malformed or unavailable active target responses", async () => {
+    it("returns no active targets when the endpoint returns invalid or unavailable data", async () => {
       answer(200, [{ type: "person", id: ANIMAL_ID }]);
-      await expect(getActiveReportTargets()).rejects.toThrow("invalid data");
+      await expect(getActiveReportTargets()).resolves.toEqual([]);
 
       answer(503);
-      await expect(getActiveReportTargets()).rejects.toThrow(
-        "backend returned 503",
-      );
+      await expect(getActiveReportTargets()).resolves.toEqual([]);
 
       fetchMock.mockRejectedValueOnce(new Error("down"));
-      await expect(getActiveReportTargets()).rejects.toThrow(
-        "service unavailable",
-      );
+      await expect(getActiveReportTargets()).resolves.toEqual([]);
+    });
+
+    it("returns no active targets when the endpoint responds with invalid JSON", async () => {
+      fetchMock.mockResolvedValueOnce(new Response("{", { status: 200 }));
+
+      await expect(getActiveReportTargets()).resolves.toEqual([]);
     });
   });
 
