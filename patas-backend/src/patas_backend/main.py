@@ -22,6 +22,7 @@ from patas_backend.routers import (
     matchmaker_profile,
     matchmaker_swipes,
     notifications,
+    reports,
 )
 from patas_backend.services.adoption_handlers import register_adoption_handlers
 from patas_backend.services.email import EmailSender, build_email_sender
@@ -100,6 +101,7 @@ def create_app(
     app.include_router(adoption.router)
     app.include_router(conversation.router)
     app.include_router(notifications.router)
+    app.include_router(reports.router)
     app.include_router(matchmaker_profile.router)
     app.include_router(matchmaker_swipes.router)
     app.include_router(compatibility.router)
