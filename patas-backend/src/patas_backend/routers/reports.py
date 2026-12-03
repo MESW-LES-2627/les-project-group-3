@@ -256,6 +256,21 @@ async def remove_reported_listing(
     return ListingRemovalResponse.from_animal(animal)
 
 
+@router.post(
+    "/admin/reports/listings/{report_id}/dismiss",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def dismiss_listing_report(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> None:
+    if not await service.dismiss_listing_report(report_id):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending listing report not found"
+        )
+
+
 @router.get(
     "/admin/reports/requests",
     response_model=list[RequestReportResponse],

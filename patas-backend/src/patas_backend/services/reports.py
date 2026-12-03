@@ -97,6 +97,13 @@ class ReportService:
         await self._dispatcher.publish(events)
         return animal
 
+    async def dismiss_listing_report(self, report_id: UUID) -> bool:
+        """The admin decides a listing report needs no action; the listing stays."""
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).dismiss_pending_listing_report(
+                report_id
+            )
+
     async def pending_request_reports(self) -> list[dict[str, object]]:
         async with self._session_factory.begin() as session:
             return await ReportRepository(session).pending_request_reports()

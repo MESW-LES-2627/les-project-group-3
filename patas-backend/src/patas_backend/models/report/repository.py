@@ -48,6 +48,16 @@ _RESOLVE_ACTIVE_LISTING_REPORTS = text(
       AND status IN ('pending', 'under_review')
     """
 )
+_DISMISS_PENDING_LISTING_REPORT = text(
+    """
+    UPDATE patas.reports
+    SET status = 'dismissed'
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_animal_id IS NOT NULL
+    RETURNING id
+    """
+)
 _APPLICATION = text(
     """
     SELECT owner_id, applicant_id, accepted_at
@@ -260,6 +270,13 @@ class ReportRepository:
         await self._session.execute(
             _RESOLVE_ACTIVE_LISTING_REPORTS, {"animal_id": animal_id}
         )
+
+    async def dismiss_pending_listing_report(self, report_id: UUID) -> bool:
+        """Dismiss a pending listing report; False if there is none to dismiss."""
+        dismissed = await self._session.scalar(
+            _DISMISS_PENDING_LISTING_REPORT, {"report_id": report_id}
+        )
+        return dismissed is not None
 
     async def pending_listing_reports(self) -> list[dict[str, Any]]:
         rows = await self._session.execute(_PENDING_LISTING_REPORTS)
