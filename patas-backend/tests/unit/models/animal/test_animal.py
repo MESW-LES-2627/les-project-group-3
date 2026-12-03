@@ -210,6 +210,38 @@ def test_admin_removal_reason_and_flag_must_be_consistent() -> None:
             is_removed_by_admin=True,
         )
 
+    with pytest.raises(InvalidAnimal, match="non-removed animal"):
+        Animal(
+            id=uuid4(),
+            owner_id=OWNER_ID,
+            name="Rex",
+            species=Species.DOG,
+            admin_removal_reason="Policy violation",
+        )
+
+    removed = Animal(
+        id=uuid4(),
+        owner_id=OWNER_ID,
+        name="Rex",
+        species=Species.DOG,
+        is_removed_by_admin=True,
+        admin_removal_reason="  Policy violation  ",
+    )
+    assert removed.admin_removal_reason == "Policy violation"
+
+
+def test_an_animal_cannot_be_removed_by_admin_twice() -> None:
+    animal = _publish()
+    animal.remove_by_admin("Policy violation")
+    events = animal.pull_events()
+
+    with pytest.raises(InvalidAnimalTransition, match="already removed"):
+        animal.remove_by_admin("Another policy violation")
+
+    assert animal.admin_removal_reason == "Policy violation"
+    assert animal.pull_events() == []
+    assert len(events) == 1
+
 
 def test_non_owner_cannot_unpublish_animal() -> None:
     animal = _publish()
