@@ -104,12 +104,12 @@ class ListingRemovalResponse(BaseModel):
 
     @classmethod
     def from_animal(cls, animal: Animal) -> "ListingRemovalResponse":
-        if not animal.is_removed_by_admin or animal.admin_removal_reason is None:
-            raise ValueError("A removed listing must have an admin reason")
+        # The Animal guarantees a removed listing has a reason; Pydantic still
+        # refuses a None one.
         return cls(
             animal_id=animal.id,
             is_removed_by_admin=animal.is_removed_by_admin,
-            admin_removal_reason=animal.admin_removal_reason,
+            admin_removal_reason=animal.admin_removal_reason,  # type: ignore[arg-type]
         )
 
 

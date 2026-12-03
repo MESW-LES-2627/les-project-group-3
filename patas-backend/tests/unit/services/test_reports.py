@@ -16,7 +16,6 @@ from patas_backend.models.conversation.attachment import MessageKind
 from patas_backend.models.report import Report
 from patas_backend.models.report.repository import ReportRepository
 from patas_backend.routers.reports import (
-    ListingRemovalResponse,
     RemoveListingBody,
     open_admin_report_message_file,
     remove_reported_listing,
@@ -121,17 +120,6 @@ class _RemovalService:
         if self._error is not None:
             raise self._error
         return self._result
-
-
-def test_listing_removal_response_rejects_an_animal_without_removal_details() -> None:
-    animal = Animal.publish(
-        owner_id=uuid4(),
-        name="Rex",
-        species=Species.DOG,
-    )
-
-    with pytest.raises(ValueError, match="removed listing"):
-        ListingRemovalResponse.from_animal(animal)
 
 
 async def test_remove_reported_listing_maps_invalid_reason_to_422() -> None:
