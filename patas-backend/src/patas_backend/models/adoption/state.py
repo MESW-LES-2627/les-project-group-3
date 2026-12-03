@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING, ClassVar, NoReturn
 from uuid import UUID
 
@@ -12,7 +12,12 @@ from patas_backend.models.adoption.events import (
 )
 from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.status import ApplicationStatus
-from patas_backend.models.conversation import Attachment, Message, MessagePosted
+from patas_backend.models.conversation import (
+    Attachment,
+    LogEntry,
+    Message,
+    MessagePosted,
+)
 
 if TYPE_CHECKING:
     from patas_backend.models.adoption.application import AdoptionApplication
@@ -71,6 +76,29 @@ class ApplicationState:
         at: datetime,
     ) -> Message:
         self._refuse("sent a file")
+
+    def write_log(
+        self,
+        app: "AdoptionApplication",
+        author_id: UUID,
+        entry_date: date,
+        body: str,
+        at: datetime,
+    ) -> LogEntry:
+        self._refuse("have its log changed")
+
+    def revise_log(
+        self,
+        app: "AdoptionApplication",
+        entry: LogEntry,
+        entry_date: date,
+        body: str,
+        at: datetime,
+    ) -> LogEntry:
+        self._refuse("have its log changed")
+
+    def erase_log(self, app: "AdoptionApplication", entry: LogEntry) -> None:
+        self._refuse("have its log changed")
 
     def _refuse(self, action: str) -> NoReturn:
         raise InvalidTransition(
@@ -163,6 +191,35 @@ class AcceptedState(_ActiveState):
             )
         )
         return message
+
+    def write_log(
+        self,
+        app: "AdoptionApplication",
+        author_id: UUID,
+        entry_date: date,
+        body: str,
+        at: datetime,
+    ) -> LogEntry:
+        return LogEntry.write(
+            application_id=app.id,
+            author_id=author_id,
+            entry_date=entry_date,
+            body=body,
+            at=at,
+        )
+
+    def revise_log(
+        self,
+        app: "AdoptionApplication",
+        entry: LogEntry,
+        entry_date: date,
+        body: str,
+        at: datetime,
+    ) -> LogEntry:
+        return entry.revised(entry_date=entry_date, body=body, at=at)
+
+    def erase_log(self, app: "AdoptionApplication", entry: LogEntry) -> None:
+        """Only decides: the entry is removed by the repository."""
 
     def confirm_handover(
         self, app: "AdoptionApplication", by_owner: bool, at: datetime

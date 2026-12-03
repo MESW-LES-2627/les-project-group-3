@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import UUID, uuid4
 
 from patas_backend.models.adoption.errors import (
@@ -12,7 +12,7 @@ from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.profile_snapshot import ProfileSnapshot
 from patas_backend.models.adoption.state import STATES, ApplicationState
 from patas_backend.models.adoption.status import ApplicationStatus
-from patas_backend.models.conversation import Attachment, Message
+from patas_backend.models.conversation import Attachment, LogEntry, Message
 from patas_backend.models.events import DomainEvent
 
 MAX_NOTE_LENGTH = 1000
@@ -154,6 +154,38 @@ class AdoptionApplication:
                 "Only the owner or the applicant can send a file in the conversation"
             )
         return self._state.share_file(self, by_user_id, attachment, at)
+
+    def write_log(
+        self, by_user_id: UUID, entry_date: date, body: str, at: datetime
+    ) -> LogEntry:
+        """US-38: one side writes a private note in its log. Only while accepted."""
+        if not self.is_participant(by_user_id):
+            raise ApplicationUnauthorized(
+                "Only the owner or the applicant can write in the log"
+            )
+        return self._state.write_log(self, by_user_id, entry_date, body, at)
+
+    def revise_log(
+        self,
+        by_user_id: UUID,
+        entry: LogEntry,
+        entry_date: date,
+        body: str,
+        at: datetime,
+    ) -> LogEntry:
+        """US-38: the author changes one of its own entries. Only while accepted."""
+        self._require_author(by_user_id, entry)
+        return self._state.revise_log(self, entry, entry_date, body, at)
+
+    def erase_log(self, by_user_id: UUID, entry: LogEntry) -> None:
+        """US-38: the author may erase one of its own entries. Only while accepted."""
+        self._require_author(by_user_id, entry)
+        self._state.erase_log(self, entry)
+
+    def _require_author(self, user_id: UUID, entry: LogEntry) -> None:
+        """An entry is private: only its author, on its own request, may touch it."""
+        if entry.application_id != self.id or entry.author_id != user_id:
+            raise ApplicationUnauthorized("Only the author can change a log entry")
 
     @property
     def files_open(self) -> bool:
