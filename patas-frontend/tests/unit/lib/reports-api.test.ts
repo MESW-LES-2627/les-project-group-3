@@ -131,6 +131,31 @@ describe("submitReport", () => {
     ).toMatchObject({ problem: "unavailable" });
   });
 
+  it("maps missing targets, invalid reasons, and unexpected statuses", async () => {
+    answer(404);
+    expect(
+      await submitReport({ type: "animal", id: ANIMAL_ID }, "Issue"),
+    ).toMatchObject({ problem: "not-found" });
+
+    answer(422);
+    expect(
+      await submitReport({ type: "animal", id: ANIMAL_ID }, "Issue"),
+    ).toMatchObject({ problem: "invalid-reason" });
+
+    answer(503);
+    expect(
+      await submitReport({ type: "animal", id: ANIMAL_ID }, "Issue"),
+    ).toMatchObject({ problem: "unavailable" });
+  });
+
+  it("reports invalid JSON responses as unavailable", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("{", { status: 201 }));
+
+    await expect(
+      submitReport({ type: "animal", id: ANIMAL_ID }, "Issue"),
+    ).resolves.toMatchObject({ problem: "unavailable" });
+  });
+
   it("does not submit invalid ids or blank reasons", async () => {
     expect(
       await submitReport({ type: "animal", id: "not-an-id" }, "Issue"),

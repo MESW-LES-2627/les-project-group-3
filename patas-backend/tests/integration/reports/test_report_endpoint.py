@@ -3,6 +3,7 @@
 from uuid import UUID
 
 import httpx
+import pytest
 from adoption_endpoint import (
     ANA,
     BRUNO,
@@ -17,7 +18,21 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from token_issuer import TokenIssuer
 
+from patas_backend.models.report import Report
+from patas_backend.routers.reports import ReportResponse
+
 UNKNOWN = UUID(int=1)
+
+
+def test_unpersisted_report_cannot_be_serialized() -> None:
+    report = Report.file(
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Unsafe",
+        reported_animal_id=UNKNOWN,
+    )
+
+    with pytest.raises(ValueError, match="creation time"):
+        ReportResponse.from_report(report)
 
 
 async def test_reporting_requires_authentication_and_exactly_one_target(
