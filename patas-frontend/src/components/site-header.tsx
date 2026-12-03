@@ -12,11 +12,9 @@ import { NotificationsLink } from "./notifications/notifications-link";
 export async function SiteHeader() {
   const requestHeaders = await headers();
   const session = await auth.api.getSession({ headers: requestHeaders });
-  let isPlatformAdmin = false;
-  if (session) {
-    const { token } = await auth.api.getToken({ headers: requestHeaders });
-    isPlatformAdmin = await getPlatformAdminStatus(token);
-  }
+  const token = session
+    ? (await auth.api.getToken({ headers: requestHeaders })).token
+    : null;
 
   return (
     <header className="border-b border-line bg-surface">
@@ -60,10 +58,11 @@ export async function SiteHeader() {
               >
                 Profile
               </Link>
-              <ReportsNavigationLink
-                signedIn
-                isPlatformAdmin={isPlatformAdmin}
-              />
+              {token && (
+                <Suspense fallback={null}>
+                  <PlatformAdminReportsNavigation token={token} />
+                </Suspense>
+              )}
             </>
           )}
 
@@ -114,6 +113,21 @@ export async function SiteHeader() {
       </div>
     </header>
   );
+}
+
+export async function PlatformAdminReportsNavigation({
+  token,
+}: {
+  token: string;
+}) {
+  let isPlatformAdmin: boolean;
+  try {
+    isPlatformAdmin = await getPlatformAdminStatus(token);
+  } catch (error) {
+    console.error("Unable to verify platform admin status for navigation", error);
+    return null;
+  }
+  return <ReportsNavigationLink signedIn isPlatformAdmin={isPlatformAdmin} />;
 }
 
 export function ReportsNavigationLink({

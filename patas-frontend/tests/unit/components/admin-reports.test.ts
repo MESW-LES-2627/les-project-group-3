@@ -8,8 +8,16 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/reports-api", () => ({
   getPlatformAdminStatus: vi.fn(),
 }));
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => new Headers()),
+}));
 
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import { getPlatformAdminStatus } from "@/lib/reports-api";
 import {
+  PlatformAdminReportsNavigation,
+  SiteHeader,
   ReportsNavigationLink,
 } from "@/components/site-header";
 import {
@@ -130,6 +138,41 @@ describe("ReportsNavigationLink", () => {
     ]) {
       expect(markup(createElement(ReportsNavigationLink, props))).toBe("");
     }
+  });
+});
+
+describe("SiteHeader admin status", () => {
+  it("does not fail to render when the backend cannot verify admin status", async () => {
+    vi.mocked(auth.api.getSession).mockResolvedValueOnce({
+      user: { name: "Pat" },
+    } as never);
+    vi.mocked(auth.api.getToken).mockResolvedValueOnce({
+      token: "test-token",
+    } as never);
+    vi.mocked(headers).mockResolvedValueOnce(new Headers());
+    vi.mocked(getPlatformAdminStatus).mockRejectedValueOnce(
+      new Error("Unable to verify platform admin status: service unavailable"),
+    );
+
+    await expect(SiteHeader()).resolves.toMatchObject({ type: "header" });
+    expect(getPlatformAdminStatus).not.toHaveBeenCalled();
+  });
+
+  it("hides the optional Reports link and logs when admin verification fails", async () => {
+    const error = new Error(
+      "Unable to verify platform admin status: service unavailable",
+    );
+    vi.mocked(getPlatformAdminStatus).mockRejectedValueOnce(error);
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      PlatformAdminReportsNavigation({ token: "test-token" }),
+    ).resolves.toBeNull();
+    expect(logError).toHaveBeenCalledWith(
+      "Unable to verify platform admin status for navigation",
+      error,
+    );
+    logError.mockRestore();
   });
 });
 
