@@ -2,7 +2,7 @@
 
 > **Superseded in part by [0038-admin-listing-removal](0038-admin-listing-removal.md):**
 > moderation actions were deferred when this review interface was introduced;
-> listing removal is now covered by ADR 0038.
+> listing removal and dismissal of listing reports are now covered by ADR 0038.
 
 | | |
 | :-- | :-- |
