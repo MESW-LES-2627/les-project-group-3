@@ -80,17 +80,13 @@ class ReportRepository:
                 )
             )
 
-        application_id = (
-            report.reported_request_id or report.reported_conversation_id
-        )
+        application_id = report.reported_request_id or report.reported_conversation_id
         row = (
             await self._session.execute(_APPLICATION, {"id": application_id})
         ).first()
         if row is None or report.reporter_id not in (row.owner_id, row.applicant_id):
             return False
-        return (
-            report.reported_conversation_id is None or row.accepted_at is not None
-        )
+        return report.reported_conversation_id is None or row.accepted_at is not None
 
     async def add(self, report: Report) -> Report:
         row = (
