@@ -1,5 +1,6 @@
 """Reporting endpoint contracts (ADR 0036)."""
 
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import httpx
@@ -8,20 +9,106 @@ from adoption_endpoint import (
     ANA,
     BRUNO,
     CARLA,
+    NOW,
     S,
     _bearer,
     _request,
     _save,
     _seed_rex,
 )
+from file_store import MemoryFileStore
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from token_issuer import TokenIssuer
 
+from patas_backend.models.animal import Animal, AnimalRepository, Species
 from patas_backend.models.report import Report
 from patas_backend.routers.reports import ReportResponse
 
 UNKNOWN = UUID(int=1)
+
+
+async def _insert_report(
+    engine: AsyncEngine,
+    *,
+    report_id: UUID,
+    reporter_id: UUID,
+    reason: str,
+    created_at: datetime,
+    report_status: str,
+    reported_animal_id: UUID | None = None,
+    reported_request_id: UUID | None = None,
+    reported_conversation_id: UUID | None = None,
+) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                """
+                INSERT INTO patas.reports (
+                    id, reporter_id, reason, reported_animal_id,
+                    reported_request_id, reported_conversation_id, status, created_at
+                )
+                VALUES (
+                    :id, :reporter_id, :reason, :reported_animal_id,
+                    :reported_request_id, :reported_conversation_id,
+                    CAST(:status AS patas.report_status), :created_at
+                )
+                """
+            ),
+            {
+                "id": report_id,
+                "reporter_id": reporter_id,
+                "reason": reason,
+                "reported_animal_id": reported_animal_id,
+                "reported_request_id": reported_request_id,
+                "reported_conversation_id": reported_conversation_id,
+                "status": report_status,
+                "created_at": created_at,
+            },
+        )
+
+
+async def _insert_message(
+    engine: AsyncEngine,
+    *,
+    message_id: UUID,
+    application_id: UUID,
+    sender_id: UUID,
+    kind: str,
+    body: str | None,
+    sent_at: datetime,
+    file_key: str | None = None,
+    file_name: str | None = None,
+    file_size: int | None = None,
+    content_type: str | None = None,
+) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                """
+                INSERT INTO patas.messages (
+                    id, application_id, sender_id, kind, body, sent_at,
+                    file_key, file_name, file_size, content_type
+                )
+                VALUES (
+                    :id, :application_id, :sender_id, :kind, :body, :sent_at,
+                    :file_key, :file_name, :file_size, :content_type
+                )
+                """
+            ),
+            {
+                "id": message_id,
+                "application_id": application_id,
+                "sender_id": sender_id,
+                "kind": kind,
+                "body": body,
+                "sent_at": sent_at,
+                "file_key": file_key,
+                "file_name": file_name,
+                "file_size": file_size,
+                "content_type": content_type,
+            },
+        )
 
 
 def test_unpersisted_report_cannot_be_serialized() -> None:
@@ -166,3 +253,452 @@ async def test_requests_and_chats_are_reportable_only_by_participants(
         headers=owner,
     )
     assert duplicate_request.status_code == 409
+
+
+async def test_admin_report_endpoints_require_platform_admin(
+    client: httpx.AsyncClient, issuer: TokenIssuer
+) -> None:
+    report_id = UUID(int=99)
+    paths = (
+        "/admin/reports/listings",
+        f"/admin/reports/listings/{report_id}",
+        "/admin/reports/requests",
+        f"/admin/reports/requests/{report_id}",
+    )
+
+    for path in paths:
+        response = await client.get(path)
+        assert response.status_code == 401
+
+    non_admin = _bearer(issuer.token(**ANA, role="admin", is_platform_admin=True))
+    for path in paths:
+        response = await client.get(path, headers=non_admin)
+        assert response.status_code == 403
+
+
+async def test_admin_listing_reports_are_pending_ordered_and_include_details(
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+) -> None:
+    rex = await _seed_rex(engine)
+    milo = Animal.publish(
+        owner_id=UUID(ANA["sub"]),
+        name="Milo",
+        species=Species.DOG,
+        special_care_notes="Medication at noon",
+        photo_urls=["https://images.example/milo.jpg"],
+    )
+    async with async_sessionmaker(engine).begin() as session:
+        await AnimalRepository(session).add(milo)
+
+    timestamp = datetime(2026, 11, 1, tzinfo=UTC)
+    earlier = datetime(2026, 10, 1, tzinfo=UTC)
+    await _insert_report(
+        engine,
+        report_id=UUID(int=1),
+        reporter_id=UUID(BRUNO["sub"]),
+        reason="First report",
+        created_at=timestamp,
+        report_status="pending",
+        reported_animal_id=milo.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=2),
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Second report",
+        created_at=timestamp,
+        report_status="pending",
+        reported_animal_id=milo.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=3),
+        reporter_id=UUID(ANA["sub"]),
+        reason="Review only",
+        created_at=earlier,
+        report_status="under_review",
+        reported_animal_id=milo.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=4),
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Resolved",
+        created_at=earlier,
+        report_status="resolved",
+        reported_animal_id=rex.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=5),
+        reporter_id=UUID(ANA["sub"]),
+        reason="Empty optional fields",
+        created_at=datetime(2026, 11, 2, tzinfo=UTC),
+        report_status="pending",
+        reported_animal_id=rex.id,
+    )
+
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE patas.users SET is_platform_admin = TRUE WHERE id = :id"),
+            {"id": UUID(ANA["sub"])},
+        )
+    headers = _bearer(issuer.token(**ANA))
+
+    listed = await client.get("/admin/reports/listings", headers=headers)
+    assert listed.status_code == 200
+    reports = listed.json()
+    assert [report["id"] for report in reports] == [
+        str(UUID(int=1)),
+        str(UUID(int=2)),
+        str(UUID(int=5)),
+    ]
+    assert reports[0]["reporter"] == {
+        "id": BRUNO["sub"],
+        "display_name": "Bruno",
+        "username": "bruno",
+    }
+    assert reports[0]["animal_id"] == str(milo.id)
+    assert reports[0]["animal_name"] == "Milo"
+    assert "email" not in listed.text
+
+    detail = await client.get(f"/admin/reports/listings/{UUID(int=1)}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["special_care_notes"] == "Medication at noon"
+    assert detail.json()["other_details"] is None
+    assert detail.json()["photo_urls"] == ["https://images.example/milo.jpg"]
+
+    empty_detail = await client.get(
+        f"/admin/reports/listings/{UUID(int=5)}", headers=headers
+    )
+    assert empty_detail.status_code == 200
+    assert empty_detail.json()["special_care_notes"] is None
+    assert empty_detail.json()["other_details"] is None
+    assert empty_detail.json()["photo_urls"] == []
+
+    for report_id in (UUID(int=3), UUID(int=4)):
+        filtered_detail = await client.get(
+            f"/admin/reports/listings/{report_id}", headers=headers
+        )
+        assert filtered_detail.status_code == 404
+
+
+async def test_admin_request_reports_exclude_conversation_reports(
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+) -> None:
+    rex = await _seed_rex(engine)
+    request = _request(
+        rex,
+        BRUNO,
+        S.ACCEPTED,
+        owner_note="Call first",
+    )
+    another_request = _request(
+        rex,
+        CARLA,
+        S.OPEN,
+    )
+    await _save(engine, request, another_request)
+    first_time = datetime(2026, 11, 1, tzinfo=UTC)
+    await _insert_report(
+        engine,
+        report_id=UUID(int=10),
+        reporter_id=UUID(ANA["sub"]),
+        reason="Request concern",
+        created_at=first_time,
+        report_status="pending",
+        reported_request_id=request.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=11),
+        reporter_id=UUID(BRUNO["sub"]),
+        reason="Applicant concern",
+        created_at=first_time,
+        report_status="pending",
+        reported_request_id=request.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=12),
+        reporter_id=UUID(ANA["sub"]),
+        reason="Conversation concern",
+        created_at=first_time,
+        report_status="pending",
+        reported_conversation_id=request.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=13),
+        reporter_id=UUID(ANA["sub"]),
+        reason="Review only",
+        created_at=datetime(2026, 10, 1, tzinfo=UTC),
+        report_status="under_review",
+        reported_request_id=another_request.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=14),
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Resolved",
+        created_at=datetime(2026, 10, 2, tzinfo=UTC),
+        report_status="resolved",
+        reported_request_id=another_request.id,
+    )
+
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE patas.users SET is_platform_admin = TRUE WHERE id = :id"),
+            {"id": UUID(ANA["sub"])},
+        )
+    headers = _bearer(issuer.token(**ANA))
+
+    listed = await client.get("/admin/reports/requests", headers=headers)
+    assert listed.status_code == 200
+    reports = listed.json()
+    assert [report["id"] for report in reports] == [
+        str(UUID(int=10)),
+        str(UUID(int=11)),
+    ]
+    assert [report["reason"] for report in reports] == [
+        "Request concern",
+        "Applicant concern",
+    ]
+    assert "email" not in listed.text
+
+    detail = await client.get(
+        f"/admin/reports/requests/{UUID(int=10)}", headers=headers
+    )
+    assert detail.status_code == 200
+    assert detail.json()["applicant_note"] == "Hello"
+    assert detail.json()["owner_note"] == "Call first"
+    assert detail.json()["animal_name"] == "Rex"
+    assert detail.json()["application_status"] == S.ACCEPTED.value
+    assert "applicant_profile" not in detail.json()
+
+    conversation_as_request = await client.get(
+        f"/admin/reports/requests/{UUID(int=12)}", headers=headers
+    )
+    assert conversation_as_request.status_code == 404
+    for report_id in (UUID(int=13), UUID(int=14)):
+        filtered_detail = await client.get(
+            f"/admin/reports/requests/{report_id}", headers=headers
+        )
+        assert filtered_detail.status_code == 404
+
+
+async def test_admin_message_report_endpoints_require_platform_admin(
+    client: httpx.AsyncClient, issuer: TokenIssuer
+) -> None:
+    report_id = UUID(int=50)
+    message_id = UUID(int=51)
+    paths = (
+        "/admin/reports/messages",
+        f"/admin/reports/messages/{report_id}",
+        f"/admin/reports/messages/{report_id}/files/{message_id}",
+    )
+
+    for path in paths:
+        response = await client.get(path)
+        assert response.status_code == 401
+
+    non_admin = _bearer(issuer.token(**ANA, role="admin", is_platform_admin=True))
+    for path in paths:
+        response = await client.get(path, headers=non_admin)
+        assert response.status_code == 403
+
+
+async def test_admin_message_report_includes_ended_history_and_serves_files(
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+    files: MemoryFileStore,
+) -> None:
+    rex = await _seed_rex(engine)
+    ended = _request(
+        rex,
+        BRUNO,
+        S.ADOPTED,
+        owner_confirmed_at=NOW,
+        applicant_confirmed_at=NOW,
+    )
+    another_ended = _request(
+        rex,
+        CARLA,
+        S.ADOPTED,
+        owner_confirmed_at=NOW,
+        applicant_confirmed_at=NOW,
+    )
+    await _save(engine, ended, another_ended)
+
+    report_id = UUID(int=40)
+    await _insert_report(
+        engine,
+        report_id=report_id,
+        reporter_id=UUID(ANA["sub"]),
+        reason="Conversation report",
+        created_at=NOW,
+        report_status="pending",
+        reported_conversation_id=ended.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=41),
+        reporter_id=UUID(ANA["sub"]),
+        reason="Under review",
+        created_at=NOW,
+        report_status="under_review",
+        reported_conversation_id=another_ended.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=42),
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Resolved",
+        created_at=NOW,
+        report_status="resolved",
+        reported_conversation_id=another_ended.id,
+    )
+
+    photo_id = UUID(int=30)
+    text_id = UUID(int=31)
+    document_id = UUID(int=32)
+    other_application_message_id = UUID(int=33)
+    photo_key = f"conversations/{ended.id}/photo.jpg"
+    document_key = f"conversations/{ended.id}/record.pdf"
+    other_key = f"conversations/{another_ended.id}/other.pdf"
+    photo_bytes = b"photo bytes"
+    document_bytes = b"%PDF-1.7 document"
+    other_bytes = b"%PDF-1.7 other"
+    await _insert_message(
+        engine,
+        message_id=photo_id,
+        application_id=ended.id,
+        sender_id=UUID(BRUNO["sub"]),
+        kind="photo",
+        body=None,
+        sent_at=NOW,
+        file_key=photo_key,
+        file_name="garden.jpg",
+        file_size=len(photo_bytes),
+        content_type="image/jpeg",
+    )
+    await _insert_message(
+        engine,
+        message_id=text_id,
+        application_id=ended.id,
+        sender_id=UUID(ANA["sub"]),
+        kind="text",
+        body="Earlier conversation text",
+        sent_at=NOW,
+    )
+    await _insert_message(
+        engine,
+        message_id=document_id,
+        application_id=ended.id,
+        sender_id=UUID(BRUNO["sub"]),
+        kind="document",
+        body=None,
+        sent_at=NOW + timedelta(seconds=1),
+        file_key=document_key,
+        file_name="record.pdf",
+        file_size=len(document_bytes),
+        content_type="application/pdf",
+    )
+    await _insert_message(
+        engine,
+        message_id=other_application_message_id,
+        application_id=another_ended.id,
+        sender_id=UUID(CARLA["sub"]),
+        kind="document",
+        body=None,
+        sent_at=NOW,
+        file_key=other_key,
+        file_name="other.pdf",
+        file_size=len(other_bytes),
+        content_type="application/pdf",
+    )
+    files.objects[photo_key] = (photo_bytes, "image/jpeg")
+    files.objects[document_key] = (document_bytes, "application/pdf")
+    files.objects[other_key] = (other_bytes, "application/pdf")
+
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE patas.users SET is_platform_admin = TRUE WHERE id = :id"),
+            {"id": UUID(ANA["sub"])},
+        )
+    headers = _bearer(issuer.token(**ANA))
+
+    listed = await client.get("/admin/reports/messages", headers=headers)
+    assert listed.status_code == 200
+    assert [report["id"] for report in listed.json()] == [str(report_id)]
+    assert listed.json()[0]["animal_name"] == "Rex"
+    assert "body" not in listed.json()[0]
+
+    detail = await client.get(f"/admin/reports/messages/{report_id}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["reporter"]["display_name"] == "Ana"
+    assert detail.json()["animal_name"] == "Rex"
+    messages = detail.json()["messages"]
+    assert [message["id"] for message in messages] == [
+        str(photo_id),
+        str(text_id),
+        str(document_id),
+    ]
+    assert messages[0]["kind"] == "photo"
+    assert messages[0]["file_name"] == "garden.jpg"
+    assert messages[0]["file_size"] == len(photo_bytes)
+    assert messages[0]["content_type"] == "image/jpeg"
+    assert messages[0]["sender"]["display_name"] == "Bruno"
+    assert messages[0]["attachment_url"] == (
+        f"/admin/reports/messages/{report_id}/files/{photo_id}"
+    )
+    assert messages[1]["body"] == "Earlier conversation text"
+    assert messages[1]["attachment_url"] is None
+    assert messages[2]["kind"] == "document"
+    assert messages[2]["file_name"] == "record.pdf"
+    assert messages[2]["attachment_url"] == (
+        f"/admin/reports/messages/{report_id}/files/{document_id}"
+    )
+    assert "file_key" not in detail.text
+    assert photo_key not in detail.text
+    assert document_key not in detail.text
+    assert "email" not in detail.text
+
+    attachment = await client.get(
+        f"/admin/reports/messages/{report_id}/files/{photo_id}", headers=headers
+    )
+    assert attachment.status_code == 200
+    assert attachment.content == photo_bytes
+    assert attachment.headers["cache-control"] == "private, no-store"
+    assert attachment.headers["x-content-type-options"] == "nosniff"
+    assert attachment.headers["content-disposition"] == (
+        "inline; filename=\"garden.jpg\"; filename*=UTF-8''garden.jpg"
+    )
+
+    mismatched_message = await client.get(
+        f"/admin/reports/messages/{report_id}/files/{other_application_message_id}",
+        headers=headers,
+    )
+    assert mismatched_message.status_code == 404
+    for filtered_report_id in (UUID(int=41), UUID(int=42)):
+        filtered_detail = await client.get(
+            f"/admin/reports/messages/{filtered_report_id}", headers=headers
+        )
+        assert filtered_detail.status_code == 404
+
+    participant_file = await client.get(
+        f"/applications/{ended.id}/files/{photo_id}",
+        headers=_bearer(issuer.token(**BRUNO)),
+    )
+    assert participant_file.status_code == 200
+    assert participant_file.content == photo_bytes
+    non_participant_file = await client.get(
+        f"/applications/{ended.id}/files/{photo_id}",
+        headers=_bearer(issuer.token(**CARLA)),
+    )
+    assert non_participant_file.status_code == 404

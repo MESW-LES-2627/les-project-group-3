@@ -3,13 +3,18 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 
 import { auth } from "@/lib/auth";
+import { getPlatformAdminStatus } from "@/lib/reports-api";
 
 import { LogoutButton } from "./logout-button";
 import { NotificationsBell } from "./notifications/notifications-bell";
 import { NotificationsLink } from "./notifications/notifications-link";
 
 export async function SiteHeader() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  const token = session
+    ? (await auth.api.getToken({ headers: requestHeaders })).token
+    : null;
 
   return (
     <header className="border-b border-line bg-surface">
@@ -53,6 +58,11 @@ export async function SiteHeader() {
               >
                 Profile
               </Link>
+              {token && (
+                <Suspense fallback={null}>
+                  <PlatformAdminReportsNavigation token={token} />
+                </Suspense>
+              )}
             </>
           )}
 
@@ -102,5 +112,40 @@ export async function SiteHeader() {
         </div>
       </div>
     </header>
+  );
+}
+
+export async function PlatformAdminReportsNavigation({
+  token,
+}: {
+  token: string;
+}) {
+  let isPlatformAdmin: boolean;
+  try {
+    isPlatformAdmin = await getPlatformAdminStatus(token);
+  } catch (error) {
+    console.error("Unable to verify platform admin status for navigation", error);
+    return null;
+  }
+  return <ReportsNavigationLink signedIn isPlatformAdmin={isPlatformAdmin} />;
+}
+
+export function ReportsNavigationLink({
+  signedIn,
+  isPlatformAdmin,
+}: {
+  signedIn: boolean;
+  isPlatformAdmin: boolean;
+}) {
+  if (!signedIn || !isPlatformAdmin) {
+    return null;
+  }
+  return (
+    <Link
+      href="/admin/reports"
+      className="text-sm font-medium text-muted transition hover:text-forest"
+    >
+      Reports
+    </Link>
   );
 }
