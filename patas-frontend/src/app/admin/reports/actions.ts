@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 
 import { UUID_PATTERN } from "@/lib/adoption-api";
-import { AdminReportsApiError, removeAdminListing } from "@/lib/reports-api";
+import {
+  AdminReportsApiError,
+  dismissAdminListingReport,
+  removeAdminListing,
+} from "@/lib/reports-api";
 
 export async function removeAdminListingAction(
   reportId: unknown,
@@ -31,12 +35,41 @@ export async function removeAdminListingAction(
         message: "This report is no longer pending.",
       };
     }
+    if (error instanceof AdminReportsApiError && error.detail) {
+      return { ok: false as const, message: error.detail };
+    }
     return {
       ok: false as const,
       message:
         error instanceof Error
           ? error.message
           : "Unable to remove listing. Please try again.",
+    };
+  }
+}
+
+export async function dismissAdminListingReportAction(reportId: unknown) {
+  if (typeof reportId !== "string" || !UUID_PATTERN.test(reportId)) {
+    return { ok: false as const, message: "This listing report is invalid." };
+  }
+
+  try {
+    await dismissAdminListingReport(reportId);
+    revalidatePath("/admin/reports");
+    return { ok: true as const };
+  } catch (error) {
+    if (error instanceof AdminReportsApiError && error.status === 404) {
+      return {
+        ok: false as const,
+        message: "This report is no longer pending.",
+      };
+    }
+    return {
+      ok: false as const,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Unable to dismiss report. Please try again.",
     };
   }
 }

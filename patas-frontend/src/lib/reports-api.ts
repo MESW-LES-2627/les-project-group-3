@@ -88,9 +88,23 @@ export class AdminReportsApiError extends Error {
   constructor(
     readonly status: number,
     action: string,
+    // The backend's own reason, when it sends one the admin can act on (a 422).
+    readonly detail?: string,
   ) {
     super(`Unable to ${action}: backend returned ${status}`);
     this.name = "AdminReportsApiError";
+  }
+}
+
+// FastAPI puts the reason of an HTTPException in "detail"; anything else is ignored.
+async function errorDetail(response: Response): Promise<string | undefined> {
+  try {
+    const payload: unknown = await response.json();
+    return isRecord(payload) && typeof payload.detail === "string"
+      ? payload.detail
+      : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -248,7 +262,11 @@ export async function removeAdminListing(
     throw new Error("Unable to remove listing: service unavailable");
   }
   if (!response.ok) {
-    throw new AdminReportsApiError(response.status, "remove listing");
+    throw new AdminReportsApiError(
+      response.status,
+      "remove listing",
+      await errorDetail(response),
+    );
   }
 
   const payload: unknown = await response.json();
@@ -265,6 +283,31 @@ export async function removeAdminListing(
     is_removed_by_admin: true,
     admin_removal_reason: payload.admin_removal_reason,
   };
+}
+
+export async function dismissAdminListingReport(
+  reportId: string,
+): Promise<void> {
+  if (!UUID_PATTERN.test(reportId)) {
+    throw new Error("Unable to dismiss report: invalid report ID");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${backendUrl()}/admin/reports/listings/${encodeURIComponent(reportId)}/dismiss`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await bearerToken()}` },
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new Error("Unable to dismiss report: service unavailable");
+  }
+  if (response.status !== 204) {
+    throw new AdminReportsApiError(response.status, "dismiss report");
+  }
 }
 
 export async function getAdminRequestReports(

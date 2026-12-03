@@ -6,6 +6,7 @@ vi.mock("@/lib/matchmaker-api", () => ({
 
 import {
   AdminReportsApiError,
+  dismissAdminListingReport,
   getAdminListingReport,
   getAdminListingReports,
   getAdminMessageAttachment,
@@ -322,6 +323,52 @@ describe("submitReport", () => {
       await expect(
         removeAdminListing(record.id, "Reason"),
       ).rejects.toMatchObject({ status: 403 });
+    });
+
+    it("keeps the backend's reason when it refuses the removal", async () => {
+      answer(422, { detail: "the removal reason must not be blank" });
+      await expect(
+        removeAdminListing(record.id, "Reason"),
+      ).rejects.toMatchObject({
+        status: 422,
+        detail: "the removal reason must not be blank",
+      });
+
+      answer(500);
+      await expect(
+        removeAdminListing(record.id, "Reason"),
+      ).rejects.toMatchObject({ status: 500, detail: undefined });
+    });
+
+    it("dismisses a pending listing report with the admin's token", async () => {
+      answer(204);
+
+      await expect(dismissAdminListingReport(record.id)).resolves.toBeUndefined();
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(String(url)).toMatch(
+        new RegExp(`/admin/reports/listings/${record.id}/dismiss$`),
+      );
+      expect(init?.method).toBe("POST");
+      expect(new Headers(init?.headers).get("Authorization")).toBe(
+        "Bearer test-token",
+      );
+    });
+
+    it("reports invalid, unavailable and refused dismissals", async () => {
+      await expect(dismissAdminListingReport("not-a-uuid")).rejects.toThrow(
+        "invalid report ID",
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      fetchMock.mockRejectedValueOnce(new Error("down"));
+      await expect(dismissAdminListingReport(record.id)).rejects.toThrow(
+        "service unavailable",
+      );
+
+      answer(404, { detail: "Pending listing report not found" });
+      await expect(dismissAdminListingReport(record.id)).rejects.toMatchObject({
+        status: 404,
+      });
     });
 
     it("rejects malformed listing photos and conversation messages", async () => {
