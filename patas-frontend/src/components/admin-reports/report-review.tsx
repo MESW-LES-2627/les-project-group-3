@@ -10,6 +10,7 @@ import type {
   AdminReportSummary,
   AdminRequestReport,
 } from "@/lib/reports-api";
+import { RemoveListing } from "@/components/admin-reports/remove-listing";
 
 export type AdminReportsTab = "listings" | "requests" | "messages";
 
@@ -371,6 +372,9 @@ function ListingDetail({ report }: { report: AdminListingReportDetail }) {
           </div>
         )}
       </section>
+      <div className="mt-6 border-t border-line pt-5">
+        <RemoveListing reportId={report.id} />
+      </div>
     </article>
   );
 }

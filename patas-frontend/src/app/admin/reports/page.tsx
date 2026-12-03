@@ -9,16 +9,7 @@ import {
   type AdminReportsTab,
 } from "@/components/admin-reports/report-review";
 import { auth } from "@/lib/auth";
-import {
-  AdminReportsApiError,
-  getAdminListingReport,
-  getAdminListingReports,
-  getAdminMessageReport,
-  getAdminMessageReports,
-  getAdminRequestReport,
-  getAdminRequestReports,
-  getPlatformAdminStatus,
-} from "@/lib/reports-api";
+import { loadAdminReports } from "@/lib/admin-reports";
 
 export const metadata: Metadata = {
   title: "Admin reports | Patas",
@@ -31,68 +22,6 @@ function requestedTab(value: string | string[] | undefined): AdminReportsTab {
 
 function requestedReport(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-type ReportsResult =
-  | { kind: "unauthorized" }
-  | { kind: "error"; message: string }
-  | {
-      kind: "messages";
-      reports: Awaited<ReturnType<typeof getAdminMessageReports>>;
-      selectedReport?: Awaited<ReturnType<typeof getAdminMessageReport>>;
-    }
-  | {
-      kind: "listings";
-      reports: Awaited<ReturnType<typeof getAdminListingReports>>;
-      selectedReport?: Awaited<ReturnType<typeof getAdminListingReport>>;
-    }
-  | {
-      kind: "requests";
-      reports: Awaited<ReturnType<typeof getAdminRequestReports>>;
-      selectedReport?: Awaited<ReturnType<typeof getAdminRequestReport>>;
-    };
-
-async function loadReports(
-  tab: AdminReportsTab,
-  reportId: string | undefined,
-  token: string,
-): Promise<ReportsResult> {
-  try {
-    if (!(await getPlatformAdminStatus(token))) {
-      return { kind: "unauthorized" };
-    }
-    if (tab === "messages") {
-      const reports = await getAdminMessageReports(token);
-      const selectedReport = reportId
-        ? await getAdminMessageReport(reportId, token)
-        : undefined;
-      return { kind: "messages", reports, selectedReport };
-    }
-    if (tab === "listings") {
-      const reports = await getAdminListingReports(token);
-      const selectedReport = reportId
-        ? await getAdminListingReport(reportId, token)
-        : undefined;
-      return { kind: "listings", reports, selectedReport };
-    }
-
-    const reports = await getAdminRequestReports(token);
-    const selectedReport = reportId
-      ? await getAdminRequestReport(reportId, token)
-      : undefined;
-    return { kind: "requests", reports, selectedReport };
-  } catch (error) {
-    if (error instanceof AdminReportsApiError && error.status === 403) {
-      return { kind: "unauthorized" };
-    }
-    return {
-      kind: "error",
-      message:
-        error instanceof Error
-          ? error.message
-          : "Unable to load reports. Please try again.",
-    };
-  }
 }
 
 async function ReportsContent({
@@ -109,7 +38,7 @@ async function ReportsContent({
   }
 
   const { token } = await auth.api.getToken({ headers: requestHeaders });
-  const result = await loadReports(tab, reportId, token);
+  const result = await loadAdminReports(tab, reportId, token);
   if (result.kind === "unauthorized") {
     return <ReportReview tab={tab} unauthorized />;
   }
