@@ -33,6 +33,12 @@ export type AdminListingReportDetail = AdminListingReportSummary & {
   photo_urls: string[];
 };
 
+export type AdminListingRemoval = {
+  animal_id: string;
+  is_removed_by_admin: true;
+  admin_removal_reason: string;
+};
+
 export type AdminRequestReport = AdminReportSummary & {
   applicant_note: string | null;
   owner_note: string | null;
@@ -211,6 +217,54 @@ export async function getAdminListingReport(
     "load listing report",
     token,
   );
+}
+
+export async function removeAdminListing(
+  reportId: string,
+  reason: string,
+): Promise<AdminListingRemoval> {
+  if (!UUID_PATTERN.test(reportId)) {
+    throw new Error("Unable to remove listing: invalid report ID");
+  }
+  if (!reason.trim()) {
+    throw new Error("Unable to remove listing: the reason must not be blank");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${backendUrl()}/admin/reports/listings/${encodeURIComponent(reportId)}/remove`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await bearerToken()}`,
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        body: JSON.stringify({ reason: reason.trim() }),
+      },
+    );
+  } catch {
+    throw new Error("Unable to remove listing: service unavailable");
+  }
+  if (!response.ok) {
+    throw new AdminReportsApiError(response.status, "remove listing");
+  }
+
+  const payload: unknown = await response.json();
+  if (
+    !isRecord(payload) ||
+    typeof payload.animal_id !== "string" ||
+    payload.is_removed_by_admin !== true ||
+    typeof payload.admin_removal_reason !== "string"
+  ) {
+    throw new Error("Unable to remove listing: invalid data");
+  }
+  return {
+    animal_id: payload.animal_id,
+    is_removed_by_admin: true,
+    admin_removal_reason: payload.admin_removal_reason,
+  };
 }
 
 export async function getAdminRequestReports(

@@ -15,6 +15,7 @@ import {
   getAdminRequestReports,
   getActiveReportTargets,
   getPlatformAdminStatus,
+  removeAdminListing,
   submitReport,
 } from "@/lib/reports-api";
 
@@ -262,6 +263,42 @@ describe("submitReport", () => {
       ).resolves.toEqual(request);
       expect(String(fetchMock.mock.calls[1][0])).toMatch(
         /\/admin\/reports\/requests\/request-report$/,
+      );
+    });
+
+    it("posts the admin removal justification and validates its response", async () => {
+      answer(200, {
+        animal_id: ANIMAL_ID,
+        is_removed_by_admin: true,
+        admin_removal_reason: "Repeated violations",
+      });
+
+      await expect(
+        removeAdminListing(record.id, "  Repeated violations  "),
+      ).resolves.toEqual({
+        animal_id: ANIMAL_ID,
+        is_removed_by_admin: true,
+        admin_removal_reason: "Repeated violations",
+      });
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(String(url)).toMatch(
+        new RegExp(`/admin/reports/listings/${record.id}/remove$`),
+      );
+      expect(init?.method).toBe("POST");
+      expect(init?.body).toBe(
+        JSON.stringify({ reason: "Repeated violations" }),
+      );
+      expect(new Headers(init?.headers).get("Authorization")).toBe(
+        "Bearer test-token",
+      );
+
+      answer(200, {
+        animal_id: ANIMAL_ID,
+        is_removed_by_admin: false,
+        admin_removal_reason: "Repeated violations",
+      });
+      await expect(removeAdminListing(record.id, "Reason")).rejects.toThrow(
+        "invalid data",
       );
     });
 
