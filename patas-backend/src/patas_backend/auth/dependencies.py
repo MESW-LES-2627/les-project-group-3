@@ -56,3 +56,13 @@ async def get_current_user(
     except EmailAlreadyRegistered as error:
         logger.warning("email already registered to another user: %s", user.email)
         raise _unauthorized() from error
+
+
+async def require_platform_admin(
+    user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if not user.is_platform_admin:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Platform admin access required"
+        )
+    return user
