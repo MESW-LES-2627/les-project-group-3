@@ -10,6 +10,7 @@ from patas_backend.models.conversation.attachment import MessageKind
 from patas_backend.models.report import Report
 from patas_backend.models.report.repository import ReportRepository
 from patas_backend.routers.reports import open_admin_report_message_file
+from patas_backend.services.events import EventDispatcher
 from patas_backend.services.file_store import FilesUnavailable
 from patas_backend.services.reports import ReportService
 
@@ -96,14 +97,18 @@ def _message() -> MessageView:
 
 async def test_submit_returns_none_for_a_missing_report_target() -> None:
     error = _integrity_error("reports_reported_animal_id_fkey")
-    service = ReportService(_SessionFactory(error))  # type: ignore[arg-type]
+    service = ReportService(
+        _SessionFactory(error), EventDispatcher()  # type: ignore[arg-type]
+    )
 
     assert await service.submit(_report()) is None
 
 
 async def test_submit_reraises_unrecognized_integrity_errors() -> None:
     error = _integrity_error("unexpected_constraint")
-    service = ReportService(_SessionFactory(error))  # type: ignore[arg-type]
+    service = ReportService(
+        _SessionFactory(error), EventDispatcher()  # type: ignore[arg-type]
+    )
 
     with pytest.raises(IntegrityError) as raised:
         await service.submit(_report())
@@ -120,7 +125,7 @@ async def test_open_message_attachment_requires_configured_storage(
         return _message()
 
     monkeypatch.setattr(ReportRepository, "pending_message_file", pending_message_file)
-    service = ReportService(_SuccessfulSessionFactory())  # type: ignore[arg-type]
+    service = ReportService(_SuccessfulSessionFactory(), EventDispatcher())  # type: ignore[arg-type]
 
     with pytest.raises(FilesUnavailable, match="not configured"):
         await service.open_message_attachment(uuid4(), uuid4())
@@ -137,6 +142,7 @@ async def test_open_message_attachment_returns_none_when_blob_is_missing(
     monkeypatch.setattr(ReportRepository, "pending_message_file", pending_message_file)
     service = ReportService(
         _SuccessfulSessionFactory(),
+        EventDispatcher(),
         _MissingFileStore(),  # type: ignore[arg-type]
     )
 

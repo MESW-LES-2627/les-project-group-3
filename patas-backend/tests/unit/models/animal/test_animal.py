@@ -163,6 +163,54 @@ def test_owner_can_unpublish_animal() -> None:
     assert animal.is_published is False
 
 
+def test_admin_removal_requires_a_reason_and_hides_publication() -> None:
+    animal = _publish()
+
+    animal.remove_by_admin("  Violates listing rules  ")
+
+    assert animal.is_removed_by_admin is True
+    assert animal.admin_removal_reason == "Violates listing rules"
+    assert animal.is_published is False
+    assert len(animal.pull_events()) == 1
+
+
+@pytest.mark.parametrize("reason", ["", "  "])
+def test_admin_removal_rejects_a_blank_reason(reason: str) -> None:
+    with pytest.raises(InvalidAnimal, match="reason must not be blank"):
+        _publish().remove_by_admin(reason)
+
+
+def test_admin_removed_animal_cannot_take_adoption_requests() -> None:
+    animal = _publish()
+    animal.remove_by_admin("Violates listing rules")
+
+    with pytest.raises(AnimalNotAvailable):
+        animal.ensure_open_to_requests()
+
+
+def test_republishing_does_not_restore_an_admin_removed_listing() -> None:
+    animal = _publish()
+    animal.remove_by_admin("Violates listing rules")
+    animal.adoption_status = AdoptionStatus.UNAVAILABLE
+
+    animal.republish(OWNER_ID)
+
+    assert animal.adoption_status is AdoptionStatus.AVAILABLE
+    assert animal.is_removed_by_admin is True
+    assert animal.is_published is False
+
+
+def test_admin_removal_reason_and_flag_must_be_consistent() -> None:
+    with pytest.raises(InvalidAnimal, match="reason must not be blank"):
+        Animal(
+            id=uuid4(),
+            owner_id=OWNER_ID,
+            name="Rex",
+            species=Species.DOG,
+            is_removed_by_admin=True,
+        )
+
+
 def test_non_owner_cannot_unpublish_animal() -> None:
     animal = _publish()
     other_user = uuid4()
