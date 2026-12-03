@@ -16,6 +16,7 @@ class ReportStatus(StrEnum):
     PENDING = "pending"
     UNDER_REVIEW = "under_review"
     RESOLVED = "resolved"
+    DISMISSED = "dismissed"
 
 
 @dataclass(frozen=True, slots=True)

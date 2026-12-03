@@ -15,6 +15,7 @@ from adoption_endpoint import (
     _request,
     _save,
     _seed_rex,
+    _status,
 )
 from file_store import MemoryFileStore
 from sqlalchemy import text
@@ -383,6 +384,195 @@ async def test_admin_listing_reports_are_pending_ordered_and_include_details(
             f"/admin/reports/listings/{report_id}", headers=headers
         )
         assert filtered_detail.status_code == 404
+
+
+async def test_admin_removal_hides_listing_resolves_reports_and_closes_open_requests(
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+) -> None:
+    rex = await _seed_rex(engine)
+    open_request = _request(rex, BRUNO)
+    await _save(engine, open_request)
+    pending_report_id = UUID(int=60)
+    under_review_report_id = UUID(int=61)
+    timestamp = datetime(2026, 12, 1, tzinfo=UTC)
+    await _insert_report(
+        engine,
+        report_id=pending_report_id,
+        reporter_id=UUID(BRUNO["sub"]),
+        reason="Unsafe listing",
+        created_at=timestamp,
+        report_status="pending",
+        reported_animal_id=rex.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=under_review_report_id,
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Duplicate concern",
+        created_at=timestamp,
+        report_status="under_review",
+        reported_animal_id=rex.id,
+    )
+
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE patas.users SET is_platform_admin = TRUE WHERE id = :id"),
+            {"id": UUID(ANA["sub"])},
+        )
+
+    regular_user_response = await client.post(
+        f"/admin/reports/listings/{pending_report_id}/remove",
+        json={"reason": "Policy violation"},
+        headers=_bearer(issuer.token(**BRUNO)),
+    )
+    assert regular_user_response.status_code == 403
+
+    response = await client.post(
+        f"/admin/reports/listings/{pending_report_id}/remove",
+        json={"reason": "  Repeated policy violations  "},
+        headers=_bearer(issuer.token(**ANA)),
+    )
+    assert response.status_code == 200
+    assert response.json() == {
+        "animal_id": str(rex.id),
+        "is_removed_by_admin": True,
+        "admin_removal_reason": "Repeated policy violations",
+    }
+
+    assert (await client.get("/animals")).json() == []
+    assert (await client.get(f"/animals/{rex.id}")).status_code == 404
+    owned = await client.get(
+        f"/me/animals/{rex.id}", headers=_bearer(issuer.token(**ANA))
+    )
+    assert owned.status_code == 200
+    assert owned.json()["is_removed_by_admin"] is True
+    assert owned.json()["admin_removal_reason"] == "Repeated policy violations"
+    republish = await client.post(
+        f"/animals/{rex.id}/republish", headers=_bearer(issuer.token(**ANA))
+    )
+    assert republish.status_code == 409
+    assert (await client.get(f"/animals/{rex.id}")).status_code == 404
+    assert await _status(engine, open_request) is S.CLOSED
+
+    async with engine.connect() as connection:
+        statuses = await connection.execute(
+            text(
+                """
+                SELECT id, status FROM patas.reports
+                WHERE reported_animal_id = :animal_id
+                """
+            ),
+            {"animal_id": rex.id},
+        )
+    assert dict(statuses.all()) == {
+        pending_report_id: "resolved",
+        under_review_report_id: "resolved",
+    }
+
+    queued_reports = await client.get(
+        "/admin/reports/listings", headers=_bearer(issuer.token(**ANA))
+    )
+    assert queued_reports.json() == []
+    cannot_report_again = await client.post(
+        "/reports",
+        json={"reason": "Another concern", "reported_animal_id": str(rex.id)},
+        headers=_bearer(issuer.token(**CARLA)),
+    )
+    assert cannot_report_again.status_code == 404
+
+
+async def test_admin_dismissal_keeps_the_listing_and_takes_the_report_off_the_queue(
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+) -> None:
+    rex = await _seed_rex(engine)
+    report_id = UUID(int=70)
+    await _insert_report(
+        engine,
+        report_id=report_id,
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Looks suspicious",
+        created_at=datetime(2026, 12, 1, tzinfo=UTC),
+        report_status="pending",
+        reported_animal_id=rex.id,
+    )
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE patas.users SET is_platform_admin = TRUE WHERE id = :id"),
+            {"id": UUID(ANA["sub"])},
+        )
+    dismiss_path = f"/admin/reports/listings/{report_id}/dismiss"
+
+    assert (await client.post(dismiss_path)).status_code == 401
+    regular_user = await client.post(
+        dismiss_path, headers=_bearer(issuer.token(**BRUNO))
+    )
+    assert regular_user.status_code == 403
+
+    response = await client.post(dismiss_path, headers=_bearer(issuer.token(**ANA)))
+    assert response.status_code == 204
+
+    async with engine.connect() as connection:
+        report_status = await connection.scalar(
+            text("SELECT status::text FROM patas.reports WHERE id = :id"),
+            {"id": report_id},
+        )
+    assert report_status == "dismissed"
+    queued = await client.get(
+        "/admin/reports/listings", headers=_bearer(issuer.token(**ANA))
+    )
+    assert queued.json() == []
+    assert (await client.get(f"/animals/{rex.id}")).status_code == 200
+
+    again = await client.post(dismiss_path, headers=_bearer(issuer.token(**ANA)))
+    assert again.status_code == 404
+    reported_again = await client.post(
+        "/reports",
+        json={"reason": "Still suspicious", "reported_animal_id": str(rex.id)},
+        headers=_bearer(issuer.token(**CARLA)),
+    )
+    assert reported_again.status_code == 201
+
+
+async def test_admin_cannot_dismiss_a_request_report_through_the_listing_route(
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+) -> None:
+    rex = await _seed_rex(engine)
+    request = _request(rex, BRUNO)
+    await _save(engine, request)
+    report_id = UUID(int=71)
+    await _insert_report(
+        engine,
+        report_id=report_id,
+        reporter_id=UUID(BRUNO["sub"]),
+        reason="Rude note",
+        created_at=datetime(2026, 12, 1, tzinfo=UTC),
+        report_status="pending",
+        reported_request_id=request.id,
+    )
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE patas.users SET is_platform_admin = TRUE WHERE id = :id"),
+            {"id": UUID(ANA["sub"])},
+        )
+
+    response = await client.post(
+        f"/admin/reports/listings/{report_id}/dismiss",
+        headers=_bearer(issuer.token(**ANA)),
+    )
+
+    assert response.status_code == 404
+    async with engine.connect() as connection:
+        report_status = await connection.scalar(
+            text("SELECT status::text FROM patas.reports WHERE id = :id"),
+            {"id": report_id},
+        )
+    assert report_status == "pending"
 
 
 async def test_admin_request_reports_exclude_conversation_reports(

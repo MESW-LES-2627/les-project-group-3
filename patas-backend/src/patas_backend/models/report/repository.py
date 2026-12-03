@@ -23,7 +23,41 @@ _INSERT = text(
               reported_conversation_id, status, created_at
     """
 )
-_ANIMAL_EXISTS = text("SELECT EXISTS (SELECT 1 FROM patas.animals WHERE id = :id)")
+_ANIMAL_CAN_BE_REPORTED = text(
+    """
+    SELECT id
+    FROM patas.animals
+    WHERE id = :id AND NOT is_removed_by_admin
+    FOR KEY SHARE
+    """
+)
+_PENDING_LISTING_ANIMAL_ID = text(
+    """
+    SELECT reported_animal_id
+    FROM patas.reports
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_animal_id IS NOT NULL
+    """
+)
+_RESOLVE_ACTIVE_LISTING_REPORTS = text(
+    """
+    UPDATE patas.reports
+    SET status = 'resolved'
+    WHERE reported_animal_id = :animal_id
+      AND status IN ('pending', 'under_review')
+    """
+)
+_DISMISS_PENDING_LISTING_REPORT = text(
+    """
+    UPDATE patas.reports
+    SET status = 'dismissed'
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_animal_id IS NOT NULL
+    RETURNING id
+    """
+)
 _APPLICATION = text(
     """
     SELECT owner_id, applicant_id, accepted_at
@@ -193,7 +227,7 @@ class ReportRepository:
         if report.reported_animal_id is not None:
             return bool(
                 await self._session.scalar(
-                    _ANIMAL_EXISTS, {"id": report.reported_animal_id}
+                    _ANIMAL_CAN_BE_REPORTED, {"id": report.reported_animal_id}
                 )
             )
 
@@ -226,6 +260,23 @@ class ReportRepository:
             _ACTIVE_TARGETS, {"reporter_id": reporter_id}
         )
         return [(row.type, row.id) for row in rows]
+
+    async def pending_listing_animal_id(self, report_id: UUID) -> UUID | None:
+        return await self._session.scalar(
+            _PENDING_LISTING_ANIMAL_ID, {"report_id": report_id}
+        )
+
+    async def resolve_active_listing_reports(self, animal_id: UUID) -> None:
+        await self._session.execute(
+            _RESOLVE_ACTIVE_LISTING_REPORTS, {"animal_id": animal_id}
+        )
+
+    async def dismiss_pending_listing_report(self, report_id: UUID) -> bool:
+        """Dismiss a pending listing report; False if there is none to dismiss."""
+        dismissed = await self._session.scalar(
+            _DISMISS_PENDING_LISTING_REPORT, {"report_id": report_id}
+        )
+        return dismissed is not None
 
     async def pending_listing_reports(self) -> list[dict[str, Any]]:
         rows = await self._session.execute(_PENDING_LISTING_REPORTS)

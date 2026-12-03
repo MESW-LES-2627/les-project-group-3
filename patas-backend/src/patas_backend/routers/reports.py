@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from patas_backend.auth.dependencies import get_current_user, require_platform_admin
+from patas_backend.models.animal import Animal, InvalidAnimal
 from patas_backend.models.report import ActiveReportExists, InvalidReport, Report
 from patas_backend.models.user import User
 from patas_backend.services.file_store import FilesUnavailable
@@ -90,6 +91,28 @@ class ListingReportDetailResponse(ListingReportSummaryResponse):
     photo_urls: list[str] | None
 
 
+class RemoveListingBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str
+
+
+class ListingRemovalResponse(BaseModel):
+    animal_id: UUID
+    is_removed_by_admin: bool
+    admin_removal_reason: str
+
+    @classmethod
+    def from_animal(cls, animal: Animal) -> "ListingRemovalResponse":
+        # The Animal guarantees a removed listing has a reason; Pydantic still
+        # refuses a None one.
+        return cls(
+            animal_id=animal.id,
+            is_removed_by_admin=animal.is_removed_by_admin,
+            admin_removal_reason=animal.admin_removal_reason,  # type: ignore[arg-type]
+        )
+
+
 class RequestReportResponse(AdminReportSummaryResponse):
     applicant_note: str
     owner_note: str | None
@@ -126,6 +149,7 @@ class MessageReportDetailResponse(MessageReportSummaryResponse):
 def get_report_service(request: Request) -> ReportService:
     return ReportService(
         request.app.state.session_factory,
+        request.app.state.dispatcher,
         request.app.state.file_store,
     )
 
@@ -207,6 +231,44 @@ async def get_pending_listing_report(
             status.HTTP_404_NOT_FOUND, "Pending listing report not found"
         )
     return ListingReportDetailResponse(**report)
+
+
+@router.post(
+    "/admin/reports/listings/{report_id}/remove",
+    response_model=ListingRemovalResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def remove_reported_listing(
+    report_id: UUID,
+    body: RemoveListingBody,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> ListingRemovalResponse:
+    try:
+        animal = await service.remove_reported_listing(report_id, body.reason)
+    except InvalidAnimal as error:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)
+        ) from error
+    if animal is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending listing report not found"
+        )
+    return ListingRemovalResponse.from_animal(animal)
+
+
+@router.post(
+    "/admin/reports/listings/{report_id}/dismiss",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def dismiss_listing_report(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> None:
+    if not await service.dismiss_listing_report(report_id):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending listing report not found"
+        )
 
 
 @router.get(

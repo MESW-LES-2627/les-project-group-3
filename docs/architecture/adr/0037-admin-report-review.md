@@ -1,10 +1,14 @@
 # ADR 0037: Read-only review of reported listings, requests, and conversations
 
+> **Superseded in part by [0038-admin-listing-removal](0038-admin-listing-removal.md):**
+> moderation actions were deferred when this review interface was introduced;
+> listing removal and dismissal of listing reports are now covered by ADR 0038.
+
 | | |
 | :-- | :-- |
 | **Status** | Accepted |
 | **Date** | 2026-12-03 |
-| **Scope** | Admin report review (AT-30); moderation actions deferred |
+| **Scope** | Admin report review (AT-30); moderation actions later added by ADR 0038 |
 | **Related** | [0036-reporting](0036-reporting.md), [0031-granting-platform-admin](0031-granting-platform-admin.md), [0029-chat](0029-chat.md), [0030-chat-files](0030-chat-files.md) |
 
 ## Context

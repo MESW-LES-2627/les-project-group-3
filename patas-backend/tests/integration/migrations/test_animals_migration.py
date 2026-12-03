@@ -88,6 +88,35 @@ async def test_adoption_status_defaults_to_available(
     assert status == "available"
 
 
+async def test_admin_removal_defaults_to_false_and_requires_a_reason(
+    engine: AsyncEngine, owner_id: UUID
+) -> None:
+    await _insert_animal(engine)
+    async with engine.connect() as conn:
+        row = (
+            await conn.execute(
+                text(
+                    "SELECT is_removed_by_admin, admin_removal_reason "
+                    "FROM patas.animals"
+                )
+            )
+        ).one()
+    assert (row.is_removed_by_admin, row.admin_removal_reason) == (False, None)
+
+    with pytest.raises(IntegrityError, match="animals_admin_removal_reason_check"):
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    """
+                    INSERT INTO patas.animals
+                        (id, owner_id, name, species, is_removed_by_admin)
+                    VALUES (:id, :owner_id, 'Milo', 'dog', TRUE)
+                    """
+                ),
+                {"id": uuid4(), "owner_id": owner_id},
+            )
+
+
 async def test_updated_at_changes_on_update(
     engine: AsyncEngine, owner_id: UUID
 ) -> None:

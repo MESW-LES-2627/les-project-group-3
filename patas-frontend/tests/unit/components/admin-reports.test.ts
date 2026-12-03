@@ -262,6 +262,7 @@ describe("ReportReview list and detail", () => {
     expect(detailMarkup).toContain("2026-12-01T10:00:00Z");
     expect(detailMarkup).toContain("Needs a quiet home");
     expect(detailMarkup).toContain("Photos");
+    expect(detailMarkup).toContain("Remove listing");
     expect(detailMarkup).not.toContain("Special care notes");
   });
 

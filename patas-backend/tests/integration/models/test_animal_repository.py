@@ -2,6 +2,7 @@ from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from patas_backend.models.animal import (
@@ -191,6 +192,63 @@ async def test_unpublished_animals_do_not_appear_in_catalog(
 
     listed = await _list(session_factory)
     assert [a.name for a in listed] == ["Mia"]
+
+
+async def test_admin_removed_animals_are_hidden_publicly_but_visible_to_the_owner(
+    session_factory: Factory, ana: UUID
+) -> None:
+    removed = _publish(ana, name="Rex")
+    visible = _publish(ana, name="Mia")
+    removed.remove_by_admin("Policy violation")
+    await _add(session_factory, removed)
+    await _add(session_factory, visible)
+
+    async with session_factory() as session:
+        catalog = await AnimalRepository(session).list_all()
+        owned = await AnimalRepository(session).list_by_owner(ana)
+
+    assert [animal.name for animal in catalog] == ["Mia"]
+    assert [animal.name for animal in owned] == ["Mia", "Rex"]
+    assert owned[1].is_removed_by_admin is True
+    assert owned[1].admin_removal_reason == "Policy violation"
+
+
+async def test_removed_animals_are_hidden_from_matchmaker_and_saved_list(
+    session_factory: Factory, ana: UUID
+) -> None:
+    bob = await _provision(session_factory, BOB_ID, "bob@example.com")
+    removed = _publish(bob, name="Rex")
+    visible = _publish(bob, name="Mia")
+    removed.remove_by_admin("Policy violation")
+    await _add(session_factory, removed)
+    await _add(session_factory, visible)
+
+    async with session_factory() as session:
+        candidates = await AnimalRepository(session).sample_for_matchmaker(
+            user_id=ana, owner_id=ana, limit=10
+        )
+
+    async with session_factory.begin() as session:
+        for animal in (removed, visible):
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO patas.matchmaker_swipes
+                        (user_id, animal_id, disposition)
+                    VALUES (
+                        :user_id, :animal_id,
+                        CAST('saved' AS patas.swipe_disposition)
+                    )
+                    """
+                ),
+                {"user_id": ana, "animal_id": animal.id},
+            )
+
+    async with session_factory() as session:
+        saved = await AnimalRepository(session).list_saved_by(ana)
+
+    assert [animal.name for animal in candidates] == ["Mia"]
+    assert [animal.name for animal, _ in saved] == ["Mia"]
 
 
 async def test_list_by_owner_returns_all_animals_including_unpublished(

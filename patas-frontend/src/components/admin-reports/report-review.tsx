@@ -10,6 +10,8 @@ import type {
   AdminReportSummary,
   AdminRequestReport,
 } from "@/lib/reports-api";
+import { DismissReport } from "@/components/admin-reports/dismiss-report";
+import { RemoveListing } from "@/components/admin-reports/remove-listing";
 
 export type AdminReportsTab = "listings" | "requests" | "messages";
 
@@ -371,6 +373,10 @@ function ListingDetail({ report }: { report: AdminListingReportDetail }) {
           </div>
         )}
       </section>
+      <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
+        <RemoveListing reportId={report.id} />
+        <DismissReport reportId={report.id} animalName={report.animal_name} />
+      </div>
     </article>
   );
 }

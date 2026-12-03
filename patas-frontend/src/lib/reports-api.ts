@@ -33,6 +33,12 @@ export type AdminListingReportDetail = AdminListingReportSummary & {
   photo_urls: string[];
 };
 
+export type AdminListingRemoval = {
+  animal_id: string;
+  is_removed_by_admin: true;
+  admin_removal_reason: string;
+};
+
 export type AdminRequestReport = AdminReportSummary & {
   applicant_note: string | null;
   owner_note: string | null;
@@ -82,9 +88,23 @@ export class AdminReportsApiError extends Error {
   constructor(
     readonly status: number,
     action: string,
+    // The backend's own reason, when it sends one the admin can act on (a 422).
+    readonly detail?: string,
   ) {
     super(`Unable to ${action}: backend returned ${status}`);
     this.name = "AdminReportsApiError";
+  }
+}
+
+// FastAPI puts the reason of an HTTPException in "detail"; anything else is ignored.
+async function errorDetail(response: Response): Promise<string | undefined> {
+  try {
+    const payload: unknown = await response.json();
+    return isRecord(payload) && typeof payload.detail === "string"
+      ? payload.detail
+      : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -211,6 +231,83 @@ export async function getAdminListingReport(
     "load listing report",
     token,
   );
+}
+
+export async function removeAdminListing(
+  reportId: string,
+  reason: string,
+): Promise<AdminListingRemoval> {
+  if (!UUID_PATTERN.test(reportId)) {
+    throw new Error("Unable to remove listing: invalid report ID");
+  }
+  if (!reason.trim()) {
+    throw new Error("Unable to remove listing: the reason must not be blank");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${backendUrl()}/admin/reports/listings/${encodeURIComponent(reportId)}/remove`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await bearerToken()}`,
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        body: JSON.stringify({ reason: reason.trim() }),
+      },
+    );
+  } catch {
+    throw new Error("Unable to remove listing: service unavailable");
+  }
+  if (!response.ok) {
+    throw new AdminReportsApiError(
+      response.status,
+      "remove listing",
+      await errorDetail(response),
+    );
+  }
+
+  const payload: unknown = await response.json();
+  if (
+    !isRecord(payload) ||
+    typeof payload.animal_id !== "string" ||
+    payload.is_removed_by_admin !== true ||
+    typeof payload.admin_removal_reason !== "string"
+  ) {
+    throw new Error("Unable to remove listing: invalid data");
+  }
+  return {
+    animal_id: payload.animal_id,
+    is_removed_by_admin: true,
+    admin_removal_reason: payload.admin_removal_reason,
+  };
+}
+
+export async function dismissAdminListingReport(
+  reportId: string,
+): Promise<void> {
+  if (!UUID_PATTERN.test(reportId)) {
+    throw new Error("Unable to dismiss report: invalid report ID");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${backendUrl()}/admin/reports/listings/${encodeURIComponent(reportId)}/dismiss`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await bearerToken()}` },
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new Error("Unable to dismiss report: service unavailable");
+  }
+  if (response.status !== 204) {
+    throw new AdminReportsApiError(response.status, "dismiss report");
+  }
 }
 
 export async function getAdminRequestReports(

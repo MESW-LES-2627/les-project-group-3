@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from patas_backend.models.animal import Animal, AnimalRepository
 from patas_backend.models.conversation import MessageView
 from patas_backend.models.report import (
     ActiveReportExists,
@@ -11,6 +12,7 @@ from patas_backend.models.report import (
     ReportRepository,
 )
 from patas_backend.services.conversation import FileDownload
+from patas_backend.services.events import EventDispatcher
 from patas_backend.services.file_store import FileStore, FilesUnavailable
 
 _ACTIVE_INDEXES = {
@@ -36,9 +38,11 @@ class ReportService:
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
+        dispatcher: EventDispatcher,
         file_store: FileStore | None = None,
     ) -> None:
         self._session_factory = session_factory
+        self._dispatcher = dispatcher
         self._file_store = file_store
 
     async def submit(self, report: Report) -> Report | None:
@@ -67,6 +71,38 @@ class ReportService:
     async def pending_listing_report(self, report_id: UUID) -> dict[str, object] | None:
         async with self._session_factory.begin() as session:
             return await ReportRepository(session).pending_listing_report(report_id)
+
+    async def remove_reported_listing(
+        self, report_id: UUID, reason: str
+    ) -> Animal | None:
+        """Remove the reported listing, close its open requests, and resolve reports."""
+        async with self._session_factory.begin() as session:
+            reports = ReportRepository(session)
+            animal_id = await reports.pending_listing_animal_id(report_id)
+            if animal_id is None:
+                return None
+
+            animals = AnimalRepository(session)
+            animal = await animals.get_for_update(animal_id)
+            if animal is None or animal.is_removed_by_admin:
+                return None
+            if await reports.pending_listing_animal_id(report_id) != animal.id:
+                return None
+
+            animal.remove_by_admin(reason)
+            await animals.update(animal)
+            await reports.resolve_active_listing_reports(animal.id)
+            events = await self._dispatcher.dispatch(animal.pull_events(), session)
+
+        await self._dispatcher.publish(events)
+        return animal
+
+    async def dismiss_listing_report(self, report_id: UUID) -> bool:
+        """The admin decides a listing report needs no action; the listing stays."""
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).dismiss_pending_listing_report(
+                report_id
+            )
 
     async def pending_request_reports(self) -> list[dict[str, object]]:
         async with self._session_factory.begin() as session:
