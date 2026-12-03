@@ -1,13 +1,15 @@
 from datetime import datetime
 from typing import Annotated, Literal
+from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from patas_backend.auth.dependencies import get_current_user
+from patas_backend.auth.dependencies import get_current_user, require_platform_admin
 from patas_backend.models.report import ActiveReportExists, InvalidReport, Report
 from patas_backend.models.user import User
+from patas_backend.services.file_store import FilesUnavailable
 from patas_backend.services.reports import ReportService
 
 router = APIRouter()
@@ -64,8 +66,68 @@ class ActiveReportTargetResponse(BaseModel):
     id: UUID
 
 
+class AdminReportReporterResponse(BaseModel):
+    id: UUID
+    display_name: str
+    username: str | None
+
+
+class AdminReportSummaryResponse(BaseModel):
+    id: UUID
+    reason: str
+    created_at: datetime
+    reporter: AdminReportReporterResponse
+
+
+class ListingReportSummaryResponse(AdminReportSummaryResponse):
+    animal_id: UUID
+    animal_name: str
+
+
+class ListingReportDetailResponse(ListingReportSummaryResponse):
+    special_care_notes: str | None
+    other_details: str | None
+    photo_urls: list[str] | None
+
+
+class RequestReportResponse(AdminReportSummaryResponse):
+    applicant_note: str
+    owner_note: str | None
+    animal_name: str
+    application_status: str
+
+
+class MessageReportSummaryResponse(AdminReportSummaryResponse):
+    animal_name: str
+
+
+class AdminMessageSenderResponse(BaseModel):
+    id: UUID
+    display_name: str
+    username: str | None
+
+
+class AdminMessageResponse(BaseModel):
+    id: UUID
+    kind: Literal["text", "photo", "document"]
+    body: str | None
+    sender: AdminMessageSenderResponse
+    sent_at: datetime
+    file_name: str | None
+    file_size: int | None
+    content_type: str | None
+    attachment_url: str | None
+
+
+class MessageReportDetailResponse(MessageReportSummaryResponse):
+    messages: list[AdminMessageResponse]
+
+
 def get_report_service(request: Request) -> ReportService:
-    return ReportService(request.app.state.session_factory)
+    return ReportService(
+        request.app.state.session_factory,
+        request.app.state.file_store,
+    )
 
 
 @router.post(
@@ -114,3 +176,135 @@ async def list_active_report_targets(
         ActiveReportTargetResponse(type=target_type, id=target_id)
         for target_type, target_id in await service.active_targets(reporter.id)
     ]
+
+
+@router.get(
+    "/admin/reports/listings",
+    response_model=list[ListingReportSummaryResponse],
+    dependencies=[Depends(require_platform_admin)],
+)
+async def list_pending_listing_reports(
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> list[ListingReportSummaryResponse]:
+    return [
+        ListingReportSummaryResponse(**report)
+        for report in await service.pending_listing_reports()
+    ]
+
+
+@router.get(
+    "/admin/reports/listings/{report_id}",
+    response_model=ListingReportDetailResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def get_pending_listing_report(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> ListingReportDetailResponse:
+    report = await service.pending_listing_report(report_id)
+    if report is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending listing report not found"
+        )
+    return ListingReportDetailResponse(**report)
+
+
+@router.get(
+    "/admin/reports/requests",
+    response_model=list[RequestReportResponse],
+    dependencies=[Depends(require_platform_admin)],
+)
+async def list_pending_request_reports(
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> list[RequestReportResponse]:
+    return [
+        RequestReportResponse(**report)
+        for report in await service.pending_request_reports()
+    ]
+
+
+@router.get(
+    "/admin/reports/requests/{report_id}",
+    response_model=RequestReportResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def get_pending_request_report(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> RequestReportResponse:
+    report = await service.pending_request_report(report_id)
+    if report is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending request report not found"
+        )
+    return RequestReportResponse(**report)
+
+
+@router.get(
+    "/admin/reports/messages",
+    response_model=list[MessageReportSummaryResponse],
+    dependencies=[Depends(require_platform_admin)],
+)
+async def list_pending_message_reports(
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> list[MessageReportSummaryResponse]:
+    return [
+        MessageReportSummaryResponse(**report)
+        for report in await service.pending_message_reports()
+    ]
+
+
+@router.get(
+    "/admin/reports/messages/{report_id}",
+    response_model=MessageReportDetailResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def get_pending_message_report(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> MessageReportDetailResponse:
+    report = await service.pending_message_report(report_id)
+    if report is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending message report not found"
+        )
+    return MessageReportDetailResponse(**report)
+
+
+@router.get(
+    "/admin/reports/messages/{report_id}/files/{message_id}",
+    dependencies=[Depends(require_platform_admin)],
+)
+async def open_admin_report_message_file(
+    report_id: UUID,
+    message_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> Response:
+    try:
+        download = await service.open_message_attachment(report_id, message_id)
+    except FilesUnavailable as error:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Files cannot be opened right now",
+        ) from error
+    if download is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+    return Response(
+        content=download.data,
+        media_type=download.content_type,
+        headers={
+            "Content-Disposition": _admin_inline(download.name),
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _admin_inline(name: str) -> str:
+    plain = "".join(
+        char
+        if char.isascii() and char.isprintable() and char not in '"\\'
+        else "_"
+        for char in name
+    )
+    return f'inline; filename="{plain}"; filename*=UTF-8\'\'{quote(name, safe="")}'
