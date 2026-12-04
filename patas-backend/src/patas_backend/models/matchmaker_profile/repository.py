@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from patas_backend.models.animal import District
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile.matchmaker_profile import (
     HousingType,
@@ -13,12 +14,12 @@ _UPSERT = text(
     """
     INSERT INTO patas.matchmaker_profiles
         (user_id, housing, activity, time_away, experience,
-         has_children, has_dogs, has_cats)
+         has_children, has_dogs, has_cats, district)
     VALUES (
         :user_id, CAST(:housing AS patas.housing_type),
         CAST(:activity AS patas.energy_level), CAST(:time_away AS patas.time_away),
         CAST(:experience AS patas.experience_level),
-        :has_children, :has_dogs, :has_cats
+        :has_children, :has_dogs, :has_cats, CAST(:district AS patas.district)
     )
     ON CONFLICT (user_id) DO UPDATE SET
         housing = EXCLUDED.housing,
@@ -27,13 +28,14 @@ _UPSERT = text(
         experience = EXCLUDED.experience,
         has_children = EXCLUDED.has_children,
         has_dogs = EXCLUDED.has_dogs,
-        has_cats = EXCLUDED.has_cats
+        has_cats = EXCLUDED.has_cats,
+        district = EXCLUDED.district
     """
 )
 _SELECT = text(
     """
     SELECT user_id, housing, activity, time_away, experience,
-           has_children, has_dogs, has_cats
+           has_children, has_dogs, has_cats, district
     FROM patas.matchmaker_profiles
     WHERE user_id = :user_id
     """
@@ -67,6 +69,9 @@ class MatchmakerProfileRepository:
                 "has_children": profile.has_children,
                 "has_dogs": profile.has_dogs,
                 "has_cats": profile.has_cats,
+                "district": (
+                    profile.district.value if profile.district is not None else None
+                ),
             },
         )
 
@@ -84,6 +89,7 @@ class MatchmakerProfileRepository:
             has_children=row.has_children,
             has_dogs=row.has_dogs,
             has_cats=row.has_cats,
+            district=District(row.district) if row.district is not None else None,
         )
 
     async def delete(self, user_id: UUID) -> None:

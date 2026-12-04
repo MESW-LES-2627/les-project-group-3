@@ -7,6 +7,10 @@
 | **Scope** | Visitor animal profile and publisher display name; AT-01, AT-03, AT-05 and AT-09 |
 | **Related** | [0004-animal-aggregate](0004-animal-aggregate.md), [0010-animal-profile-fields](0010-animal-profile-fields.md), [0012-owner-animals-and-unpublishing](0012-owner-animals-and-unpublishing.md), [0014-editing-an-animal](0014-editing-an-animal.md) |
 
+> **Amended by [0032-photos-wherever-listed](0032-photos-wherever-listed.md):** the
+> owner of an unpublished animal sees its page, loaded from `GET /me/animals/{id}`;
+> for everyone else it is still not-found.
+
 ## Context
 
 A visitor needs to open an animal from the public catalog and see enough

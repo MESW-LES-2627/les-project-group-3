@@ -1,5 +1,5 @@
-from datetime import UTC, datetime
-from uuid import uuid4
+from datetime import UTC, date, datetime
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -10,14 +10,23 @@ from patas_backend.models.adoption import (
     ApplicationClosed,
     ApplicationDeclined,
     ApplicationStatus,
+    ApplicationSubmitted,
     ApplicationUnauthorized,
     ApplicationWithdrawn,
+    HandoverItem,
     InvalidApplication,
     InvalidTransition,
     OwnerCannotApply,
     ProfileSnapshot,
 )
 from patas_backend.models.adoption.state import STATES
+from patas_backend.models.conversation import (
+    Attachment,
+    InvalidMessage,
+    LogEntry,
+    MessageKind,
+    MessagePosted,
+)
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile import HousingType
 
@@ -36,7 +45,7 @@ SNAPSHOT = ProfileSnapshot(
 )
 
 
-def _request(**overrides: object) -> AdoptionApplication:
+def _new_request(**overrides: object) -> AdoptionApplication:
     return AdoptionApplication.request(
         **{
             "animal_id": ANIMAL,
@@ -47,6 +56,12 @@ def _request(**overrides: object) -> AdoptionApplication:
             **overrides,
         }
     )
+
+
+def _request(**overrides: object) -> AdoptionApplication:
+    application = _new_request(**overrides)
+    application.pull_events()  # the submission; tests below look at what follows
+    return application
 
 
 def _application(status: S = S.OPEN) -> AdoptionApplication:
@@ -100,6 +115,27 @@ def test_a_new_request_is_open_and_carries_the_applicants_snapshot() -> None:
 
 def test_each_request_gets_its_own_id() -> None:
     assert _request().id != _request().id
+
+
+def test_a_new_request_records_that_it_was_submitted() -> None:
+    application = _new_request()
+
+    assert application.pull_events() == [
+        ApplicationSubmitted(application_id=application.id, animal_id=ANIMAL)
+    ]
+    assert application.pull_events() == []
+
+
+def test_the_other_side_of_the_owner_is_the_applicant_and_back() -> None:
+    application = _request()
+
+    assert application.other_side(OWNER) == APPLICANT
+    assert application.other_side(APPLICANT) == OWNER
+
+
+def test_a_stranger_has_no_other_side() -> None:
+    with pytest.raises(ApplicationUnauthorized):
+        _request().other_side(STRANGER)
 
 
 def test_the_applicant_cannot_be_the_owner() -> None:
@@ -422,3 +458,314 @@ def test_a_confirmation_survives_a_later_decline_or_withdrawal(
 
     assert application.status is final
     assert application.owner_confirmed_at == NOW
+
+
+# --- the handover checklist -------------------------------------------------
+
+NOTES = HandoverItem.CARE_NOTES
+BOOKLET = HandoverItem.VACCINATION_BOOKLET
+
+
+@pytest.mark.parametrize("actor", [OWNER, APPLICANT])
+def test_either_side_ticks_and_unticks_while_accepted(actor: object) -> None:
+    application = _application(S.ACCEPTED)
+
+    application.set_handover_item(actor, NOTES, True)
+    assert application.handover_checked == {NOTES}
+
+    application.set_handover_item(actor, NOTES, False)
+    assert application.handover_checked == frozenset()
+
+
+def test_ticking_twice_is_the_same_as_ticking_once() -> None:
+    application = _application(S.ACCEPTED)
+
+    application.set_handover_item(OWNER, NOTES, True)
+    application.set_handover_item(APPLICANT, NOTES, True)
+
+    assert application.handover_checked == {NOTES}
+
+
+def test_a_tick_by_one_side_survives_the_other_sides_tick() -> None:
+    application = _application(S.ACCEPTED)
+
+    application.set_handover_item(OWNER, NOTES, True)
+    application.set_handover_item(APPLICANT, BOOKLET, True)
+
+    assert application.handover_checked == {NOTES, BOOKLET}
+
+
+def test_a_new_application_has_nothing_ticked() -> None:
+    assert _request().handover_checked == frozenset()
+
+
+@pytest.mark.parametrize("status", [s for s in S if s is not S.ACCEPTED])
+def test_the_checklist_only_changes_while_accepted(status: S) -> None:
+    application = _application(status)
+
+    with pytest.raises(InvalidTransition):
+        application.set_handover_item(OWNER, NOTES, True)
+
+    assert application.handover_checked == frozenset()
+    assert application.pull_events() == []
+
+
+def test_a_stranger_cannot_change_the_checklist() -> None:
+    application = _application(S.ACCEPTED)
+
+    with pytest.raises(ApplicationUnauthorized):
+        application.set_handover_item(STRANGER, NOTES, True)
+
+    assert application.handover_checked == frozenset()
+
+
+def test_who_is_asking_is_checked_before_the_status_for_the_checklist() -> None:
+    application = _application(S.OPEN)
+
+    with pytest.raises(ApplicationUnauthorized):
+        application.set_handover_item(STRANGER, NOTES, True)
+
+
+@pytest.mark.parametrize("ending", ["decline", "withdraw", "adopt"])
+def test_the_ticks_stay_as_they_were_when_the_request_ends(ending: str) -> None:
+    application = _application(S.ACCEPTED)
+    application.set_handover_item(OWNER, NOTES, True)
+
+    if ending == "decline":
+        application.decline(OWNER)
+    elif ending == "withdraw":
+        application.withdraw(APPLICANT)
+    else:
+        application.confirm_handover(OWNER, NOW)
+        application.confirm_handover(APPLICANT, LATER)
+
+    assert application.handover_checked == {NOTES}
+    with pytest.raises(InvalidTransition):
+        application.set_handover_item(OWNER, NOTES, False)
+    assert application.handover_checked == {NOTES}
+
+
+# US-21: the conversation opens when the request is accepted.
+
+
+def test_accepting_records_when_and_opens_the_conversation() -> None:
+    application = _request()
+
+    application.accept(OWNER, at=NOW)
+
+    assert application.accepted_at == NOW
+    assert application.has_conversation
+
+
+def test_an_open_request_has_no_conversation() -> None:
+    application = _request()
+
+    assert application.accepted_at is None
+    assert not application.has_conversation
+
+
+def test_a_refused_accept_records_no_time() -> None:
+    application = _application(S.DECLINED)
+
+    with pytest.raises(InvalidTransition):
+        application.accept(OWNER, at=NOW)
+
+    assert application.accepted_at is None
+
+
+@pytest.mark.parametrize(
+    ("user", "expected"), [(OWNER, True), (APPLICANT, True), (STRANGER, False)]
+)
+def test_only_the_owner_and_the_applicant_are_participants(
+    user: object, expected: bool
+) -> None:
+    assert _request().is_participant(user) is expected  # type: ignore[arg-type]
+
+
+# US-21: only an accepted request's two sides can write in its conversation.
+
+
+@pytest.mark.parametrize("sender", [OWNER, APPLICANT])
+def test_both_sides_can_write_while_accepted(sender: object) -> None:
+    application = _application(S.ACCEPTED)
+
+    message = application.post_message(sender, " Hi ", NOW)  # type: ignore[arg-type]
+
+    assert message.application_id == application.id
+    assert message.sender_id == sender
+    assert message.body == "Hi"
+    assert application.status is S.ACCEPTED
+    assert application.pull_events() == [
+        MessagePosted(
+            application_id=application.id,
+            message_id=message.id,
+            sender_id=sender,  # type: ignore[arg-type]
+        )
+    ]
+
+
+def test_someone_else_cannot_write() -> None:
+    application = _application(S.ACCEPTED)
+
+    with pytest.raises(ApplicationUnauthorized):
+        application.post_message(STRANGER, "Hi", NOW)
+
+    assert application.pull_events() == []
+
+
+@pytest.mark.parametrize(
+    "status", [S.OPEN, S.DECLINED, S.WITHDRAWN, S.CLOSED, S.ADOPTED]
+)
+def test_nobody_can_write_unless_accepted(status: S) -> None:
+    application = _application(status)
+
+    with pytest.raises(InvalidTransition):
+        application.post_message(APPLICANT, "Hi", NOW)
+
+    assert application.pull_events() == []
+
+
+def test_a_blank_message_records_nothing() -> None:
+    application = _application(S.ACCEPTED)
+
+    with pytest.raises(InvalidMessage):
+        application.post_message(APPLICANT, "   ", NOW)
+
+    assert application.pull_events() == []
+
+
+# US-22: files are sent only while accepted, and open only while accepted or adopted.
+
+PHOTO = Attachment(
+    kind=MessageKind.PHOTO,
+    key="conversations/a/b.jpg",
+    name="garden.jpg",
+    size=1234,
+    content_type="image/jpeg",
+)
+
+
+@pytest.mark.parametrize("sender", [OWNER, APPLICANT])
+def test_both_sides_can_share_a_file_while_accepted(sender: object) -> None:
+    application = _application(S.ACCEPTED)
+
+    message = application.share_file(sender, PHOTO, NOW)  # type: ignore[arg-type]
+
+    assert message.attachment == PHOTO
+    assert message.sender_id == sender
+    assert message.application_id == application.id
+    assert application.status is S.ACCEPTED
+    assert application.pull_events() == [
+        MessagePosted(
+            application_id=application.id,
+            message_id=message.id,
+            sender_id=sender,  # type: ignore[arg-type]
+        )
+    ]
+
+
+def test_someone_else_cannot_share_a_file() -> None:
+    application = _application(S.ACCEPTED)
+
+    with pytest.raises(ApplicationUnauthorized):
+        application.share_file(STRANGER, PHOTO, NOW)
+
+    assert application.pull_events() == []
+
+
+@pytest.mark.parametrize(
+    "status", [S.OPEN, S.DECLINED, S.WITHDRAWN, S.CLOSED, S.ADOPTED]
+)
+def test_nobody_can_share_a_file_unless_accepted(status: S) -> None:
+    application = _application(status)
+
+    with pytest.raises(InvalidTransition):
+        application.share_file(APPLICANT, PHOTO, NOW)
+
+    assert application.pull_events() == []
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (S.OPEN, False),
+        (S.ACCEPTED, True),
+        # The new owner keeps the vaccination record and the rest.
+        (S.ADOPTED, True),
+        # Ended without an adoption: personal documents stop opening for both.
+        (S.DECLINED, False),
+        (S.WITHDRAWN, False),
+        (S.CLOSED, False),
+    ],
+)
+def test_files_open_only_while_accepted_or_after_adoption(
+    status: S, expected: bool
+) -> None:
+    assert _application(status).files_open is expected
+
+
+# US-38: a private log, written and changed only while accepted, only by its author.
+
+LOG_DATE = date(2026, 12, 10)
+
+
+def _log_entry(application: AdoptionApplication, author: UUID) -> LogEntry:
+    return LogEntry.write(
+        application_id=application.id,
+        author_id=author,
+        entry_date=LOG_DATE,
+        body="Vet visit",
+        at=NOW,
+    )
+
+
+@pytest.mark.parametrize("author", [OWNER, APPLICANT])
+def test_participant_writes_log_while_accepted(author: UUID) -> None:
+    application = _application(S.ACCEPTED)
+
+    entry = application.write_log(author, LOG_DATE, " Vet visit ", NOW)
+
+    assert entry.application_id == application.id
+    assert entry.author_id == author
+    assert entry.entry_date == LOG_DATE
+    assert entry.body == "Vet visit"
+    assert application.pull_events() == []
+
+    revised = application.revise_log(author, entry, LOG_DATE, "Changed", LATER)
+    assert revised.body == "Changed"
+    application.erase_log(author, entry)  # allowed while accepted: does not raise
+
+
+@pytest.mark.parametrize(
+    "status", [S.OPEN, S.DECLINED, S.WITHDRAWN, S.CLOSED, S.ADOPTED]
+)
+def test_log_refused_in_open_declined_withdrawn_adopted(status: S) -> None:
+    application = _application(status)
+    entry = _log_entry(application, APPLICANT)
+
+    with pytest.raises(InvalidTransition):
+        application.write_log(APPLICANT, LOG_DATE, "Vet visit", NOW)
+    with pytest.raises(InvalidTransition):
+        application.revise_log(APPLICANT, entry, LOG_DATE, "Changed", LATER)
+    with pytest.raises(InvalidTransition):
+        application.erase_log(APPLICANT, entry)
+
+
+def test_stranger_cannot_write_log() -> None:
+    application = _application(S.ACCEPTED)
+
+    with pytest.raises(ApplicationUnauthorized):
+        application.write_log(STRANGER, LOG_DATE, "Vet visit", NOW)
+
+
+def test_only_author_revises_or_erases() -> None:
+    application = _application(S.ACCEPTED)
+    entry = _log_entry(application, APPLICANT)
+    other_request = _application(S.ACCEPTED)
+    foreign = _log_entry(other_request, APPLICANT)
+
+    for by_user, target in [(OWNER, entry), (STRANGER, entry), (APPLICANT, foreign)]:
+        with pytest.raises(ApplicationUnauthorized):
+            application.revise_log(by_user, target, LOG_DATE, "Changed", LATER)
+        with pytest.raises(ApplicationUnauthorized):
+            application.erase_log(by_user, target)

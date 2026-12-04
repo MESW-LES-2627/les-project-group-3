@@ -11,7 +11,7 @@ from patas_backend.models.user.username import username_candidates
 EMAIL_UNIQUE_INDEX = "idx_users_email_lower"
 USERNAME_UNIQUE_INDEX = "idx_users_username_lower"
 
-_COLUMNS = "id, name, email, username, is_platform_admin"
+_COLUMNS = "id, name, email, username, is_platform_admin, photo_url, bio"
 
 _INSERT = text(
     """
@@ -24,10 +24,17 @@ _SELECT = text(f"SELECT {_COLUMNS} FROM patas.users WHERE id = :id")
 _SELECT_FOR_UPDATE = text(
     f"SELECT {_COLUMNS} FROM patas.users WHERE id = :id FOR UPDATE"
 )
+_SELECT_BY_EMAIL_FOR_UPDATE = text(
+    f"SELECT {_COLUMNS} FROM patas.users WHERE lower(email) = lower(:email) FOR UPDATE"
+)
 _UPDATE = text(
     f"""
     UPDATE patas.users
-    SET name = :name, username = :username
+    SET name = :name,
+        username = :username,
+        is_platform_admin = :is_platform_admin,
+        photo_url = :photo_url,
+        bio = :bio
     WHERE id = :id
     RETURNING {_COLUMNS}
     """
@@ -92,13 +99,27 @@ class UserRepository:
         row = (await self._session.execute(_SELECT_FOR_UPDATE, {"id": user_id})).one()
         return _from_row(row)
 
+    async def find_by_email_for_update(self, email: str) -> User | None:
+        """Load the user with this email, ignoring case, and lock the row."""
+        row = (
+            await self._session.execute(_SELECT_BY_EMAIL_FOR_UPDATE, {"email": email})
+        ).one_or_none()
+        return _from_row(row) if row is not None else None
+
     async def update(self, user: User) -> User:
-        """Store the user's name and username and return the stored row."""
+        """Store the user's mutable profile fields and return the stored row."""
         try:
             row = (
                 await self._session.execute(
                     _UPDATE,
-                    {"id": user.id, "name": user.name, "username": user.username},
+                    {
+                        "id": user.id,
+                        "name": user.name,
+                        "username": user.username,
+                        "is_platform_admin": user.is_platform_admin,
+                        "photo_url": user.photo_url,
+                        "bio": user.bio,
+                    },
                 )
             ).one()
         except IntegrityError as error:
@@ -120,6 +141,8 @@ def _from_row(row: Row[Any]) -> User:
         email=row.email,
         username=row.username,
         is_platform_admin=row.is_platform_admin,
+        photo_url=row.photo_url,
+        bio=row.bio,
     )
 
 

@@ -17,7 +17,9 @@ import {
   type ApplicationStatus,
 } from "@/lib/adoption-status";
 
+import { AnimalPhoto } from "@/components/animal/animal-photo";
 import { ConfirmHandoverButton } from "./confirm-handover-button";
+import { OpenConversationLink } from "./open-conversation-link";
 import { WithdrawButton } from "./withdraw-button";
 
 const FILTERS: (ApplicationStatus | null)[] = [null, ...APPLICATION_STATUS];
@@ -126,22 +128,32 @@ export function SentRequestList({
               key={request.id}
               className="rounded-2xl border border-line bg-surface p-5 shadow-sm"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xl font-semibold text-forest">
-                  <Link
-                    href={`/animals/${request.animal_id}`}
-                    className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                  >
-                    {request.animal_name}
-                  </Link>
-                </h3>
-                <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
-                  {applicationStatusLabel(request.status)}
-                </span>
+              <div className="flex gap-4">
+                <AnimalPhoto
+                  url={request.animal_photo_url}
+                  name={request.animal_name}
+                  href={`/animals/${request.animal_id}`}
+                  className="size-20 shrink-0 rounded-xl"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xl font-semibold text-forest">
+                      <Link
+                        href={`/animals/${request.animal_id}`}
+                        className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                      >
+                        {request.animal_name}
+                      </Link>
+                    </h3>
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
+                      {applicationStatusLabel(request.status)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted">
+                    Sent {DATE.format(new Date(request.created_at))}
+                  </p>
+                </div>
               </div>
-              <p className="mt-1 text-xs text-muted">
-                Sent {DATE.format(new Date(request.created_at))}
-              </p>
 
               <p className="mt-4 text-sm font-medium text-forest">Your note</p>
               <p className="mt-1 whitespace-pre-wrap text-sm text-muted">
@@ -171,7 +183,8 @@ export function SentRequestList({
               ) : null}
 
               {request.status === "accepted" ? (
-                <div className="mt-4 border-t border-line pt-4">
+                <div className="mt-4 flex flex-col items-start gap-3 border-t border-line pt-4">
+                  <OpenConversationLink applicationId={request.id} />
                   {request.applicant_confirmed_at ? (
                     <p className="text-sm font-medium text-forest">
                       You confirmed the handover. Waiting for the owner to

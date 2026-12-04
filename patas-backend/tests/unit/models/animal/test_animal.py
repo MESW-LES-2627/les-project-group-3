@@ -117,6 +117,20 @@ def test_photos_are_kept_when_publishing() -> None:
     assert _publish(photo_urls=photos).photo_urls == photos
 
 
+def test_the_first_photo_stands_for_the_animal_in_lists() -> None:
+    # Not in alphabetical order, so "first" cannot pass for "smallest".
+    photos = [
+        "https://media.example/animals/rex-b.jpg",
+        "https://media.example/animals/rex-a.jpg",
+    ]
+
+    assert _publish(photo_urls=photos).cover_photo_url == photos[0]
+
+
+def test_an_animal_without_photos_has_no_cover_photo() -> None:
+    assert _publish().cover_photo_url is None
+
+
 def test_an_animal_has_at_most_ten_photos() -> None:
     photos = [f"https://media.example/animals/rex-{n}.jpg" for n in range(11)]
 
@@ -147,6 +161,87 @@ def test_owner_can_unpublish_animal() -> None:
 
     assert animal.adoption_status is AdoptionStatus.UNAVAILABLE
     assert animal.is_published is False
+
+
+def test_admin_removal_requires_a_reason_and_hides_publication() -> None:
+    animal = _publish()
+
+    animal.remove_by_admin("  Violates listing rules  ")
+
+    assert animal.is_removed_by_admin is True
+    assert animal.admin_removal_reason == "Violates listing rules"
+    assert animal.is_published is False
+    assert len(animal.pull_events()) == 1
+
+
+@pytest.mark.parametrize("reason", ["", "  "])
+def test_admin_removal_rejects_a_blank_reason(reason: str) -> None:
+    with pytest.raises(InvalidAnimal, match="reason must not be blank"):
+        _publish().remove_by_admin(reason)
+
+
+def test_admin_removed_animal_cannot_take_adoption_requests() -> None:
+    animal = _publish()
+    animal.remove_by_admin("Violates listing rules")
+
+    with pytest.raises(AnimalNotAvailable):
+        animal.ensure_open_to_requests()
+
+
+def test_republishing_an_admin_removed_listing_is_refused() -> None:
+    animal = _publish()
+    animal.remove_by_admin("Violates listing rules")
+    animal.adoption_status = AdoptionStatus.UNAVAILABLE
+
+    with pytest.raises(InvalidAnimalTransition, match="removed by an administrator"):
+        animal.republish(OWNER_ID)
+
+    assert animal.adoption_status is AdoptionStatus.UNAVAILABLE
+    assert animal.is_removed_by_admin is True
+    assert animal.is_published is False
+
+
+def test_admin_removal_reason_and_flag_must_be_consistent() -> None:
+    with pytest.raises(InvalidAnimal, match="reason must not be blank"):
+        Animal(
+            id=uuid4(),
+            owner_id=OWNER_ID,
+            name="Rex",
+            species=Species.DOG,
+            is_removed_by_admin=True,
+        )
+
+    with pytest.raises(InvalidAnimal, match="non-removed animal"):
+        Animal(
+            id=uuid4(),
+            owner_id=OWNER_ID,
+            name="Rex",
+            species=Species.DOG,
+            admin_removal_reason="Policy violation",
+        )
+
+    removed = Animal(
+        id=uuid4(),
+        owner_id=OWNER_ID,
+        name="Rex",
+        species=Species.DOG,
+        is_removed_by_admin=True,
+        admin_removal_reason="  Policy violation  ",
+    )
+    assert removed.admin_removal_reason == "Policy violation"
+
+
+def test_an_animal_cannot_be_removed_by_admin_twice() -> None:
+    animal = _publish()
+    animal.remove_by_admin("Policy violation")
+    events = animal.pull_events()
+
+    with pytest.raises(InvalidAnimalTransition, match="already removed"):
+        animal.remove_by_admin("Another policy violation")
+
+    assert animal.admin_removal_reason == "Policy violation"
+    assert animal.pull_events() == []
+    assert len(events) == 1
 
 
 def test_non_owner_cannot_unpublish_animal() -> None:

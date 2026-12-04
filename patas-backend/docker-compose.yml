@@ -12,5 +12,25 @@ services:
     volumes:
       - patas_pgdata:/var/lib/postgresql/data
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: patas-mailpit
+    restart: always
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  # US-22: a local stand-in for R2, so files in conversations work without keys.
+  # It creates its bucket on start and accepts any credentials. Files are lost
+  # when the container is removed (ADR 0030).
+  s3mock:
+    image: adobe/s3mock:latest
+    container_name: patas-s3mock
+    restart: always
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: patas-chat-local
+    ports:
+      - "9090:9090"
+
 volumes:
   patas_pgdata:

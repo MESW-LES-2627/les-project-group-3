@@ -46,6 +46,65 @@ class Settings(BaseSettings):
         ),
     ] = ""
 
+    # Ably (US-21). Empty means no live updates: the app still works, and pages show
+    # everything on reload. Never sent to the browser.
+    ably_api_key: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("ABLY_API_KEY", "PATAS_ABLY_API_KEY")),
+    ] = ""
+
+    # SMTP delivery. Defaults point at the local docker-compose Mailpit inbox.
+    smtp_host: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SMTP_HOST", "PATAS_SMTP_HOST")),
+    ] = "localhost"
+    smtp_port: Annotated[
+        int,
+        Field(validation_alias=AliasChoices("SMTP_PORT", "PATAS_SMTP_PORT")),
+    ] = 1025
+    smtp_username: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SMTP_USERNAME", "PATAS_SMTP_USERNAME")),
+    ] = ""
+    smtp_password: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SMTP_PASSWORD", "PATAS_SMTP_PASSWORD")),
+    ] = ""
+    smtp_from: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SMTP_FROM", "PATAS_SMTP_FROM")),
+    ] = "Patas <no-reply@patas.local>"
+    smtp_use_tls: Annotated[
+        bool,
+        Field(validation_alias=AliasChoices("SMTP_USE_TLS", "PATAS_SMTP_USE_TLS")),
+    ] = False
+    smtp_start_tls: Annotated[
+        bool,
+        Field(validation_alias=AliasChoices("SMTP_START_TLS", "PATAS_SMTP_START_TLS")),
+    ] = False
+
+    internal_email_secret: Annotated[
+        str,
+        Field(
+            validation_alias=AliasChoices(
+                "INTERNAL_EMAIL_SECRET", "PATAS_INTERNAL_EMAIL_SECRET"
+            )
+        ),
+    ] = ""
+
+    @property
+    def files_configured(self) -> bool:
+        """Files in conversations need the keys and the bucket, not the public URL:
+        they are never served from it (ADR 0030)."""
+        return all(
+            (
+                self.aws_access_key_id,
+                self.aws_secret_access_key,
+                self.aws_s3_endpoint_url,
+                self.aws_storage_bucket_name,
+            )
+        )
+
     @property
     def uploads_configured(self) -> bool:
         """Photo uploads need all of these; a missing one would give broken URLs."""

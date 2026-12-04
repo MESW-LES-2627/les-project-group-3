@@ -2,18 +2,21 @@ import { describe, expect, it } from "vitest";
 import {
   ANSWER_KEYS,
   EMPTY_DRAFT,
+  PROFILE_WORDING,
+  VISITOR_WORDING,
   answeredCount,
   draftFrom,
   firstUnanswered,
   isComplete,
   isMatchmakerAnswers,
+  isMatchmakerProfile,
   matchesSaved,
   sentence,
   type Draft,
-  type MatchmakerAnswers,
+  type MatchmakerProfile,
 } from "@/lib/matchmaker-profile";
 
-const saved: MatchmakerAnswers = {
+const saved: MatchmakerProfile = {
   housing: "apartment",
   time_away: "half_day",
   activity: "moderate",
@@ -21,6 +24,7 @@ const saved: MatchmakerAnswers = {
   has_children: false,
   has_dogs: true,
   has_cats: false,
+  district: null,
 };
 
 describe("isMatchmakerAnswers", () => {
@@ -42,6 +46,27 @@ describe("isMatchmakerAnswers", () => {
   });
 });
 
+describe("isMatchmakerProfile", () => {
+  it("accepts a profile without a district and one with a known district", () => {
+    expect(isMatchmakerProfile(saved)).toBe(true);
+    expect(isMatchmakerProfile({ ...saved, district: "porto" })).toBe(true);
+  });
+
+  it("rejects an unknown district, and a profile the backend sent without one", () => {
+    expect(isMatchmakerProfile({ ...saved, district: "narnia" })).toBe(false);
+    expect(isMatchmakerProfile({ ...saved, district: 13 })).toBe(false);
+    const { district: _missing, ...answersOnly } = saved;
+    void _missing;
+    expect(isMatchmakerProfile(answersOnly)).toBe(false);
+  });
+
+  it("still needs every answer to be valid", () => {
+    expect(
+      isMatchmakerProfile({ ...saved, district: "porto", housing: "castle" }),
+    ).toBe(false);
+  });
+});
+
 describe("draftFrom", () => {
   it("starts empty when nothing is saved", () => {
     expect(draftFrom(null)).toEqual(EMPTY_DRAFT);
@@ -49,6 +74,10 @@ describe("draftFrom", () => {
 
   it("starts from the saved answers", () => {
     expect(draftFrom(saved)).toEqual(saved);
+  });
+
+  it("keeps a saved district", () => {
+    expect(draftFrom({ ...saved, district: "porto" }).district).toBe("porto");
   });
 
   it("returns a copy, so editing the draft never changes the empty draft or the saved answers", () => {
@@ -67,6 +96,12 @@ describe("how far the form is", () => {
     expect(answeredCount(EMPTY_DRAFT)).toBe(0);
     expect(answeredCount({ ...EMPTY_DRAFT, housing: "apartment" })).toBe(1);
     expect(answeredCount(saved)).toBe(ANSWER_KEYS.length);
+  });
+
+  it("leaves the optional district out of the count", () => {
+    expect(answeredCount({ ...EMPTY_DRAFT, district: "porto" })).toBe(0);
+    expect(isComplete({ ...EMPTY_DRAFT, district: "porto" })).toBe(false);
+    expect(isComplete({ ...saved, district: null })).toBe(true);
   });
 
   it("is complete only when every question is answered, and a false answer counts", () => {
@@ -94,9 +129,22 @@ describe("matchesSaved", () => {
     expect(matchesSaved(edited, saved)).toBe(false);
   });
 
+  it("is false when only the district changes", () => {
+    expect(matchesSaved({ ...draftFrom(saved), district: "porto" }, saved)).toBe(
+      false,
+    );
+    const inPorto: MatchmakerProfile = { ...saved, district: "porto" };
+    expect(matchesSaved({ ...draftFrom(inPorto), district: null }, inPorto)).toBe(
+      false,
+    );
+  });
+
   it("with nothing saved, only an empty draft matches", () => {
     expect(matchesSaved(EMPTY_DRAFT, null)).toBe(true);
     expect(matchesSaved({ ...EMPTY_DRAFT, housing: "apartment" }, null)).toBe(
+      false,
+    );
+    expect(matchesSaved({ ...EMPTY_DRAFT, district: "porto" }, null)).toBe(
       false,
     );
   });
@@ -147,5 +195,41 @@ describe("sentence", () => {
 
     expect(text.startsWith("I live in ")).toBe(true);
     expect(text.endsWith("experience with animals.")).toBe(true);
+  });
+});
+
+describe("form wording", () => {
+  // Every text in a wording, nested ones included.
+  function texts(wording: object): string[] {
+    return Object.values(wording).flatMap((value) =>
+      typeof value === "string" ? [value] : texts(value),
+    );
+  }
+
+  it("keeps a signed-in user's form as it was before visitors", () => {
+    expect(PROFILE_WORDING).toEqual({
+      submit: "Save my profile",
+      pending: "Saving…",
+      saved: "Profile saved",
+      upToDate: "All changes saved",
+      unsaved: "You have unsaved changes",
+      incomplete: "Please answer every question before saving.",
+      removed: "Profile deleted",
+      remove: {
+        title: "Delete my profile",
+        why: "This removes all your answers. You can fill them in again whenever you like.",
+        groupLabel: "Confirm deleting your profile",
+        question: "Delete your profile?",
+        confirm: "Yes, delete",
+        pending: "Deleting…",
+      },
+    });
+  });
+
+  it("never tells a visitor their answers are being saved", () => {
+    const visitor = texts(VISITOR_WORDING);
+
+    expect(visitor).toHaveLength(texts(PROFILE_WORDING).length);
+    expect(visitor.filter((text) => /sav/i.test(text))).toEqual([]);
   });
 });

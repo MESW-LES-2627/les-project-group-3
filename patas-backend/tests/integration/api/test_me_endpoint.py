@@ -40,6 +40,8 @@ async def test_first_authenticated_call_creates_the_user(
         "email": "ana@example.com",
         "username": "ana",
         "is_platform_admin": False,
+        "photo_url": None,
+        "bio": None,
     }
     assert await _rows(engine) == [(UUID(USER_ID), "Ana", "ana@example.com", False)]
 
@@ -173,6 +175,8 @@ async def test_patch_me_updates_name(
         "email": "ana@example.com",
         "username": "ana",
         "is_platform_admin": False,
+        "photo_url": None,
+        "bio": None,
     }
     assert await _rows(engine) == [
         (UUID(USER_ID), "Ana Silva", "ana@example.com", False)
@@ -320,3 +324,54 @@ async def test_username_availability_refuses_a_malformed_username(
     response = await client.get("/usernames/a b")
 
     assert response.status_code == 422
+
+
+async def test_patch_me_rejects_explicit_null_name_or_username(
+    client: httpx.AsyncClient, issuer: TokenIssuer
+) -> None:
+    null_name = await client.patch(
+        "/me", json={"name": None}, headers=_bearer(issuer.token())
+    )
+    null_username = await client.patch(
+        "/me", json={"username": None}, headers=_bearer(issuer.token())
+    )
+    assert null_name.status_code == 422
+    assert null_username.status_code == 422
+
+
+async def test_profile_photo_presigned_url_returns_503_when_storage_not_configured(
+    engine: AsyncEngine, migrated_database_url: str, issuer: TokenIssuer
+) -> None:
+    from token_issuer import AUDIENCE, ISSUER
+
+    from patas_backend.auth.keys import StaticJwksKeyProvider
+    from patas_backend.config import Settings
+    from patas_backend.main import create_app
+
+    settings = Settings(
+        database_url=migrated_database_url,
+        jwt_issuer=ISSUER,
+        jwt_audience=AUDIENCE,
+        aws_access_key_id="",
+        aws_secret_access_key="",
+        aws_s3_endpoint_url="",
+        aws_storage_bucket_name="",
+        public_upload_url="",
+    )
+    app = create_app(
+        settings=settings,
+        key_provider=StaticJwksKeyProvider(issuer.jwks()),
+    )
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as unconfigured_client:
+            response = await unconfigured_client.post(
+                "/me/photo/presigned-url",
+                json={"content_type": "image/jpeg", "size": 1024},
+                headers=_bearer(issuer.token()),
+            )
+    finally:
+        await app.state.engine.dispose()
+
+    assert response.status_code == 503

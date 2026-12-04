@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 from patas_backend.models.animal import AnimalMatchProfile
 from patas_backend.models.compatibility.result import CompatibilityResult
-from patas_backend.models.matchmaker_profile import MatchmakerProfile
+from patas_backend.models.matchmaker_profile import MatchmakerAnswers
 
 
 class CompatibilityStrategy(ABC):
@@ -14,5 +14,5 @@ class CompatibilityStrategy(ABC):
 
     @abstractmethod
     def evaluate(
-        self, adopter: MatchmakerProfile, animal: AnimalMatchProfile
+        self, adopter: MatchmakerAnswers, animal: AnimalMatchProfile
     ) -> CompatibilityResult: ...

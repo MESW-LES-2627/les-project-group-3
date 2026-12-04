@@ -4,10 +4,13 @@ import { Heart, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 
+import { AnimalPhoto } from "@/components/animal/animal-photo";
 import { districtLabel } from "@/lib/animal-profile";
 import { personLabel } from "@/lib/username";
 import {
+  isDrag,
   movesOn,
+  swipeFor,
   SWIPE_MESSAGES,
   type SwipeAnimal,
   type SwipeDisposition,
@@ -32,7 +35,9 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const pointer = useRef<{ id: number; x: number } | null>(null);
+  const pointer = useRef<{ id: number; x: number; dragging: boolean } | null>(
+    null,
+  );
   const current = animals[index];
 
   function decide(disposition: SwipeDisposition) {
@@ -76,29 +81,34 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
     if (
       pending ||
       event.button !== 0 ||
-      (event.target instanceof HTMLElement &&
-        event.target.closest("button, a") !== null)
+      (event.target instanceof Element && event.target.closest("button") !== null)
     ) {
       return;
     }
-    pointer.current = { id: event.pointerId, x: event.clientX };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    pointer.current = { id: event.pointerId, x: event.clientX, dragging: false };
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLElement>) {
-    if (pointer.current?.id === event.pointerId) {
-      setDragX(event.clientX - pointer.current.x);
+    const press = pointer.current;
+    if (press?.id !== event.pointerId) return;
+    const distance = event.clientX - press.x;
+    if (!press.dragging) {
+      if (!isDrag(distance)) return;
+      // Captured only now, so a tap's click still reaches the photo's link; once
+      // captured, the click that ends the drag goes to the card instead.
+      press.dragging = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
     }
+    setDragX(distance);
   }
 
   function onPointerUp(event: React.PointerEvent<HTMLElement>) {
-    if (pointer.current?.id !== event.pointerId) return;
-    const distance = event.clientX - pointer.current.x;
+    const press = pointer.current;
+    if (press?.id !== event.pointerId) return;
     pointer.current = null;
-    if (distance > 90) {
-      decide("saved");
-    } else if (distance < -90) {
-      decide("passed");
+    const disposition = press.dragging ? swipeFor(event.clientX - press.x) : null;
+    if (disposition) {
+      decide(disposition);
     } else {
       setDragX(0);
     }
@@ -139,6 +149,10 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
           pointer.current = null;
           setDragX(0);
         }}
+        onPointerLeave={() => {
+          // A press let go outside the card before it became a drag.
+          if (!pointer.current?.dragging) pointer.current = null;
+        }}
         style={{
           transform: `translateX(${dragX}px) rotate(${rotation}deg)`,
           touchAction: "pan-y",
@@ -147,6 +161,12 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
           leaving ? "opacity-0" : "opacity-100"
         }`}
       >
+        <AnimalPhoto
+          url={current.photo_url}
+          name={current.name}
+          href={`/animals/${current.id}`}
+          className="mb-6 h-48 w-full rounded-2xl sm:h-56"
+        />
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-leaf">

@@ -17,6 +17,26 @@ services:
       timeout: 3s
       retries: 5
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: patas-mailpit
+    restart: always
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  # US-22: a local stand-in for R2, so files in conversations work without keys.
+  # It creates its bucket on start and accepts any credentials. Files are lost
+  # when the container is removed (ADR 0030).
+  s3mock:
+    image: adobe/s3mock:latest
+    container_name: patas-s3mock
+    restart: always
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: patas-chat-local
+    ports:
+      - "9090:9090"
+
   backend:
     build:
       context: ./patas-backend
@@ -25,22 +45,38 @@ services:
     restart: always
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-patas_admin}:${POSTGRES_PASSWORD:-securepassword}@db:5432/${POSTGRES_DB:-patas_db}
+      # Live updates (US-21). Empty: the app works without them.
+      ABLY_API_KEY: ${ABLY_API_KEY:-}
       # Keys come from the frontend container; iss/aud are the public URL Better-Auth signs with.
       PATAS_JWKS_URL: http://frontend:3000/api/auth/jwks
       PATAS_JWT_ISSUER: ${BETTER_AUTH_URL:-http://localhost:3000}
       PATAS_JWT_AUDIENCE: ${BETTER_AUTH_URL:-http://localhost:3000}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,https://patas.vercel.app}
       JWT_SECRET: ${JWT_SECRET:-dev-insecure-secret-key-change-in-prod}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL:-}
-      AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:-}
+      # R2 for animal photos and chat files. Without your own keys in .env, chat
+      # files go to the local s3mock; animal photos still need PUBLIC_UPLOAD_URL.
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-local}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-local}
+      AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL:-http://s3mock:9090}
+      AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:-patas-chat-local}
       PUBLIC_UPLOAD_URL: ${PUBLIC_UPLOAD_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-Patas <no-reply@patas.local>}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
+      SMTP_START_TLS: ${SMTP_START_TLS:-false}
+      INTERNAL_EMAIL_SECRET: ${INTERNAL_EMAIL_SECRET:-dev-insecure-internal-email-secret-change-in-prod}
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+      s3mock:
+        condition: service_started
 
   frontend-migrate:
     profiles: ["migrations"]
@@ -69,6 +105,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-insecure-betterauth-secret-change-in-prod}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       BACKEND_URL: http://backend:8000
+      INTERNAL_EMAIL_SECRET: ${INTERNAL_EMAIL_SECRET:-dev-insecure-internal-email-secret-change-in-prod}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     ports:
       - "3000:3000"

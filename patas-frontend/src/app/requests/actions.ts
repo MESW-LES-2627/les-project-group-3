@@ -5,16 +5,32 @@ import { revalidatePath } from "next/cache";
 import {
   answerRequest,
   confirmHandover,
+  setHandoverItem,
   withdrawRequest,
 } from "@/lib/adoption-api";
 import {
   ANSWER_MESSAGES,
   CONFIRM_HANDOVER_MESSAGES,
+  TICK_MESSAGES,
   WITHDRAW_MESSAGES,
   type AnswerOutcome,
   type ConfirmHandoverOutcome,
+  type TickOutcome,
   type WithdrawOutcome,
 } from "@/lib/adoption";
+import {
+  SEND_MESSAGES,
+  type MessagesResult,
+  type SendOutcome,
+} from "@/lib/conversation";
+import { getMessages, postFile, postMessage } from "@/lib/conversation-api";
+import { LOG_MESSAGES, type LogOutcome } from "@/lib/conversation-log";
+import {
+  addLogEntry,
+  deleteLogEntry,
+  editLogEntry,
+} from "@/lib/conversation-log-api";
+import { HANDOVER_ITEM_KEYS } from "@/lib/handover-checklist";
 
 // A Server Action is a public endpoint: the arguments are checked again here, and the
 // backend is the judge.
@@ -91,4 +107,146 @@ export async function confirmHandoverAction(
     revalidatePath("/animals");
   }
   return outcome;
+}
+
+// US-25: either side ticks or unticks a handover checklist item. A public endpoint
+// like the others: the item is checked against the known keys, and the backend is
+// the judge of who may tick and when.
+export async function setHandoverItemAction(
+  applicationId: unknown,
+  item: unknown,
+  checked: unknown,
+): Promise<TickOutcome> {
+  if (
+    typeof applicationId !== "string" ||
+    typeof item !== "string" ||
+    !(HANDOVER_ITEM_KEYS as readonly string[]).includes(item) ||
+    typeof checked !== "boolean"
+  ) {
+    return {
+      ok: false,
+      problem: "unavailable",
+      message: TICK_MESSAGES.unavailable,
+    };
+  }
+  const outcome = await setHandoverItem(applicationId, item, checked);
+  // Refresh unless the backend could not be reached: after a 404 or a 409 the page
+  // was showing something stale, so it should show what is true now.
+  if (outcome.ok || outcome.problem !== "unavailable") {
+    revalidatePath(`/requests/${applicationId}`);
+  }
+  return outcome;
+}
+
+// US-21: one side writes in the conversation. A public endpoint like the others: the
+// arguments are checked again here, and the backend is the judge. Nothing is
+// revalidated: the chat adds the returned message itself, and the other side learns
+// about it live.
+export async function sendMessageAction(
+  applicationId: unknown,
+  body: unknown,
+): Promise<SendOutcome> {
+  if (typeof applicationId !== "string" || typeof body !== "string") {
+    return {
+      ok: false,
+      problem: "unavailable",
+      message: SEND_MESSAGES.unavailable,
+    };
+  }
+  return postMessage(applicationId, body);
+}
+
+// US-21: the messages after the last one the page has, or all of them.
+export async function loadMessagesAction(
+  applicationId: unknown,
+  after: unknown,
+): Promise<MessagesResult> {
+  if (
+    typeof applicationId !== "string" ||
+    (after !== null && typeof after !== "string")
+  ) {
+    return { kind: "unavailable" };
+  }
+  return getMessages(applicationId, after ?? undefined);
+}
+
+// US-22: a photo (already shrunk by the browser) or a PDF, in the form field "file".
+export async function sendFileAction(
+  applicationId: unknown,
+  form: unknown,
+): Promise<SendOutcome> {
+  const file = form instanceof FormData ? form.get("file") : null;
+  if (typeof applicationId !== "string" || !(file instanceof File)) {
+    return {
+      ok: false,
+      problem: "unavailable",
+      message: SEND_MESSAGES.unavailable,
+    };
+  }
+  return postFile(applicationId, file, file.name);
+}
+
+// US-38: the private log. Public endpoints like the others: the arguments are
+// checked again here, and the backend is the judge of who may write and when.
+const LOG_UNAVAILABLE: LogOutcome = {
+  ok: false,
+  problem: "unavailable",
+  message: LOG_MESSAGES.unavailable,
+};
+
+// Refresh unless the backend could not be reached: after a 404 or a 409 the page
+// was showing something stale, so it should show what is true now.
+function refreshLog(applicationId: string, outcome: LogOutcome): LogOutcome {
+  if (outcome.ok || outcome.problem !== "unavailable") {
+    revalidatePath(`/requests/${applicationId}`);
+  }
+  return outcome;
+}
+
+export async function addLogEntryAction(
+  applicationId: unknown,
+  entryDate: unknown,
+  body: unknown,
+): Promise<LogOutcome> {
+  if (
+    typeof applicationId !== "string" ||
+    typeof entryDate !== "string" ||
+    typeof body !== "string"
+  ) {
+    return LOG_UNAVAILABLE;
+  }
+  return refreshLog(
+    applicationId,
+    await addLogEntry(applicationId, entryDate, body),
+  );
+}
+
+export async function editLogEntryAction(
+  applicationId: unknown,
+  entryId: unknown,
+  entryDate: unknown,
+  body: unknown,
+): Promise<LogOutcome> {
+  if (
+    typeof applicationId !== "string" ||
+    typeof entryId !== "string" ||
+    typeof entryDate !== "string" ||
+    typeof body !== "string"
+  ) {
+    return LOG_UNAVAILABLE;
+  }
+  return refreshLog(
+    applicationId,
+    await editLogEntry(applicationId, entryId, entryDate, body),
+  );
+}
+
+export async function deleteLogEntryAction(
+  applicationId: unknown,
+  entryId: unknown,
+): Promise<LogOutcome> {
+  if (typeof applicationId !== "string" || typeof entryId !== "string") {
+    return LOG_UNAVAILABLE;
+  }
+  return refreshLog(applicationId, await deleteLogEntry(applicationId, entryId));
 }

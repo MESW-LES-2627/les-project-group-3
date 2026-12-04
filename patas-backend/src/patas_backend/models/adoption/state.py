@@ -1,5 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING, ClassVar, NoReturn
+from uuid import UUID
 
 from patas_backend.models.adoption.errors import InvalidTransition
 from patas_backend.models.adoption.events import (
@@ -9,7 +10,14 @@ from patas_backend.models.adoption.events import (
     ApplicationDeclined,
     ApplicationWithdrawn,
 )
+from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.status import ApplicationStatus
+from patas_backend.models.conversation import (
+    Attachment,
+    LogEntry,
+    Message,
+    MessagePosted,
+)
 
 if TYPE_CHECKING:
     from patas_backend.models.adoption.application import AdoptionApplication
@@ -26,8 +34,14 @@ class ApplicationState:
     """
 
     status: ClassVar[ApplicationStatus]
+    # US-22, rule (b): may the two sides open the files of the conversation?
+    # Closed unless a state opens them: a request that ends without an adoption
+    # must not leave someone's personal documents with the other side.
+    files_open: ClassVar[bool] = False
 
-    def accept(self, app: "AdoptionApplication", note: str | None) -> None:
+    def accept(
+        self, app: "AdoptionApplication", note: str | None, at: datetime
+    ) -> None:
         self._refuse("accepted")
 
     def decline(self, app: "AdoptionApplication", note: str | None) -> None:
@@ -41,8 +55,50 @@ class ApplicationState:
     ) -> None:
         self._refuse("handed over")
 
+    def set_handover_item(
+        self, app: "AdoptionApplication", item: HandoverItem, checked: bool
+    ) -> None:
+        self._refuse("changed in its handover checklist")
+
     def close(self, app: "AdoptionApplication") -> None:
         self._refuse("closed")
+
+    def post_message(
+        self, app: "AdoptionApplication", sender_id: UUID, body: str, at: datetime
+    ) -> Message:
+        self._refuse("written to")
+
+    def share_file(
+        self,
+        app: "AdoptionApplication",
+        sender_id: UUID,
+        attachment: Attachment,
+        at: datetime,
+    ) -> Message:
+        self._refuse("sent a file")
+
+    def write_log(
+        self,
+        app: "AdoptionApplication",
+        author_id: UUID,
+        entry_date: date,
+        body: str,
+        at: datetime,
+    ) -> LogEntry:
+        self._refuse("have its log changed")
+
+    def revise_log(
+        self,
+        app: "AdoptionApplication",
+        entry: LogEntry,
+        entry_date: date,
+        body: str,
+        at: datetime,
+    ) -> LogEntry:
+        self._refuse("have its log changed")
+
+    def erase_log(self, app: "AdoptionApplication", entry: LogEntry) -> None:
+        self._refuse("have its log changed")
 
     def _refuse(self, action: str) -> NoReturn:
         raise InvalidTransition(
@@ -78,8 +134,11 @@ class _ActiveState(ApplicationState):
 class OpenState(_ActiveState):
     status = S.OPEN
 
-    def accept(self, app: "AdoptionApplication", note: str | None) -> None:
+    def accept(
+        self, app: "AdoptionApplication", note: str | None, at: datetime
+    ) -> None:
         app.owner_note = note
+        app.accepted_at = at
         app._become(
             S.ACCEPTED,
             ApplicationAccepted(application_id=app.id, animal_id=app.animal_id),
@@ -94,6 +153,73 @@ class OpenState(_ActiveState):
 
 class AcceptedState(_ActiveState):
     status = S.ACCEPTED
+    files_open = True
+
+    def set_handover_item(
+        self, app: "AdoptionApplication", item: HandoverItem, checked: bool
+    ) -> None:
+        app.handover_checked = (
+            app.handover_checked | {item} if checked else app.handover_checked - {item}
+        )
+
+    def post_message(
+        self, app: "AdoptionApplication", sender_id: UUID, body: str, at: datetime
+    ) -> Message:
+        message = Message.write(
+            application_id=app.id, sender_id=sender_id, body=body, at=at
+        )
+        app._record(
+            MessagePosted(
+                application_id=app.id, message_id=message.id, sender_id=sender_id
+            )
+        )
+        return message
+
+    def share_file(
+        self,
+        app: "AdoptionApplication",
+        sender_id: UUID,
+        attachment: Attachment,
+        at: datetime,
+    ) -> Message:
+        message = Message.share(
+            application_id=app.id, sender_id=sender_id, attachment=attachment, at=at
+        )
+        app._record(
+            MessagePosted(
+                application_id=app.id, message_id=message.id, sender_id=sender_id
+            )
+        )
+        return message
+
+    def write_log(
+        self,
+        app: "AdoptionApplication",
+        author_id: UUID,
+        entry_date: date,
+        body: str,
+        at: datetime,
+    ) -> LogEntry:
+        return LogEntry.write(
+            application_id=app.id,
+            author_id=author_id,
+            entry_date=entry_date,
+            body=body,
+            at=at,
+        )
+
+    def revise_log(
+        self,
+        app: "AdoptionApplication",
+        entry: LogEntry,
+        entry_date: date,
+        body: str,
+        at: datetime,
+    ) -> LogEntry:
+        return entry.revised(entry_date=entry_date, body=body, at=at)
+
+    def erase_log(self, app: "AdoptionApplication", entry: LogEntry) -> None:
+        """Only decides: the entry is removed by the repository."""
 
     def confirm_handover(
         self, app: "AdoptionApplication", by_owner: bool, at: datetime
@@ -131,6 +257,8 @@ class ClosedState(ApplicationState):
 
 class AdoptedState(ApplicationState):
     status = S.ADOPTED
+    # The new owner keeps the vaccination record and the rest of what was sent.
+    files_open = True
 
 
 STATES: dict[ApplicationStatus, ApplicationState] = {

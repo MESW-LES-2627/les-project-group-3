@@ -1,16 +1,25 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { Suspense } from "react";
 
 import { auth } from "@/lib/auth";
+import { getPlatformAdminStatus } from "@/lib/reports-api";
 
 import { LogoutButton } from "./logout-button";
+import { NotificationsBell } from "./notifications/notifications-bell";
+import { NotificationsLink } from "./notifications/notifications-link";
 
 export async function SiteHeader() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  const token = session
+    ? (await auth.api.getToken({ headers: requestHeaders })).token
+    : null;
 
   return (
     <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      {/* Wraps onto a second line when the links do not fit, instead of scrolling sideways. */}
+      <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
         <Link
           href="/animals"
           aria-label="Patas home"
@@ -49,6 +58,11 @@ export async function SiteHeader() {
               >
                 Profile
               </Link>
+              {token && (
+                <Suspense fallback={null}>
+                  <PlatformAdminReportsNavigation token={token} />
+                </Suspense>
+              )}
             </>
           )}
 
@@ -57,6 +71,10 @@ export async function SiteHeader() {
         <div className="flex shrink-0 items-center gap-3 sm:gap-5">
           {session ? (
             <>
+              {/* Only the count waits for the backend, not the rest of the header. */}
+              <Suspense fallback={<NotificationsBell initialCount={0} />}>
+                <NotificationsLink />
+              </Suspense>
               <Link
                 href="/matchmaker"
                 className="rounded text-sm font-semibold text-forest transition hover:text-leaf focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
@@ -70,6 +88,13 @@ export async function SiteHeader() {
             </>
           ) : (
             <>
+              {/* Hidden on phones, where three items overflow the row; every animal page links to the quiz. */}
+              <Link
+                href="/matchmaker"
+                className="hidden rounded text-sm font-semibold text-forest transition hover:text-leaf focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest sm:inline"
+              >
+                Matchmaker
+              </Link>
               <Link
                 href="/login"
                 className="text-sm font-semibold text-forest transition hover:text-leaf"
@@ -87,5 +112,40 @@ export async function SiteHeader() {
         </div>
       </div>
     </header>
+  );
+}
+
+export async function PlatformAdminReportsNavigation({
+  token,
+}: {
+  token: string;
+}) {
+  let isPlatformAdmin: boolean;
+  try {
+    isPlatformAdmin = await getPlatformAdminStatus(token);
+  } catch (error) {
+    console.error("Unable to verify platform admin status for navigation", error);
+    return null;
+  }
+  return <ReportsNavigationLink signedIn isPlatformAdmin={isPlatformAdmin} />;
+}
+
+export function ReportsNavigationLink({
+  signedIn,
+  isPlatformAdmin,
+}: {
+  signedIn: boolean;
+  isPlatformAdmin: boolean;
+}) {
+  if (!signedIn || !isPlatformAdmin) {
+    return null;
+  }
+  return (
+    <Link
+      href="/admin/reports"
+      className="text-sm font-medium text-muted transition hover:text-forest"
+    >
+      Reports
+    </Link>
   );
 }

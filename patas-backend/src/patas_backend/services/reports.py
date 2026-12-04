@@ -1,0 +1,177 @@
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from patas_backend.models.animal import Animal, AnimalRepository
+from patas_backend.models.conversation import MessageView
+from patas_backend.models.report import (
+    ActiveReportExists,
+    Report,
+    ReportRepository,
+)
+from patas_backend.services.conversation import FileDownload
+from patas_backend.services.events import EventDispatcher
+from patas_backend.services.file_store import FileStore, FilesUnavailable
+
+_ACTIVE_INDEXES = {
+    "reports_one_active_animal_per_reporter_idx",
+    "reports_one_active_request_per_reporter_idx",
+    "reports_one_active_conversation_per_reporter_idx",
+}
+_TARGET_FOREIGN_KEYS = {
+    "reports_reported_animal_id_fkey",
+    "reports_reported_request_id_fkey",
+    "reports_reported_conversation_id_fkey",
+}
+
+
+def _violates(error: IntegrityError, constraints: set[str]) -> bool:
+    driver_error = error.orig.__cause__ if error.orig else None
+    return getattr(driver_error, "constraint_name", None) in constraints
+
+
+class ReportService:
+    """Report use cases. Each submission owns its transaction."""
+
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        dispatcher: EventDispatcher,
+        file_store: FileStore | None = None,
+    ) -> None:
+        self._session_factory = session_factory
+        self._dispatcher = dispatcher
+        self._file_store = file_store
+
+    async def submit(self, report: Report) -> Report | None:
+        """Save an eligible report; return None if its target is not reportable."""
+        try:
+            async with self._session_factory.begin() as session:
+                repository = ReportRepository(session)
+                if not await repository.can_report(report):
+                    return None
+                return await repository.add(report)
+        except IntegrityError as error:
+            if _violates(error, _ACTIVE_INDEXES):
+                raise ActiveReportExists from error
+            if _violates(error, _TARGET_FOREIGN_KEYS):
+                return None
+            raise
+
+    async def active_targets(self, reporter_id: UUID) -> list[tuple[str, UUID]]:
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).active_targets(reporter_id)
+
+    async def pending_listing_reports(self) -> list[dict[str, object]]:
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).pending_listing_reports()
+
+    async def pending_listing_report(self, report_id: UUID) -> dict[str, object] | None:
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).pending_listing_report(report_id)
+
+    async def remove_reported_listing(
+        self, report_id: UUID, reason: str
+    ) -> Animal | None:
+        """Remove the reported listing, close its open requests, and resolve reports."""
+        async with self._session_factory.begin() as session:
+            reports = ReportRepository(session)
+            animal_id = await reports.pending_listing_animal_id(report_id)
+            if animal_id is None:
+                return None
+
+            animals = AnimalRepository(session)
+            animal = await animals.get_for_update(animal_id)
+            if animal is None or animal.is_removed_by_admin:
+                return None
+            if await reports.pending_listing_animal_id(report_id) != animal.id:
+                return None
+
+            animal.remove_by_admin(reason)
+            await animals.update(animal)
+            await reports.resolve_active_listing_reports(animal.id)
+            events = await self._dispatcher.dispatch(animal.pull_events(), session)
+
+        await self._dispatcher.publish(events)
+        return animal
+
+    async def dismiss_listing_report(self, report_id: UUID) -> bool:
+        """The admin decides a listing report needs no action; the listing stays."""
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).dismiss_pending_listing_report(
+                report_id
+            )
+
+    async def pending_request_reports(self) -> list[dict[str, object]]:
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).pending_request_reports()
+
+    async def pending_request_report(self, report_id: UUID) -> dict[str, object] | None:
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).pending_request_report(report_id)
+
+    async def pending_message_reports(self) -> list[dict[str, Any]]:
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).pending_message_reports()
+
+    async def pending_message_report(self, report_id: UUID) -> dict[str, Any] | None:
+        async with self._session_factory.begin() as session:
+            report = await ReportRepository(session).pending_message_report(report_id)
+        if report is None:
+            return None
+        return {key: value for key, value in report.items() if key != "messages"} | {
+            "messages": [
+                self._message_response(report_id, message)
+                for message in report["messages"]
+            ]
+        }
+
+    async def open_message_attachment(
+        self, report_id: UUID, message_id: UUID
+    ) -> FileDownload | None:
+        async with self._session_factory.begin() as session:
+            message = await ReportRepository(session).pending_message_file(
+                report_id, message_id
+            )
+        if (
+            message is None
+            or message.file_key is None
+            or message.file_name is None
+            or message.content_type is None
+        ):
+            return None
+        if self._file_store is None:
+            raise FilesUnavailable("file storage is not configured")
+        data = await self._file_store.get(message.file_key)
+        if data is None:
+            return None
+        return FileDownload(
+            data=data,
+            content_type=message.content_type,
+            name=message.file_name,
+        )
+
+    @staticmethod
+    def _message_response(report_id: UUID, message: MessageView) -> dict[str, object]:
+        attachment_url = (
+            f"/admin/reports/messages/{report_id}/files/{message.id}"
+            if message.file_key is not None
+            else None
+        )
+        return {
+            "id": message.id,
+            "kind": message.kind,
+            "body": message.body,
+            "sender": {
+                "id": message.sender_id,
+                "display_name": message.sender_name,
+                "username": message.sender_username,
+            },
+            "sent_at": message.sent_at,
+            "file_name": message.file_name,
+            "file_size": message.file_size,
+            "content_type": message.content_type,
+            "attachment_url": attachment_url,
+        }

@@ -99,6 +99,20 @@ jobs:
   frontend-qa:
     name: Frontend Quality Gate
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: patas_admin
+          POSTGRES_PASSWORD: securepassword
+          POSTGRES_DB: patas_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 5
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -129,6 +143,8 @@ jobs:
 
       - name: Frontend Tests (Vitest)
         working-directory: ./patas-frontend
+        env:
+          DATABASE_URL: postgresql://patas_admin:securepassword@localhost:5432/patas_db
         run: pnpm run test:coverage
 
       - name: Keep Coverage Reports

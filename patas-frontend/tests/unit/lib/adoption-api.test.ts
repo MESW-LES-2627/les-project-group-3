@@ -28,7 +28,10 @@ const application = {
 const sentRequest = {
   ...application,
   animal_name: "Bolt",
+  animal_photo_url: null,
   owner_note: null,
+  handover_checked: [],
+  accepted_at: null,
   created_at: "2026-11-01T10:00:00Z",
 };
 
@@ -36,8 +39,11 @@ const receivedRequest = {
   id: ID,
   animal_id: ID,
   animal_name: "Bolt",
+  animal_photo_url: null,
   applicant_name: "Bruno",
   applicant_username: "bruno",
+  applicant_photo_url: null,
+  applicant_bio: null,
   status: "open",
   note: "Hi",
   owner_note: null,
@@ -53,6 +59,8 @@ const receivedRequest = {
   compatibility_concerns: ["Its energy is a bit different from yours"],
   owner_confirmed_at: null,
   applicant_confirmed_at: null,
+  handover_checked: [],
+  accepted_at: null,
   created_at: "2026-11-01T10:00:00Z",
 };
 

@@ -6,31 +6,36 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from patas_backend.models.adoption.application import AdoptionApplication
+from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.profile_snapshot import ProfileSnapshot
 from patas_backend.models.adoption.received_request import ReceivedRequest
 from patas_backend.models.adoption.sent_request import SentRequest
 from patas_backend.models.adoption.status import ApplicationStatus
+from patas_backend.models.animal import cover_photo
 
 _COLUMNS = """
     id, animal_id, owner_id, applicant_id, applicant_note, applicant_profile,
-    status, owner_note, owner_confirmed_at, applicant_confirmed_at, created_at
+    status, owner_note, owner_confirmed_at, applicant_confirmed_at,
+    handover_checked, accepted_at, created_at
 """
 
 _INSERT = text(
     """
     INSERT INTO patas.adoption_applications
         (id, animal_id, owner_id, applicant_id, applicant_note, applicant_profile,
-         status, owner_note, owner_confirmed_at, applicant_confirmed_at)
+         status, owner_note, owner_confirmed_at, applicant_confirmed_at,
+         handover_checked, accepted_at)
     VALUES (
         :id, :animal_id, :owner_id, :applicant_id, :applicant_note,
         CAST(:applicant_profile AS jsonb),
         CAST(:status AS patas.application_status),
-        :owner_note, :owner_confirmed_at, :applicant_confirmed_at
+        :owner_note, :owner_confirmed_at, :applicant_confirmed_at,
+        CAST(:handover_checked AS text[]), :accepted_at
     )
     """
 )
-# Only what a transition can change. The request itself (animal, owner, applicant,
-# note and profile snapshot) is fixed when it is made.
+# Only what a transition or a tick can change. The request itself (animal, owner,
+# applicant, note and profile snapshot) is fixed when it is made.
 _UPDATE = text(
     """
     UPDATE patas.adoption_applications
@@ -38,7 +43,9 @@ _UPDATE = text(
         status = CAST(:status AS patas.application_status),
         owner_note = :owner_note,
         owner_confirmed_at = :owner_confirmed_at,
-        applicant_confirmed_at = :applicant_confirmed_at
+        applicant_confirmed_at = :applicant_confirmed_at,
+        handover_checked = CAST(:handover_checked AS text[]),
+        accepted_at = :accepted_at
     WHERE id = :id
     """
 )
@@ -68,14 +75,16 @@ _SELECT_OPEN_FOR_ANIMAL_FOR_UPDATE = text(
     FOR UPDATE
     """
 )
-# The applicant's list (US-17). It joins the animal for its name and leaves out the
-# profile snapshot, which is for the owner. The foreign key restricts deleting an
-# animal with applications, so the inner join never drops a row.
+# The applicant's list (US-17). It joins the animal for its name and photos and
+# leaves out the profile snapshot, which is for the owner. The foreign key restricts
+# deleting an animal with applications, so the inner join never drops a row.
 _SELECT_SENT_BY_APPLICANT = text(
     """
-    SELECT a.id, a.animal_id, an.name AS animal_name, a.status,
+    SELECT a.id, a.animal_id, an.name AS animal_name,
+           an.photo_urls AS animal_photo_urls, a.status,
            a.applicant_note, a.owner_note, a.owner_confirmed_at,
-           a.applicant_confirmed_at, a.created_at
+           a.applicant_confirmed_at, a.handover_checked, a.accepted_at,
+           a.created_at
     FROM patas.adoption_applications a
     JOIN patas.animals an ON an.id = a.animal_id
     WHERE a.applicant_id = :applicant_id
@@ -84,11 +93,14 @@ _SELECT_SENT_BY_APPLICANT = text(
 )
 _SELECT_RECEIVED_BY_OWNER = text(
     """
-    SELECT a.id, a.animal_id, an.name AS animal_name, a.applicant_id,
+    SELECT a.id, a.animal_id, an.name AS animal_name,
+           an.photo_urls AS animal_photo_urls, a.applicant_id,
            u.name AS applicant_name, u.username AS applicant_username,
+           u.photo_url AS applicant_photo_url, u.bio AS applicant_bio,
            a.status, a.applicant_note,
            a.applicant_profile, a.owner_note,
-           a.owner_confirmed_at, a.applicant_confirmed_at, a.created_at
+           a.owner_confirmed_at, a.applicant_confirmed_at, a.handover_checked,
+           a.accepted_at, a.created_at
     FROM patas.adoption_applications a
     JOIN patas.animals an ON an.id = a.animal_id
     JOIN patas.users u ON u.id = a.applicant_id
@@ -110,7 +122,14 @@ def _to_params(application: AdoptionApplication) -> dict[str, Any]:
         "owner_note": application.owner_note,
         "owner_confirmed_at": application.owner_confirmed_at,
         "applicant_confirmed_at": application.applicant_confirmed_at,
+        # Sorted, so that the stored value does not depend on the set's order.
+        "handover_checked": sorted(item.value for item in application.handover_checked),
+        "accepted_at": application.accepted_at,
     }
+
+
+def _checked_items(keys: list[str]) -> frozenset[HandoverItem]:
+    return frozenset(HandoverItem(key) for key in keys)
 
 
 def _from_row(row: Row[Any]) -> AdoptionApplication:
@@ -126,6 +145,8 @@ def _from_row(row: Row[Any]) -> AdoptionApplication:
         owner_note=row.owner_note,
         owner_confirmed_at=row.owner_confirmed_at,
         applicant_confirmed_at=row.applicant_confirmed_at,
+        handover_checked=_checked_items(row.handover_checked),
+        accepted_at=row.accepted_at,
         created_at=row.created_at,
     )
 
@@ -205,11 +226,14 @@ class AdoptionApplicationRepository:
                 id=row.id,
                 animal_id=row.animal_id,
                 animal_name=row.animal_name,
+                animal_photo_url=cover_photo(row.animal_photo_urls),
                 status=ApplicationStatus(row.status),
                 applicant_note=row.applicant_note,
                 owner_note=row.owner_note,
                 owner_confirmed_at=row.owner_confirmed_at,
                 applicant_confirmed_at=row.applicant_confirmed_at,
+                handover_checked=_checked_items(row.handover_checked),
+                accepted_at=row.accepted_at,
                 created_at=row.created_at,
             )
             for row in result
@@ -225,15 +249,20 @@ class AdoptionApplicationRepository:
                 id=row.id,
                 animal_id=row.animal_id,
                 animal_name=row.animal_name,
+                animal_photo_url=cover_photo(row.animal_photo_urls),
                 applicant_id=row.applicant_id,
                 applicant_name=row.applicant_name,
                 applicant_username=row.applicant_username,
+                applicant_photo_url=row.applicant_photo_url,
+                applicant_bio=row.applicant_bio,
                 status=ApplicationStatus(row.status),
                 applicant_note=row.applicant_note,
                 applicant_profile=ProfileSnapshot.from_json(row.applicant_profile),
                 owner_note=row.owner_note,
                 owner_confirmed_at=row.owner_confirmed_at,
                 applicant_confirmed_at=row.applicant_confirmed_at,
+                handover_checked=_checked_items(row.handover_checked),
+                accepted_at=row.accepted_at,
                 created_at=row.created_at,
             )
             for row in result

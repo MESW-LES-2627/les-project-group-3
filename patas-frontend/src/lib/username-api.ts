@@ -10,7 +10,12 @@ export type Availability =
   | { ok: true; available: boolean }
   | { ok: false; error: string };
 
-export type ProfileChange = { name?: string; username?: string };
+export type ProfileChange = {
+  name?: string;
+  username?: string;
+  bio?: string | null;
+  photo_url?: string | null;
+};
 export type ProfileOutcome = { ok: true } | { ok: false; error: string };
 
 // Public: asked before the account exists.

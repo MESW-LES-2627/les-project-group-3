@@ -10,6 +10,7 @@ from patas_backend.models.adoption import (
     AdoptionApplication,
     AlreadyRequested,
     ApplicationStatus,
+    HandoverItem,
     InvalidApplication,
     InvalidTransition,
     MatchmakerProfileRequired,
@@ -40,6 +41,19 @@ class OwnerReplyBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     note: str | None = None
+
+
+class HandoverItemBody(BaseModel):
+    # Only whether the item is ticked. The item is in the path, and who is ticking
+    # is the caller. Unknown fields are a 422.
+    model_config = ConfigDict(extra="forbid")
+
+    checked: bool
+
+
+class HandoverChecklistResponse(BaseModel):
+    # The ticked items after the change, in a stable order.
+    checked: list[HandoverItem]
 
 
 class ApplicationResponse(BaseModel):
@@ -74,11 +88,15 @@ class SentRequestResponse(BaseModel):
     id: UUID
     animal_id: UUID
     animal_name: str
+    animal_photo_url: str | None
     status: ApplicationStatus
     note: str
     owner_note: str | None
     owner_confirmed_at: datetime | None
     applicant_confirmed_at: datetime | None
+    handover_checked: list[HandoverItem]
+    # Set once the request was accepted: from then on it has a conversation.
+    accepted_at: datetime | None
     created_at: datetime
 
     @classmethod
@@ -87,11 +105,14 @@ class SentRequestResponse(BaseModel):
             id=request.id,
             animal_id=request.animal_id,
             animal_name=request.animal_name,
+            animal_photo_url=request.animal_photo_url,
             status=request.status,
             note=request.applicant_note,
             owner_note=request.owner_note,
             owner_confirmed_at=request.owner_confirmed_at,
             applicant_confirmed_at=request.applicant_confirmed_at,
+            handover_checked=sorted(request.handover_checked),
+            accepted_at=request.accepted_at,
             created_at=request.created_at,
         )
 
@@ -114,8 +135,11 @@ class ReceivedRequestResponse(BaseModel):
     id: UUID
     animal_id: UUID
     animal_name: str
+    animal_photo_url: str | None
     applicant_name: str
     applicant_username: str
+    applicant_photo_url: str | None
+    applicant_bio: str | None
     status: ApplicationStatus
     note: str
     owner_note: str | None
@@ -123,6 +147,9 @@ class ReceivedRequestResponse(BaseModel):
     compatibility_concerns: list[str]
     owner_confirmed_at: datetime | None
     applicant_confirmed_at: datetime | None
+    handover_checked: list[HandoverItem]
+    # Set once the request was accepted: from then on it has a conversation.
+    accepted_at: datetime | None
     created_at: datetime
 
     @classmethod
@@ -131,8 +158,11 @@ class ReceivedRequestResponse(BaseModel):
             id=request.id,
             animal_id=request.animal_id,
             animal_name=request.animal_name,
+            animal_photo_url=request.animal_photo_url,
             applicant_name=request.applicant_name,
             applicant_username=request.applicant_username,
+            applicant_photo_url=request.applicant_photo_url,
+            applicant_bio=request.applicant_bio,
             status=request.status,
             note=request.applicant_note,
             owner_note=request.owner_note,
@@ -142,6 +172,8 @@ class ReceivedRequestResponse(BaseModel):
             compatibility_concerns=list(request.compatibility_concerns),
             owner_confirmed_at=request.owner_confirmed_at,
             applicant_confirmed_at=request.applicant_confirmed_at,
+            handover_checked=sorted(request.handover_checked),
+            accepted_at=request.accepted_at,
             created_at=request.created_at,
         )
 
@@ -313,3 +345,27 @@ async def confirm_handover(
         # Also for someone who is neither side: to them it does not exist.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
     return ApplicationResponse.from_domain(application)
+
+
+@router.put(
+    "/applications/{application_id}/handover/{item}",
+    response_model=HandoverChecklistResponse,
+)
+async def set_handover_item(
+    application_id: UUID,
+    item: HandoverItem,
+    body: HandoverItemBody,
+    actor: Annotated[User, Depends(get_current_user)],
+    service: Annotated[AdoptionService, Depends(get_adoption_service)],
+) -> HandoverChecklistResponse:
+    """Owner or applicant ticks or unticks one handover checklist item."""
+    try:
+        application = await service.set_handover_item(
+            actor, application_id, item, body.checked
+        )
+    except InvalidTransition as error:
+        raise _conflict("invalid_transition", error) from error
+    if application is None:
+        # Also for someone who is neither side: to them it does not exist.
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
+    return HandoverChecklistResponse(checked=sorted(application.handover_checked))

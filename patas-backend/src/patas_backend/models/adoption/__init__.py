@@ -13,8 +13,10 @@ from patas_backend.models.adoption.events import (
     ApplicationClosed,
     ApplicationDeclined,
     ApplicationEvent,
+    ApplicationSubmitted,
     ApplicationWithdrawn,
 )
+from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.profile_snapshot import ProfileSnapshot
 from patas_backend.models.adoption.received_request import ReceivedRequest
 from patas_backend.models.adoption.repository import AdoptionApplicationRepository
@@ -31,8 +33,10 @@ __all__ = [
     "ApplicationDeclined",
     "ApplicationEvent",
     "ApplicationStatus",
+    "ApplicationSubmitted",
     "ApplicationUnauthorized",
     "ApplicationWithdrawn",
+    "HandoverItem",
     "InvalidApplication",
     "InvalidTransition",
     "MatchmakerProfileRequired",

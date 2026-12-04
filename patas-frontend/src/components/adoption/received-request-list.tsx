@@ -1,10 +1,14 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
+import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { AnswerPanel } from "@/components/adoption/answer-panel";
 import { ConfirmHandoverButton } from "@/components/adoption/confirm-handover-button";
+import { OpenConversationLink } from "@/components/adoption/open-conversation-link";
+import { ReportButton } from "@/components/report-button";
+import { AnimalPhoto } from "@/components/animal/animal-photo";
 import {
   filterByStatus,
   statusFilterOf,
@@ -12,6 +16,11 @@ import {
   type ConfirmHandoverAction,
   type ReceivedRequest,
 } from "@/lib/adoption";
+import {
+  isTargetActivelyReported,
+  type ReportAction,
+  type ReportTarget,
+} from "@/lib/reporting";
 import {
   APPLICATION_STATUS,
   applicationStatusLabel,
@@ -23,6 +32,7 @@ import {
   HOUSING_OPTIONS,
   TIME_AWAY_OPTIONS,
 } from "@/lib/matchmaker-profile";
+import { personInitials } from "@/lib/profile";
 import { personLabel } from "@/lib/username";
 
 const FILTERS: (ApplicationStatus | null)[] = [null, ...APPLICATION_STATUS];
@@ -35,6 +45,8 @@ type ReceivedRequestListProps = {
   requests: ReceivedRequest[];
   answer: AnswerAction;
   confirmHandover: ConfirmHandoverAction;
+  report: ReportAction;
+  activeReportTargets: ReportTarget[];
 };
 
 function optionLabel<T extends string>(
@@ -61,6 +73,8 @@ export function ReceivedRequestList({
   requests,
   answer,
   confirmHandover,
+  report,
+  activeReportTargets,
 }: ReceivedRequestListProps) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -142,23 +156,43 @@ export function ReceivedRequestList({
               key={request.id}
               className="rounded-2xl border border-line bg-surface p-5 shadow-sm"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xl font-semibold text-forest">
-                  {request.animal_name}
-                </h3>
-                <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
-                  {applicationStatusLabel(request.status)}
-                </span>
+              <div className="flex gap-4">
+                <AnimalPhoto
+                  url={request.animal_photo_url}
+                  name={request.animal_name}
+                  href={`/animals/${request.animal_id}`}
+                  className="size-20 shrink-0 rounded-xl"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xl font-semibold text-forest">
+                      {request.animal_name}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
+                        {applicationStatusLabel(request.status)}
+                      </span>
+                      <ReportButton
+                        target={{ type: "request", id: request.id }}
+                        action={report}
+                        initiallySubmitted={isTargetActivelyReported(
+                          activeReportTargets,
+                          { type: "request", id: request.id },
+                        )}
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-1 text-xs text-muted">
+                    Received {DATE.format(new Date(request.created_at))}
+                  </p>
+                  <p className="mt-2 text-sm text-muted">
+                    Requested by{" "}
+                    <span className="font-semibold text-forest">
+                      {personLabel(request.applicant_name, request.applicant_username)}
+                    </span>
+                  </p>
+                </div>
               </div>
-              <p className="mt-1 text-xs text-muted">
-                Received {DATE.format(new Date(request.created_at))}
-              </p>
-              <p className="mt-2 text-sm text-muted">
-                Requested by{" "}
-                <span className="font-semibold text-forest">
-                  {personLabel(request.applicant_name, request.applicant_username)}
-                </span>
-              </p>
 
               <p className="mt-4 text-sm font-medium text-forest">
                 Applicant&apos;s note
@@ -167,27 +201,68 @@ export function ReceivedRequestList({
                 {request.note}
               </p>
 
-              <section
-                aria-label="Applicant's Matchmaker profile"
-                className="mt-5 border-t border-line pt-4"
-              >
-                <h4 className="text-sm font-semibold text-forest">
-                  Matchmaker profile
-                </h4>
-                <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                  {profileAnswers(request).map(([label, answer]) => (
-                    <div
-                      key={label}
-                      className="flex items-baseline justify-between gap-3"
-                    >
-                      <dt className="text-muted">{label}</dt>
-                      <dd className="text-right font-medium text-forest">
-                        {answer}
-                      </dd>
+              <div className="mt-5 grid gap-5 border-t border-line pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+                <section aria-label="About the applicant">
+                  <h4 className="text-sm font-semibold text-forest">
+                    About the applicant
+                  </h4>
+                  <div className="mt-3 flex items-start gap-3">
+                    {request.applicant_photo_url ? (
+                      <Image
+                        src={request.applicant_photo_url}
+                        alt={`${request.applicant_name} profile photo`}
+                        width={56}
+                        height={56}
+                        unoptimized
+                        className="size-14 shrink-0 rounded-full border border-line object-cover"
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="flex size-14 shrink-0 items-center justify-center rounded-full border border-line bg-leaf-tint text-sm font-semibold text-forest"
+                      >
+                        {personInitials(request.applicant_name)}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-forest">
+                        {personLabel(
+                          request.applicant_name,
+                          request.applicant_username,
+                        )}
+                      </p>
+                      {request.applicant_bio ? (
+                        <p className="mt-1 whitespace-pre-wrap text-sm text-muted">
+                          {request.applicant_bio}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-xs text-muted">
+                          No profile description added yet.
+                        </p>
+                      )}
                     </div>
-                  ))}
-                </dl>
-              </section>
+                  </div>
+                </section>
+
+                <section aria-label="Applicant's Matchmaker profile">
+                  <h4 className="text-sm font-semibold text-forest">
+                    Matchmaker profile
+                  </h4>
+                  <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                    {profileAnswers(request).map(([label, answer]) => (
+                      <div
+                        key={label}
+                        className="flex items-baseline justify-between gap-3"
+                      >
+                        <dt className="text-muted">{label}</dt>
+                        <dd className="text-right font-medium text-forest">
+                          {answer}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              </div>
 
               {request.compatibility_concerns.length > 0 ? (
                 <section
@@ -228,7 +303,8 @@ export function ReceivedRequestList({
               />
 
               {request.status === "accepted" ? (
-                <div className="mt-4 border-t border-line pt-4">
+                <div className="mt-4 flex flex-col items-start gap-3 border-t border-line pt-4">
+                  <OpenConversationLink applicationId={request.id} />
                   {request.owner_confirmed_at ? (
                     <p className="text-sm font-medium text-forest">
                       You confirmed the handover. Waiting for the adopter to

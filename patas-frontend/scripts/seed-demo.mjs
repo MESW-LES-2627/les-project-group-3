@@ -1,4 +1,4 @@
-// Demo data through the real application: registers 3 demo users with Better-Auth,
+// Demo data through the real application: registers the demo users with Better-Auth,
 // exchanges each session for a JWT and publishes Diogo's sample animals through
 // POST /animals. Safe to re-run: existing users sign in, existing animals are skipped.
 // Needs the stack running. Usage: pnpm seed:demo
@@ -10,6 +10,13 @@ const API = process.env.FASTAPI_URL ?? "http://localhost:8000";
 const PASSWORD = "demo-password-123";
 
 const OWNERS = [
+  {
+    name: "Admin 1",
+    email: "admin.demo@example.com",
+    is_platform_admin: true,
+    animals: [
+    ],
+  },
   {
     name: "Ana Demo",
     email: "ana.demo@example.com",
@@ -207,9 +214,18 @@ async function tokenFor(owner) {
 for (const owner of OWNERS) {
   const token = await tokenFor(owner);
   const authorization = `Bearer ${token}`;
+  if (owner.is_platform_admin) {
+    // Creates the patas.users row, so make_admin.py can find the user by email.
+    const response = await fetch(`${API}/me`, { headers: { authorization } });
+    await expectStatus(response, 200, `GET /me for ${owner.email}`);
+  }
+  const animals = owner.animals ?? [];
+  if (animals.length === 0) {
+    continue;
+  }
   // Their own list, not the catalog: the catalog is paged and hides unpublished ones.
   const mine = await (await fetch(`${API}/me/animals`, { headers: { authorization } })).json();
-  for (const animal of owner.animals) {
+  for (const animal of animals) {
     if (mine.some((a) => a.name === animal.name)) {
       console.log(`skip ${animal.name} (already published by ${owner.email})`);
       continue;

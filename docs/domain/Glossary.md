@@ -25,9 +25,13 @@ the adoption flow is in [AdoptionPipeline](AdoptionPipeline.md).
 
 ## Matchmaker
 - **Matchmaker:** suggests animals from a lifestyle quiz.
+- **Matchmaker Answers:** the seven quiz answers about a home, whoever gives them. A
+  visitor's are kept only for the browser session and never saved.
 - **Matchmaker Profile:** a user's saved quiz answers, including household (children, dogs,
-  cats). Visitors' answers are kept only for the session.
-- **Compatibility Score:** how well an animal fits a Matchmaker Profile, with the reasons.
+  cats), and an optional district that puts nearby animals first among equal fits in a
+  loose match. The district is never shown to others, and a visitor is not asked for one.
+- **Compatibility Score:** how well an animal fits a set of Matchmaker Answers (a visitor's
+  or a saved Matchmaker Profile), with the reasons.
 
 ## Adoption
 - **Adoption Application:** an applicant's request to adopt one animal ("request" in the UI).
@@ -47,5 +51,7 @@ the adoption flow is in [AdoptionPipeline](AdoptionPipeline.md).
 - **Adoption Tracker:** the timeline of an application, built from its status changes.
 
 ## Platform
-- **Notification:** in-app and email message sent on a status change or a new message.
+- **Notification:** tells a person that something happened to one of their requests (a
+  request received, accepted or declined, a new message). Shown in the app, unread until
+  opened; email is planned.
 - **Report:** a complaint about a listing, a user or a message, handled by the Administrator.

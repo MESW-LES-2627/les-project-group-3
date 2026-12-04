@@ -7,6 +7,10 @@
 | **Scope** | Frontend shell, authentication navigation, animal catalog |
 | **Related** | [0001-authentication](0001-authentication.md), [0005-fetch-animal-data](0005-fetch-animal-data.md) |
 
+> **Amended by [0034-visitor-matchmaker-quiz](0034-visitor-matchmaker-quiz.md):**
+> visitors also see a Matchmaker link, and the logout button first clears a visitor's
+> quiz answers cookie, then calls `signOut`.
+
 ## Context
 
 The first frontend slice exposed the animal catalog and authentication forms, but

@@ -91,13 +91,21 @@ export type SentRequest = {
   id: string;
   animal_id: string;
   animal_name: string;
+  animal_photo_url: string | null;
   status: string;
   note: string;
   owner_note: string | null;
   owner_confirmed_at: string | null;
   applicant_confirmed_at: string | null;
+  handover_checked: string[];
+  // When the owner accepted; null if never. From then on there is a conversation.
+  accepted_at: string | null;
   created_at: string;
 };
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
 
 export function isSentRequest(value: unknown): value is SentRequest {
   if (typeof value !== "object" || value === null) {
@@ -108,6 +116,7 @@ export function isSentRequest(value: unknown): value is SentRequest {
     typeof r.id === "string" &&
     typeof r.animal_id === "string" &&
     typeof r.animal_name === "string" &&
+    (r.animal_photo_url === null || typeof r.animal_photo_url === "string") &&
     typeof r.status === "string" &&
     typeof r.note === "string" &&
     (r.owner_note === null || typeof r.owner_note === "string") &&
@@ -115,6 +124,8 @@ export function isSentRequest(value: unknown): value is SentRequest {
       typeof r.owner_confirmed_at === "string") &&
     (r.applicant_confirmed_at === null ||
       typeof r.applicant_confirmed_at === "string") &&
+    isStringArray(r.handover_checked) &&
+    (r.accepted_at === null || typeof r.accepted_at === "string") &&
     typeof r.created_at === "string"
   );
 }
@@ -127,8 +138,11 @@ export type ReceivedRequest = {
   id: string;
   animal_id: string;
   animal_name: string;
+  animal_photo_url: string | null;
   applicant_name: string;
   applicant_username: string;
+  applicant_photo_url: string | null;
+  applicant_bio: string | null;
   status: string;
   note: string;
   owner_note: string | null;
@@ -136,6 +150,9 @@ export type ReceivedRequest = {
   compatibility_concerns: string[];
   owner_confirmed_at: string | null;
   applicant_confirmed_at: string | null;
+  handover_checked: string[];
+  // When the owner accepted; null if never. From then on there is a conversation.
+  accepted_at: string | null;
   created_at: string;
 };
 
@@ -148,8 +165,14 @@ export function isReceivedRequest(value: unknown): value is ReceivedRequest {
     typeof request.id === "string" &&
     typeof request.animal_id === "string" &&
     typeof request.animal_name === "string" &&
+    (request.animal_photo_url === null ||
+      typeof request.animal_photo_url === "string") &&
     typeof request.applicant_name === "string" &&
     typeof request.applicant_username === "string" &&
+    (request.applicant_photo_url === null ||
+      typeof request.applicant_photo_url === "string") &&
+    (request.applicant_bio === null ||
+      typeof request.applicant_bio === "string") &&
     typeof request.status === "string" &&
     typeof request.note === "string" &&
     (request.owner_note === null || typeof request.owner_note === "string") &&
@@ -162,6 +185,8 @@ export function isReceivedRequest(value: unknown): value is ReceivedRequest {
       typeof request.owner_confirmed_at === "string") &&
     (request.applicant_confirmed_at === null ||
       typeof request.applicant_confirmed_at === "string") &&
+    isStringArray(request.handover_checked) &&
+    (request.accepted_at === null || typeof request.accepted_at === "string") &&
     typeof request.created_at === "string"
   );
 }
@@ -245,6 +270,34 @@ export type ConfirmHandoverAction = (
   applicationId: string,
   animalId: string,
 ) => Promise<ConfirmHandoverOutcome>;
+
+// US-25: either side ticks or unticks an item of the handover checklist.
+
+export type TickProblem = "not-found" | "not-tickable" | "unavailable";
+
+export const TICK_MESSAGES: Record<TickProblem, string> = {
+  "not-found": "This request could not be found.",
+  "not-tickable": "The checklist can no longer be changed.",
+  unavailable: "We could not save that right now. Please try again.",
+};
+
+export type TickOutcome =
+  | { ok: true; checked: string[] }
+  | { ok: false; problem: TickProblem; message: string };
+
+export type TickAction = (
+  applicationId: string,
+  item: string,
+  checked: boolean,
+) => Promise<TickOutcome>;
+
+export function isChecklist(value: unknown): value is { checked: string[] } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    isStringArray((value as Record<string, unknown>).checked)
+  );
+}
 
 // US-16: the owner accepts or declines a request, with an optional note.
 

@@ -7,3 +7,10 @@ export function unpublishConfirmation(animalName: string): Confirmation {
     message: `${animalName} will no longer appear in the catalog. You can republish later.`,
   };
 }
+
+export function dismissReportConfirmation(animalName: string): Confirmation {
+  return {
+    title: "Dismiss this report?",
+    message: `${animalName} stays listed as it is and the report leaves the queue.`,
+  };
+}

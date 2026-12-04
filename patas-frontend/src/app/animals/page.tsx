@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -16,6 +15,7 @@ import {
 } from "@/lib/catalog-filters";
 import { catalogPage, pager, totalFromHeader } from "@/lib/catalog-page";
 
+import { AnimalPhoto } from "@/components/animal/animal-photo";
 import { CatalogFilterForm } from "@/components/animal/catalog-filters";
 
 export const metadata: Metadata = {
@@ -31,9 +31,11 @@ type Animal = {
   owner_username: string;
   age_in_months: number | null;
   adoption_status: string;
+  is_removed_by_admin: boolean;
+  admin_removal_reason: string | null;
   size: string | null;
   district: string | null;
-  photo_urls: string[];
+  photo_url: string | null;
 };
 
 type Props = {
@@ -55,10 +57,12 @@ function isAnimal(value: unknown): value is Animal {
     typeof animal.owner_username === "string" &&
     (animal.age_in_months === null || typeof animal.age_in_months === "number") &&
     typeof animal.adoption_status === "string" &&
+    typeof animal.is_removed_by_admin === "boolean" &&
+    (animal.admin_removal_reason === null ||
+      typeof animal.admin_removal_reason === "string") &&
     (animal.size === null || typeof animal.size === "string") &&
     (animal.district === null || typeof animal.district === "string") &&
-    Array.isArray(animal.photo_urls) &&
-    animal.photo_urls.every((url) => typeof url === "string")
+    (animal.photo_url === null || typeof animal.photo_url === "string")
   );
 }
 
@@ -217,20 +221,11 @@ function AnimalList({
             key={animal.id}
             className="relative flex min-h-48 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-leaf/40 hover:shadow-md"
           >
-            {animal.photo_urls.length > 0 ? (
-              <Image
-                src={animal.photo_urls[0]}
-                alt={animal.name}
-                width={600}
-                height={400}
-                unoptimized
-                className="h-48 w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-48 w-full items-center justify-center bg-leaf/5 text-sm text-muted">
-                No photo yet
-              </div>
-            )}
+            <AnimalPhoto
+              url={animal.photo_url}
+              name={animal.name}
+              className="h-48 w-full"
+            />
 
             <div className="flex flex-1 flex-col p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">

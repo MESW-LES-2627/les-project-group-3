@@ -15,14 +15,20 @@ import {
   TreePine,
   type LucideIcon,
 } from "lucide-react";
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 
+import {
+  DISTRICT_OPTIONS,
+  isDistrict,
+  type District,
+} from "@/lib/animal-profile";
 import {
   ANSWER_KEYS,
   ENERGY_OPTIONS,
   EXPERIENCE_OPTIONS,
   HOUSEHOLD,
   HOUSING_OPTIONS,
+  PROFILE_WORDING,
   QUESTIONS,
   SECTIONS,
   TIME_AWAY_OPTIONS,
@@ -36,9 +42,11 @@ import {
   type Draft,
   type Energy,
   type Experience,
+  type FormWording,
   type HouseholdKey,
   type Housing,
   type MatchmakerAnswers,
+  type MatchmakerProfile,
   type SaveOutcome,
 } from "@/lib/matchmaker-profile";
 
@@ -72,9 +80,12 @@ const HOUSEHOLD_ICONS: Record<HouseholdKey, LucideIcon> = {
 type Feedback = { tone: "success" | "error"; text: string };
 
 type MatchmakerProfileFormProps = {
-  saved: MatchmakerAnswers | null;
-  save: (answers: MatchmakerAnswers) => Promise<SaveOutcome>;
+  saved: MatchmakerProfile | null;
+  save: (profile: MatchmakerProfile) => Promise<SaveOutcome>;
   remove: () => Promise<DeleteOutcome>;
+  wording?: FormWording;
+  // Off for a visitor: the district only orders the swipe feed, which needs an account.
+  askDistrict?: boolean;
 };
 
 function FormSection({
@@ -99,11 +110,14 @@ export function MatchmakerProfileForm({
   saved,
   save,
   remove,
+  wording = PROFILE_WORDING,
+  askDistrict = true,
 }: MatchmakerProfileFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
+  const districtId = useId();
   const changes = useRef(0);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(saved));
-  const [stored, setStored] = useState<MatchmakerAnswers | null>(saved);
+  const [stored, setStored] = useState<MatchmakerProfile | null>(saved);
   const [changed, setChanged] = useState<ChangedAnswer | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -112,6 +126,11 @@ export function MatchmakerProfileForm({
   function answer<K extends AnswerKey>(key: K, value: MatchmakerAnswers[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
     setChanged({ key, id: ++changes.current });
+    setFeedback(null);
+  }
+
+  function chooseDistrict(district: District | null) {
+    setDraft((current) => ({ ...current, district }));
     setFeedback(null);
   }
 
@@ -140,14 +159,14 @@ export function MatchmakerProfileForm({
       focusQuestion(firstUnanswered(draft));
       return;
     }
-    const answers = draft;
+    const profile = draft;
     startTransition(async () => {
-      const result = await save(answers);
+      const result = await save(profile);
       if (result.ok) {
         setStored(result.answers);
         setDraft(draftFrom(result.answers));
         setShowErrors(false);
-        setFeedback({ tone: "success", text: "Profile saved" });
+        setFeedback({ tone: "success", text: wording.saved });
       } else {
         setFeedback({ tone: "error", text: result.error });
       }
@@ -159,7 +178,7 @@ export function MatchmakerProfileForm({
     setDraft(draftFrom(null));
     setChanged(null);
     setShowErrors(false);
-    setFeedback({ tone: "success", text: "Profile deleted" });
+    setFeedback({ tone: "success", text: wording.removed });
   }
 
   const left = ANSWER_KEYS.length - answeredCount(draft);
@@ -172,10 +191,10 @@ export function MatchmakerProfileForm({
           announce: false,
         }
       : matchesSaved(draft, stored)
-        ? { tone: "success", text: "All changes saved", announce: false }
+        ? { tone: "success", text: wording.upToDate, announce: false }
         : {
             tone: "neutral",
-            text: "You have unsaved changes",
+            text: wording.unsaved,
             announce: false,
           };
 
@@ -212,6 +231,38 @@ export function MatchmakerProfileForm({
               onChange={(value) => answer("time_away", value)}
               error={missing("time_away", "Choose one.")}
             />
+            {askDistrict && (
+              <div className="sm:max-w-xs">
+                <label
+                  htmlFor={districtId}
+                  className="mb-3 block text-base font-semibold text-forest"
+                >
+                  Your district
+                </label>
+                <select
+                  id={districtId}
+                  name="district"
+                  value={draft.district ?? ""}
+                  onChange={(event) =>
+                    chooseDistrict(
+                      isDistrict(event.target.value) ? event.target.value : null,
+                    )
+                  }
+                  aria-describedby={`${districtId}-hint`}
+                  className="w-full rounded-xl border border-muted/75 bg-surface px-3 py-2.5 text-sm text-forest outline-none focus-visible:border-leaf focus-visible:ring-2 focus-visible:ring-leaf/30"
+                >
+                  <option value="">Not specified</option>
+                  {DISTRICT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <p id={`${districtId}-hint`} className="mt-2 text-sm text-muted">
+                  Optional and private: puts nearby animals first among equally good matches.
+                </p>
+              </div>
+            )}
           </div>
         </FormSection>
 
@@ -257,10 +308,21 @@ export function MatchmakerProfileForm({
           </div>
         </FormSection>
 
-        {stored && <DeleteProfile remove={remove} onDeleted={onDeleted} />}
+        {stored && (
+          <DeleteProfile
+            remove={remove}
+            onDeleted={onDeleted}
+            wording={wording.remove}
+          />
+        )}
       </div>
 
-      <SaveBar message={message} pending={pending} />
+      <SaveBar
+        message={message}
+        pending={pending}
+        submitLabel={wording.submit}
+        pendingLabel={wording.pending}
+      />
     </form>
   );
 }

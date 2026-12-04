@@ -22,11 +22,14 @@ function sent(status: string, id = "r1"): SentRequest {
     id,
     animal_id: "a1",
     animal_name: "Bolt",
+    animal_photo_url: null,
     status,
     note: "I have a garden",
     owner_note: null,
     owner_confirmed_at: null,
     applicant_confirmed_at: null,
+    handover_checked: [],
+    accepted_at: null,
     created_at: "2026-11-01T10:00:00Z",
   };
 }
@@ -46,8 +49,11 @@ function received(concerns: unknown[] = []): Record<string, unknown> {
     id: "r1",
     animal_id: "a1",
     animal_name: "Bolt",
+    animal_photo_url: null,
     applicant_name: "Bruno",
     applicant_username: "bruno",
+    applicant_photo_url: null,
+    applicant_bio: null,
     status: "open",
     note: "I have a garden",
     owner_note: null,
@@ -55,6 +61,8 @@ function received(concerns: unknown[] = []): Record<string, unknown> {
     compatibility_concerns: concerns,
     owner_confirmed_at: null,
     applicant_confirmed_at: null,
+    handover_checked: [],
+    accepted_at: null,
     created_at: "2026-11-01T10:00:00Z",
   };
 }
@@ -210,6 +218,63 @@ describe("response shape guards", () => {
     expect(isSentRequest("open")).toBe(false);
   });
 
+  it("needs the animal's photo on both lists, as a URL or null (US-30)", () => {
+    const photo = "https://photos.example.com/bolt.jpg";
+    expect(isSentRequest({ ...sent("open"), animal_photo_url: photo })).toBe(true);
+    expect(isReceivedRequest({ ...received(), animal_photo_url: photo })).toBe(
+      true,
+    );
+    expect(isSentRequest({ ...sent("open"), animal_photo_url: 5 })).toBe(false);
+    expect(isReceivedRequest({ ...received(), animal_photo_url: [photo] })).toBe(
+      false,
+    );
+    const sentWithout: Record<string, unknown> = { ...sent("open") };
+    delete sentWithout.animal_photo_url;
+    expect(isSentRequest(sentWithout)).toBe(false);
+    const receivedWithout = received();
+    delete receivedWithout.animal_photo_url;
+    expect(isReceivedRequest(receivedWithout)).toBe(false);
+  });
+
+  it("needs the list of ticked checklist items, as strings", () => {
+    expect(
+      isSentRequest({ ...sent("accepted"), handover_checked: ["care_notes"] }),
+    ).toBe(true);
+    expect(isSentRequest({ ...sent("accepted"), handover_checked: "x" })).toBe(
+      false,
+    );
+    expect(isSentRequest({ ...sent("accepted"), handover_checked: [1] })).toBe(
+      false,
+    );
+    const without: Record<string, unknown> = { ...sent("accepted") };
+    delete without.handover_checked;
+    expect(isSentRequest(without)).toBe(false);
+
+    expect(
+      isReceivedRequest({ ...received(), handover_checked: ["care_notes"] }),
+    ).toBe(true);
+    const withoutReceived = received();
+    delete withoutReceived.handover_checked;
+    expect(isReceivedRequest(withoutReceived)).toBe(false);
+  });
+
+  it("needs when the request was accepted, or null if it never was", () => {
+    expect(
+      isSentRequest({ ...sent("accepted"), accepted_at: "2026-11-02T10:00:00Z" }),
+    ).toBe(true);
+    expect(isSentRequest({ ...sent("accepted"), accepted_at: 5 })).toBe(false);
+    const without: Record<string, unknown> = { ...sent("accepted") };
+    delete without.accepted_at;
+    expect(isSentRequest(without)).toBe(false);
+
+    expect(
+      isReceivedRequest({ ...received(), accepted_at: "2026-11-02T10:00:00Z" }),
+    ).toBe(true);
+    const withoutReceived = received();
+    delete withoutReceived.accepted_at;
+    expect(isReceivedRequest(withoutReceived)).toBe(false);
+  });
+
   it("tracks each side's handover confirmation", () => {
     expect(
       isSentRequest({ ...sent("accepted"), owner_confirmed_at: "2026-11-02T10:00:00Z" }),
@@ -245,6 +310,26 @@ describe("response shape guards", () => {
     delete withoutApplicantName.applicant_name;
     expect(isReceivedRequest(withoutApplicantName)).toBe(false);
     expect(isReceivedRequest({ ...received(), applicant_name: 5 })).toBe(false);
+  });
+
+  it("accepts and validates the applicant photo and bio on a received request (US-28)", () => {
+    expect(
+      isReceivedRequest({
+        ...received(),
+        applicant_photo_url: "https://pub.r2.dev/users/1/bruno.jpg",
+        applicant_bio: "Calm home with a fenced yard.",
+      }),
+    ).toBe(true);
+    expect(
+      isReceivedRequest({ ...received(), applicant_photo_url: 5 }),
+    ).toBe(false);
+    expect(isReceivedRequest({ ...received(), applicant_bio: 5 })).toBe(false);
+    const withoutPhoto = received();
+    delete withoutPhoto.applicant_photo_url;
+    expect(isReceivedRequest(withoutPhoto)).toBe(false);
+    const withoutBio = received();
+    delete withoutBio.applicant_bio;
+    expect(isReceivedRequest(withoutBio)).toBe(false);
   });
 
   it("rejects a received request without an applicant username", () => {

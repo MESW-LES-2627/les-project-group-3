@@ -7,6 +7,12 @@
 | **Scope** | US-10 (see how well an animal fits my home); the scoring of an animal against a Matchmaker profile |
 | **Related** | [0008-matchmaker-profile](0008-matchmaker-profile.md), [0011-animal-match-profile](0011-animal-match-profile.md), [0005-fetch-animal-data](0005-fetch-animal-data.md), [MatchingAlgorithms](../../research/MatchingAlgorithms.md) |
 
+> **Amended by [0034-visitor-matchmaker-quiz](0034-visitor-matchmaker-quiz.md):** a
+> visitor's unsaved answers are scored by the public
+> `POST /animals/{id}/compatibility/preview`; the animal page offers visitors the
+> quiz, not only a login link (decision 11). The strategies score
+> `MatchmakerAnswers`, which a saved `MatchmakerProfile` extends with its owner.
+
 ## Context
 
 ADR 0008 stores an adopter's answers and ADR 0011 translates an animal onto the

@@ -16,7 +16,12 @@ from patas_backend.models.adoption import (
     ApplicationDeclined,
     ApplicationWithdrawn,
 )
-from patas_backend.models.animal import Animal, AnimalRepository, AnimalUnpublished
+from patas_backend.models.animal import (
+    Animal,
+    AnimalRemovedByAdmin,
+    AnimalRepository,
+    AnimalUnpublished,
+)
 from patas_backend.models.events import DomainEvent
 from patas_backend.services.events import EventDispatcher
 
@@ -72,7 +77,7 @@ async def adopt_animal(
 
 
 async def close_open_applications(
-    event: AnimalUnpublished, session: AsyncSession
+    event: AnimalUnpublished | AnimalRemovedByAdmin, session: AsyncSession
 ) -> list[DomainEvent]:
     return await _close_open_applications(session, event.animal_id)
 
@@ -83,3 +88,4 @@ def register_adoption_handlers(dispatcher: EventDispatcher) -> None:
     dispatcher.register(ApplicationWithdrawn, release_animal)
     dispatcher.register(ApplicationAdopted, adopt_animal)
     dispatcher.register(AnimalUnpublished, close_open_applications)
+    dispatcher.register(AnimalRemovedByAdmin, close_open_applications)

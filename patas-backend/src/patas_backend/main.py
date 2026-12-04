@@ -16,12 +16,29 @@ from patas_backend.routers import (
     adoption,
     animals,
     compatibility,
+    conversation,
+    conversation_log,
     health,
+    internal_emails,
     matchmaker_profile,
     matchmaker_swipes,
+    notifications,
+    reports,
 )
 from patas_backend.services.adoption_handlers import register_adoption_handlers
+from patas_backend.services.email import EmailSender, build_email_sender
 from patas_backend.services.events import EventDispatcher
+from patas_backend.services.file_store import FileStore, build_file_store
+from patas_backend.services.live import (
+    AblyPublisher,
+    LiveAnnouncer,
+    LivePublisher,
+    NullPublisher,
+    register_live_handlers,
+)
+from patas_backend.services.notification_handlers import (
+    register_notification_handlers,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -29,10 +46,19 @@ logger = logging.getLogger(__name__)
 def create_app(
     settings: Settings | None = None,
     key_provider: JwksKeyProvider | None = None,
+    publisher: LivePublisher | None = None,
+    email_sender: EmailSender | None = None,
+    file_store: FileStore | None = None,
 ) -> FastAPI:
-    """Build the app. `key_provider` is the seam tests use to inject a key set."""
+    """Build the app. `key_provider`, `publisher`, and `email_sender` are seams
+    for tests."""
     settings = settings or Settings()
     engine = create_async_engine(settings.database_url)
+    live: LivePublisher = publisher or (
+        AblyPublisher(settings.ably_api_key)
+        if settings.ably_api_key
+        else NullPublisher()
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -47,16 +73,23 @@ def create_app(
             raise e
 
         yield
+        await live.close()
         await engine.dispose()
 
     app = FastAPI(title="Patas", lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    app.state.email_sender = email_sender or build_email_sender(settings)
+    app.state.file_store = file_store or build_file_store(settings)
     # The one place that decides who reacts to which domain event. A new feature
     # (chat, notifications) registers its handlers here, not in the adoption code.
     dispatcher = EventDispatcher()
     register_adoption_handlers(dispatcher)
+    # After the consistency handlers only to save work: a refused change rolls back
+    # its notification anyway.
+    register_notification_handlers(dispatcher)
+    register_live_handlers(dispatcher, LiveAnnouncer(live, app.state.session_factory))
     app.state.dispatcher = dispatcher
     app.state.verifier = JwtVerifier(
         key_provider or RemoteJwksKeyProvider(settings.jwks_url),
@@ -67,9 +100,14 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(animals.router)
     app.include_router(adoption.router)
+    app.include_router(conversation.router)
+    app.include_router(conversation_log.router)
+    app.include_router(notifications.router)
+    app.include_router(reports.router)
     app.include_router(matchmaker_profile.router)
     app.include_router(matchmaker_swipes.router)
     app.include_router(compatibility.router)
+    app.include_router(internal_emails.router)
     app.include_router(health.router)
 
     return app

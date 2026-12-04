@@ -2,6 +2,8 @@
 // no React and no server imports, so server and client components can share it.
 // The values mirror the backend enums (ADR 0008); the backend stays the source of truth.
 
+import { isDistrict, type District } from "@/lib/animal-profile";
+
 export const HOUSING = ["apartment", "house_no_yard", "house_with_yard"] as const;
 export const TIME_AWAY = ["few_hours", "half_day", "most_of_day"] as const;
 export const ENERGY = ["low", "moderate", "high"] as const;
@@ -24,8 +26,15 @@ export type MatchmakerAnswers = {
 
 export type AnswerKey = keyof MatchmakerAnswers;
 
+// The saved profile: the answers plus an optional district. The district is kept out
+// of MatchmakerAnswers because those are also what an animal's owner sees on a
+// request, and the district is private (US-29).
+export type MatchmakerProfile = MatchmakerAnswers & { district: District | null };
+
 // What the form holds while it is filled in: null means "not answered yet".
-export type Draft = { [K in AnswerKey]: MatchmakerAnswers[K] | null };
+export type Draft = { [K in AnswerKey]: MatchmakerAnswers[K] | null } & {
+  district: District | null;
+};
 
 // The order the form asks the questions in.
 export const ANSWER_KEYS: readonly AnswerKey[] = [
@@ -46,6 +55,7 @@ export const EMPTY_DRAFT: Draft = {
   has_children: null,
   has_dogs: null,
   has_cats: null,
+  district: null,
 };
 
 function isOneOf<T extends string>(
@@ -75,7 +85,18 @@ export function isMatchmakerAnswers(
   );
 }
 
-export function draftFrom(saved: MatchmakerAnswers | null): Draft {
+// The backend always sends the district, null when none is saved.
+export function isMatchmakerProfile(
+  value: unknown,
+): value is MatchmakerProfile {
+  if (!isMatchmakerAnswers(value)) {
+    return false;
+  }
+  const { district } = value as Record<string, unknown>;
+  return district === null || isDistrict(district);
+}
+
+export function draftFrom(saved: MatchmakerProfile | null): Draft {
   return saved ? { ...saved } : { ...EMPTY_DRAFT };
 }
 
@@ -83,7 +104,8 @@ export function answeredCount(draft: Draft): number {
   return ANSWER_KEYS.filter((key) => draft[key] !== null).length;
 }
 
-export function isComplete(draft: Draft): draft is MatchmakerAnswers {
+// The district is optional, so it never counts towards being complete.
+export function isComplete(draft: Draft): draft is MatchmakerProfile {
   return answeredCount(draft) === ANSWER_KEYS.length;
 }
 
@@ -91,18 +113,78 @@ export function firstUnanswered(draft: Draft): AnswerKey | null {
   return ANSWER_KEYS.find((key) => draft[key] === null) ?? null;
 }
 
-// True when the draft holds exactly the saved answers (or nothing, if none is saved).
+// True when the draft holds exactly the saved profile (or nothing, if none is saved).
 export function matchesSaved(
   draft: Draft,
-  saved: MatchmakerAnswers | null,
+  saved: MatchmakerProfile | null,
 ): boolean {
-  return ANSWER_KEYS.every((key) => draft[key] === (saved ? saved[key] : null));
+  return (
+    ANSWER_KEYS.every((key) => draft[key] === (saved ? saved[key] : null)) &&
+    draft.district === (saved ? saved.district : null)
+  );
 }
 
 export type SaveOutcome =
-  | { ok: true; answers: MatchmakerAnswers }
+  | { ok: true; answers: MatchmakerProfile }
   | { ok: false; error: string };
 export type DeleteOutcome = { ok: true } | { ok: false; error: string };
+
+// What the form says about keeping the answers. A visitor's are never saved, so
+// nothing their form says about them may say "saved" or "saving" (ADR 0034).
+export type FormWording = {
+  submit: string;
+  pending: string;
+  saved: string;
+  upToDate: string;
+  unsaved: string;
+  incomplete: string;
+  removed: string;
+  remove: {
+    title: string;
+    why: string;
+    groupLabel: string;
+    question: string;
+    confirm: string;
+    pending: string;
+  };
+};
+
+export const PROFILE_WORDING: FormWording = {
+  submit: "Save my profile",
+  pending: "Saving…",
+  saved: "Profile saved",
+  upToDate: "All changes saved",
+  unsaved: "You have unsaved changes",
+  incomplete: "Please answer every question before saving.",
+  removed: "Profile deleted",
+  remove: {
+    title: "Delete my profile",
+    why: "This removes all your answers. You can fill them in again whenever you like.",
+    groupLabel: "Confirm deleting your profile",
+    question: "Delete your profile?",
+    confirm: "Yes, delete",
+    pending: "Deleting…",
+  },
+};
+
+// Placeholder wording: the team still has to agree on it.
+export const VISITOR_WORDING: FormWording = {
+  submit: "Use these answers",
+  pending: "Updating…",
+  saved: "Answers kept for this visit",
+  upToDate: "These answers are in use",
+  unsaved: "You have changes not in use yet",
+  incomplete: "Please answer every question first.",
+  removed: "Answers cleared",
+  remove: {
+    title: "Clear my answers",
+    why: "This forgets your answers in this browser. You can answer again whenever you like.",
+    groupLabel: "Confirm clearing your answers",
+    question: "Clear your answers?",
+    confirm: "Yes, clear",
+    pending: "Clearing…",
+  },
+};
 
 export type Option<T extends string> = {
   value: T;

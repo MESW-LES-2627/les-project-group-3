@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { AdoptionSection } from "@/components/adoption/adoption-section";
+import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
 import { FitSection } from "@/components/compatibility/fit-section";
+import { ReportButton } from "@/components/report-button";
+import { submitReportAction } from "@/app/reports/actions";
 import { animalStatusLabel } from "@/lib/adoption-status";
 import { districtLabel } from "@/lib/animal-profile";
+import { auth } from "@/lib/auth";
 import { backendUrl } from "@/lib/backend";
+import { getActiveReportTargets } from "@/lib/reports-api";
+import { isTargetActivelyReported } from "@/lib/reporting";
 import { personLabel } from "@/lib/username";
 
 type Props = {
@@ -24,6 +31,8 @@ type Animal = {
   owner_username: string;
   age_in_months: number | null;
   adoption_status: string;
+  is_removed_by_admin: boolean;
+  admin_removal_reason: string | null;
   sex: string | null;
   is_neutered: string | null;
   district: string | null;
@@ -64,6 +73,35 @@ async function getAnimal(id: string): Promise<Animal | null> {
   }
 
   return (await response.json()) as Animal;
+}
+
+// An unpublished animal is hidden from everyone but its owner, who still opens
+// it from My animals or a request (ADR 0032).
+async function getOwnAnimal(id: string): Promise<Animal | null> {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  if (!session) {
+    return null;
+  }
+  const { token } = await auth.api.getToken({ headers: requestHeaders });
+  const response = await fetch(
+    `${backendUrl()}/me/animals/${encodeURIComponent(id)}`,
+    { cache: "no-store", headers: { Authorization: `Bearer ${token}` } },
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(`Unable to load animal: backend returned ${response.status}`);
+  }
+
+  return (await response.json()) as Animal;
+}
+
+async function findAnimal(id: string): Promise<Animal | null> {
+  return (await getAnimal(id)) ?? (await getOwnAnimal(id));
 }
 
 function formatValue(value: string): string {
@@ -118,7 +156,7 @@ function TextDetail({ title, value }: { title: string; value: string | null }) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   try {
-    const animal = await getAnimal(id);
+    const animal = await findAnimal(id);
     return {
       title: animal ? `${animal.name} | Patas` : "Animal Not Found | Patas",
     };
@@ -131,14 +169,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function AnimalDetail({ params }: Props) {
   const { id } = await params;
-  const animal = await getAnimal(id);
+  const animal = await findAnimal(id);
 
   if (!animal) {
     notFound();
   }
+  const session = await auth.api.getSession({ headers: await headers() });
+  const reportTarget = { type: "animal" as const, id: animal.id };
+  const hasActiveReport =
+    session !== null && session.user.id !== animal.owner_id
+      ? isTargetActivelyReported(await getActiveReportTargets(), reportTarget)
+      : false;
 
   return (
     <section className="rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
+      {animal.is_removed_by_admin ? (
+        <AdminRemovalNotice reason={animal.admin_removal_reason} />
+      ) : animal.adoption_status === "unavailable" ? (
+        <p className="mb-6 rounded-xl bg-muted/10 px-4 py-3 text-sm text-muted">
+          Only you can see this page: {animal.name} is not visible in the
+          catalog. Republish it from{" "}
+          <Link href="/animals/mine" className="font-semibold text-forest underline">
+            My animals
+          </Link>{" "}
+          to show it again.
+        </p>
+      ) : null}
       {animal.photo_urls.length > 0 && (
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {animal.photo_urls.map((url, index) => (
@@ -167,10 +223,24 @@ async function AnimalDetail({ params }: Props) {
       <h1 className="mt-4 text-3xl font-bold text-forest sm:text-4xl">
         {animal.name}
       </h1>
+      {animal.is_removed_by_admin ? (
+        <span className="mt-3 inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+          Removed by administrator
+        </span>
+      ) : null}
 
-      <p className="mt-2 text-sm text-muted">
-        Published by {personLabel(animal.owner_name, animal.owner_username)}
-      </p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          Published by {personLabel(animal.owner_name, animal.owner_username)}
+        </p>
+        {session && session.user.id !== animal.owner_id ? (
+          <ReportButton
+            target={reportTarget}
+            action={submitReportAction}
+            initiallySubmitted={hasActiveReport}
+          />
+        ) : null}
+      </div>
 
       <div className="mt-6 space-y-6">
         <DetailGroup
