@@ -27,3 +27,19 @@ This is a short reflection on how AI was used, not a chronological prompt log.
 | AI kept visitor quiz answers after logout and showed a "saved" state even though visitors do not persist their answers. | The team noticed the mismatch between the logout behavior and the visitor quiz UI. | Cleared the visitor answers on logout and changed the UI to describe session-only answers accurately. |
 | AI added header links that worked at desktop width but caused horizontal scrolling on phones. | The team reviewed the mobile layout after adding the visitor Matchmaker and notification links. | Kept the links responsive, used a bell-only notification presentation below 640 px, and wrapped or resized header content so narrow screens do not scroll sideways. |
 | AI did not test the owner sending a chat message and did not update ADR 0019 to cover the new request event. | The team checked the chat acceptance coverage and the adoption ADR before committing. | Added owner chat-message coverage and documented the request event in the adoption/request architecture notes. |
+
+## Linked change
+
+Link one completed change that illustrates the account above (for example, a
+pull request or commit). Briefly identify the AI contribution and the human
+review, decision, or correction visible in that change.
+
+- Change link: [PR #164 - Remove a listing as an administrator](https://github.com/MESW-LES-2627/les-project-group-3/pull/164)
+- What it demonstrates: AI helped draft the listing-removal and report-dismissal implementation and acceptance coverage. The team defined the moderation rules and reviewed the implementation against ADR 0038.
+
+## What worked well and what we will change
+
+AI was useful for producing initial vertical slices quickly: email-sender and
+password-reset structures, Next.js pages and UI mockups and first drafts.
+The adr system is working very well in maintaining consistency throught the implmenetation, and keeping every member and their AI usage informed on other teams members' design and implementation details.
+We noticed that as different models have different capacities, some implementations that one model could do easily were a struggle for another one, so trying to pick the best model for the task at hand is a very important decision.
