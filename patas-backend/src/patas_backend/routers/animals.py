@@ -1,8 +1,6 @@
-import uuid
 from typing import Annotated
 from uuid import UUID
 
-import boto3
 from fastapi import (
     APIRouter,
     Depends,
@@ -41,19 +39,15 @@ from patas_backend.models.matching.scales import (
 )
 from patas_backend.models.user import User
 from patas_backend.services.animals import AnimalService
+from patas_backend.services.storage import (
+    MAX_PHOTO_BYTES,
+    InvalidUploadUrl,
+    PhotoStorage,
+    UnsupportedImageType,
+    UploadsNotConfigured,
+)
 
 router = APIRouter()
-
-ALLOWED_IMAGE_TYPES = {
-    "image/jpeg": ".jpg",
-    "image/png": ".png",
-    "image/webp": ".webp",
-}
-
-
-# Placeholder until the team agrees on the limit.
-MAX_PHOTO_BYTES = 5 * 1024 * 1024
-UPLOAD_URL_LIFETIME_SECONDS = 300
 
 
 class PresignedUrlRequest(BaseModel):
@@ -218,12 +212,14 @@ def get_settings(request: Request) -> Settings:
 
 def check_own_uploads(photo_urls: list[str], owner: User, settings: Settings) -> None:
     """Only photos the owner uploaded through Patas: no third-party URLs."""
-    prefix = f"{settings.public_upload_url.rstrip('/')}/animals/{owner.id}/"
-    if any(not url.startswith(prefix) for url in photo_urls):
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Photos must be uploaded through Patas",
-        )
+    storage = PhotoStorage(settings)
+    for url in photo_urls:
+        try:
+            storage.ensure_own_url(url, scope="animals", owner_id=owner.id)
+        except InvalidUploadUrl as error:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)
+            ) from error
 
 
 @router.post("/animals/presigned-url", response_model=PresignedUrlResponse)
@@ -233,43 +229,24 @@ async def create_presigned_url(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> PresignedUrlResponse:
     """A short-lived URL the browser uses to upload a photo straight to R2."""
-    if not settings.uploads_configured:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Photo uploads are not configured"
+    storage = PhotoStorage(settings)
+    try:
+        signed = storage.presign_upload(
+            scope="animals",
+            owner_id=owner.id,
+            content_type=body.content_type,
+            size=body.size,
         )
-    extension = ALLOWED_IMAGE_TYPES.get(body.content_type)
-    if extension is None:
+    except UploadsNotConfigured as error:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(error)) from error
+    except UnsupportedImageType as error:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Unsupported image type. Use JPEG, PNG, or WebP.",
-        )
-
-    file_name = f"animals/{owner.id}/{uuid.uuid4()}{extension}"
-
-    s3_client = boto3.client(
-        "s3",
-        endpoint_url=settings.aws_s3_endpoint_url,
-        region_name="auto",
-        # Passed explicitly so credentials loaded from .env work too (boto3 alone
-        # only reads the process environment).
-        aws_access_key_id=settings.aws_access_key_id or None,
-        aws_secret_access_key=settings.aws_secret_access_key or None,
-    )
-
-    upload_url = s3_client.generate_presigned_url(
-        "put_object",
-        Params={
-            "Bucket": settings.aws_storage_bucket_name,
-            "Key": file_name,
-            "ContentType": body.content_type,
-            "ContentLength": body.size,
-        },
-        ExpiresIn=UPLOAD_URL_LIFETIME_SECONDS,
-    )
+            status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)
+        ) from error
 
     return PresignedUrlResponse(
-        upload_url=upload_url,
-        public_url=f"{settings.public_upload_url.rstrip('/')}/{file_name}",
+        upload_url=signed.upload_url,
+        public_url=signed.public_url,
     )
 
 

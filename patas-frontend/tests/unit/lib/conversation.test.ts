@@ -44,6 +44,8 @@ function received(id: string): ReceivedRequest {
     animal_photo_url: null,
     applicant_name: "Bruno",
     applicant_username: "bruno",
+    applicant_photo_url: null,
+    applicant_bio: null,
     status: "accepted",
     note: "I have a garden",
     owner_note: null,

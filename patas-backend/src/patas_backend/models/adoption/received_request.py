@@ -9,8 +9,8 @@ from patas_backend.models.adoption.status import ApplicationStatus
 
 @dataclass(frozen=True)
 class ReceivedRequest:
-    """One request received by the animal's owner, with its saved profile and the
-    animal's name and photo."""
+    """One request received by the animal's owner, with the saved Matchmaker
+    profile, the animal's name and photo, and the applicant's current profile."""
 
     id: UUID
     animal_id: UUID
@@ -24,6 +24,8 @@ class ReceivedRequest:
     applicant_profile: ProfileSnapshot
     owner_note: str | None
     created_at: datetime
+    applicant_photo_url: str | None = None
+    applicant_bio: str | None = None
     owner_confirmed_at: datetime | None = None
     applicant_confirmed_at: datetime | None = None
     handover_checked: frozenset[HandoverItem] = frozenset()

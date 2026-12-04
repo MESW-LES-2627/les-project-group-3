@@ -17,6 +17,8 @@ type UserProfile = {
   email: string;
   username: string;
   is_platform_admin: boolean;
+  photo_url: string | null;
+  bio: string | null;
 };
 
 async function getProfile(token: string): Promise<UserProfile> {
@@ -50,6 +52,8 @@ async function ProfileContent() {
       <ProfileForm
         initialName={profile.name}
         initialUsername={profile.username}
+        initialPhotoUrl={profile.photo_url}
+        initialBio={profile.bio}
         email={profile.email}
       />
     </section>
@@ -68,7 +72,9 @@ export default function ProfilePage() {
           Citizen profile
         </h1>
         <p className="mt-2 text-sm text-muted">
-          Manage your personal details. Your name and username are shown on the animals you publish and the requests you send.
+          Manage your personal details. Your name, username, photo, and short
+          description help owners get to know you when you send an adoption
+          request.
         </p>
       </div>
 
@@ -78,4 +84,3 @@ export default function ProfilePage() {
     </main>
   );
 }
-

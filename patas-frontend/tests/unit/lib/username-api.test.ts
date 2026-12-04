@@ -134,3 +134,21 @@ describe("updateMe", () => {
     });
   });
 });
+
+describe("updateMe profile photo and bio", () => {
+  it("serializes bio and photo_url changes including explicit null to clear them", async () => {
+    fetchMock.mockResolvedValue(reply(200, {}));
+
+    expect(
+      await updateMe({
+        bio: null,
+        photo_url: "https://pub.r2.dev/users/1/pic.png",
+      }),
+    ).toEqual({ ok: true });
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(String(init?.body))).toEqual({
+      bio: null,
+      photo_url: "https://pub.r2.dev/users/1/pic.png",
+    });
+  });
+});

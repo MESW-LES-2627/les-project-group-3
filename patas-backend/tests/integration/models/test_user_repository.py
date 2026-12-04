@@ -229,3 +229,25 @@ async def test_is_username_taken_ignores_case(
 
     async with session_factory() as session:
         assert await UserRepository(session).is_username_taken(asked) is taken
+
+
+async def test_update_persists_and_clears_photo_url_and_bio(
+    session_factory: Factory,
+) -> None:
+    user = await _ensure(session_factory, _ana())
+    user.change_photo_url("https://pub.r2.dev/users/ana/pic.jpg")
+    user.change_bio("I work from home and love walking.")
+
+    async with session_factory.begin() as session:
+        updated = await UserRepository(session).update(user)
+
+    assert updated.photo_url == "https://pub.r2.dev/users/ana/pic.jpg"
+    assert updated.bio == "I work from home and love walking."
+
+    updated.change_photo_url(None)
+    updated.change_bio(None)
+    async with session_factory.begin() as session:
+        cleared = await UserRepository(session).update(updated)
+
+    assert cleared.photo_url is None
+    assert cleared.bio is None

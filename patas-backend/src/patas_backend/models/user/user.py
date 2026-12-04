@@ -4,6 +4,8 @@ from uuid import UUID
 from patas_backend.models.user.errors import InvalidUser
 from patas_backend.models.user.username import derive_username, validate_username
 
+MAX_BIO_LENGTH = 500
+
 
 def validate_name(name: str) -> str:
     cleaned = name.strip()
@@ -20,6 +22,24 @@ def validate_email(email: str) -> str:
     return cleaned
 
 
+def validate_bio(bio: str | None) -> str | None:
+    if bio is None:
+        return None
+    cleaned = bio.strip()
+    if not cleaned:
+        return None
+    if len(cleaned) > MAX_BIO_LENGTH:
+        raise InvalidUser(f"bio must be at most {MAX_BIO_LENGTH} characters")
+    return cleaned
+
+
+def validate_photo_url(photo_url: str | None) -> str | None:
+    if photo_url is None:
+        return None
+    cleaned = photo_url.strip()
+    return cleaned or None
+
+
 @dataclass
 class User:
     id: UUID
@@ -27,12 +47,16 @@ class User:
     email: str
     username: str
     is_platform_admin: bool = False
+    photo_url: str | None = None
+    bio: str | None = None
 
     def __post_init__(self) -> None:
         # Invariants hold however a User is built (provisioning or loaded from the DB).
         self.name = validate_name(self.name)
         self.email = validate_email(self.email)
         self.username = validate_username(self.username)
+        self.photo_url = validate_photo_url(self.photo_url)
+        self.bio = validate_bio(self.bio)
 
     @classmethod
     def provision(cls, *, id: UUID, name: str, email: str) -> "User":
@@ -57,3 +81,11 @@ class User:
     def change_username(self, username: str) -> None:
         """Change the username. Whether it is free is checked by the database."""
         self.username = validate_username(username)
+
+    def change_bio(self, bio: str | None) -> None:
+        """Change or clear the user's short description."""
+        self.bio = validate_bio(bio)
+
+    def change_photo_url(self, photo_url: str | None) -> None:
+        """Change or clear the user's profile photo URL."""
+        self.photo_url = validate_photo_url(photo_url)

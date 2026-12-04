@@ -1,6 +1,7 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
+import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { AnswerPanel } from "@/components/adoption/answer-panel";
@@ -31,6 +32,7 @@ import {
   HOUSING_OPTIONS,
   TIME_AWAY_OPTIONS,
 } from "@/lib/matchmaker-profile";
+import { personInitials } from "@/lib/profile";
 import { personLabel } from "@/lib/username";
 
 const FILTERS: (ApplicationStatus | null)[] = [null, ...APPLICATION_STATUS];
@@ -199,27 +201,68 @@ export function ReceivedRequestList({
                 {request.note}
               </p>
 
-              <section
-                aria-label="Applicant's Matchmaker profile"
-                className="mt-5 border-t border-line pt-4"
-              >
-                <h4 className="text-sm font-semibold text-forest">
-                  Matchmaker profile
-                </h4>
-                <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                  {profileAnswers(request).map(([label, answer]) => (
-                    <div
-                      key={label}
-                      className="flex items-baseline justify-between gap-3"
-                    >
-                      <dt className="text-muted">{label}</dt>
-                      <dd className="text-right font-medium text-forest">
-                        {answer}
-                      </dd>
+              <div className="mt-5 grid gap-5 border-t border-line pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+                <section aria-label="About the applicant">
+                  <h4 className="text-sm font-semibold text-forest">
+                    About the applicant
+                  </h4>
+                  <div className="mt-3 flex items-start gap-3">
+                    {request.applicant_photo_url ? (
+                      <Image
+                        src={request.applicant_photo_url}
+                        alt={`${request.applicant_name} profile photo`}
+                        width={56}
+                        height={56}
+                        unoptimized
+                        className="size-14 shrink-0 rounded-full border border-line object-cover"
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="flex size-14 shrink-0 items-center justify-center rounded-full border border-line bg-leaf-tint text-sm font-semibold text-forest"
+                      >
+                        {personInitials(request.applicant_name)}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-forest">
+                        {personLabel(
+                          request.applicant_name,
+                          request.applicant_username,
+                        )}
+                      </p>
+                      {request.applicant_bio ? (
+                        <p className="mt-1 whitespace-pre-wrap text-sm text-muted">
+                          {request.applicant_bio}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-xs text-muted">
+                          No profile description added yet.
+                        </p>
+                      )}
                     </div>
-                  ))}
-                </dl>
-              </section>
+                  </div>
+                </section>
+
+                <section aria-label="Applicant's Matchmaker profile">
+                  <h4 className="text-sm font-semibold text-forest">
+                    Matchmaker profile
+                  </h4>
+                  <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                    {profileAnswers(request).map(([label, answer]) => (
+                      <div
+                        key={label}
+                        className="flex items-baseline justify-between gap-3"
+                      >
+                        <dt className="text-muted">{label}</dt>
+                        <dd className="text-right font-medium text-forest">
+                          {answer}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              </div>
 
               {request.compatibility_concerns.length > 0 ? (
                 <section

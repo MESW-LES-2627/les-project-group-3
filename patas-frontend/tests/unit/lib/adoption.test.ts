@@ -52,6 +52,8 @@ function received(concerns: unknown[] = []): Record<string, unknown> {
     animal_photo_url: null,
     applicant_name: "Bruno",
     applicant_username: "bruno",
+    applicant_photo_url: null,
+    applicant_bio: null,
     status: "open",
     note: "I have a garden",
     owner_note: null,
@@ -308,6 +310,26 @@ describe("response shape guards", () => {
     delete withoutApplicantName.applicant_name;
     expect(isReceivedRequest(withoutApplicantName)).toBe(false);
     expect(isReceivedRequest({ ...received(), applicant_name: 5 })).toBe(false);
+  });
+
+  it("accepts and validates the applicant photo and bio on a received request (US-28)", () => {
+    expect(
+      isReceivedRequest({
+        ...received(),
+        applicant_photo_url: "https://pub.r2.dev/users/1/bruno.jpg",
+        applicant_bio: "Calm home with a fenced yard.",
+      }),
+    ).toBe(true);
+    expect(
+      isReceivedRequest({ ...received(), applicant_photo_url: 5 }),
+    ).toBe(false);
+    expect(isReceivedRequest({ ...received(), applicant_bio: 5 })).toBe(false);
+    const withoutPhoto = received();
+    delete withoutPhoto.applicant_photo_url;
+    expect(isReceivedRequest(withoutPhoto)).toBe(false);
+    const withoutBio = received();
+    delete withoutBio.applicant_bio;
+    expect(isReceivedRequest(withoutBio)).toBe(false);
   });
 
   it("rejects a received request without an applicant username", () => {
