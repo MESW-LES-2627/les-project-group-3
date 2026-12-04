@@ -610,5 +610,22 @@
       "diff_pct": null
     },
     "mutation_pct": 72.4
+  },
+  {
+    "date": "2026-12-04T13:34:14Z",
+    "branch": "staging",
+    "commit": "1085286",
+    "title": "Merge pull request #169 from MESW-LES-2627/docs/iter-3-stories-final",
+    "backend": {
+      "tests": 1241,
+      "branch_pct": 95.6,
+      "diff_pct": null
+    },
+    "frontend": {
+      "tests": 532,
+      "branch_pct": 97.6,
+      "diff_pct": null
+    },
+    "mutation_pct": 72.4
   }
 ]
