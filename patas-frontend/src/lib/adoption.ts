@@ -141,6 +141,8 @@ export type ReceivedRequest = {
   animal_photo_url: string | null;
   applicant_name: string;
   applicant_username: string;
+  applicant_photo_url: string | null;
+  applicant_bio: string | null;
   status: string;
   note: string;
   owner_note: string | null;
@@ -167,6 +169,10 @@ export function isReceivedRequest(value: unknown): value is ReceivedRequest {
       typeof request.animal_photo_url === "string") &&
     typeof request.applicant_name === "string" &&
     typeof request.applicant_username === "string" &&
+    (request.applicant_photo_url === null ||
+      typeof request.applicant_photo_url === "string") &&
+    (request.applicant_bio === null ||
+      typeof request.applicant_bio === "string") &&
     typeof request.status === "string" &&
     typeof request.note === "string" &&
     (request.owner_note === null || typeof request.owner_note === "string") &&

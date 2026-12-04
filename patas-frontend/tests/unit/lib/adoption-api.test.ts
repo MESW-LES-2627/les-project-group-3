@@ -42,6 +42,8 @@ const receivedRequest = {
   animal_photo_url: null,
   applicant_name: "Bruno",
   applicant_username: "bruno",
+  applicant_photo_url: null,
+  applicant_bio: null,
   status: "open",
   note: "Hi",
   owner_note: null,
