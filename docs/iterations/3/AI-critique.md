@@ -8,6 +8,7 @@ This is a short reflection on how AI was used, not a chronological prompt log.
 | :-- | :-- | :-- |
 | Email delivery & password reset (Task #108, US-27, ADRs 0027–0028) | AI drafted the `EmailSender` strategy (`SmtpEmailSender`, `InMemoryEmailSender`, `BackendEmailSender`), the `POST /internal/emails` endpoint, pure password-reset helpers, Better Auth wiring, the AT-27 acceptance test suite, and the `/forgot-password` and `/reset-password` pages. | The team chose Mailpit for the local inbox, SMTP everywhere via `aiosmtplib` (avoiding provider SDK lock-in), routing auth emails through the single backend email service, 1-hour token TTL, session revocation on reset, and running AT-27 against a real PostgreSQL `patas_auth` schema in Vitest. The team verified every check locally and in the browser. |
 | Moderation panel (US-34, US-35 and US-37) | AI helped structure the moderation UI and draft components for report categories, report details, loading and unauthorized states, and administrator actions. | The team designed and reviewed the moderation workflow, report targets and privacy boundaries, and decided how listing removal and report dismissal should work. |
+| Real-time chat and chat files (US-21, US-22, ADRs 0029–0030) | AI compared transport options. It drafted the `Message` aggregate, the per-user Ably channel publisher, the file upload endpoint with Pillow checks, and the AT-24/AT-25 acceptance tests. | The team chose a hosted service (Ably) over a self-built WebSocket hub. It decided that the request's State decides who may write, and which file types are allowed. The chat was checked end to end against the real Ably service and in the browser with two accounts. |
 
 ## Decisions and human judgement
 
@@ -27,6 +28,8 @@ This is a short reflection on how AI was used, not a chronological prompt log.
 | AI kept visitor quiz answers after logout and showed a "saved" state even though visitors do not persist their answers. | The team noticed the mismatch between the logout behavior and the visitor quiz UI. | Cleared the visitor answers on logout and changed the UI to describe session-only answers accurately. |
 | AI added header links that worked at desktop width but caused horizontal scrolling on phones. | The team reviewed the mobile layout after adding the visitor Matchmaker and notification links. | Kept the links responsive, used a bell-only notification presentation below 640 px, and wrapped or resized header content so narrow screens do not scroll sideways. |
 | AI did not test the owner sending a chat message and did not update ADR 0019 to cover the new request event. | The team checked the chat acceptance coverage and the adoption ADR before committing. | Added owner chat-message coverage and documented the request event in the adoption/request architecture notes. |
+| AI recommended and installed the plain `ably` package (npm and PyPI). New Ably accounts refuse it (error 40168) and require `@ably/pubsub-device` / `ably-pubsub-server`, released after the model's knowledge. | All unit, integration and AT-24 tests passed with a stand-in publisher. Only the first real end-to-end check against Ably failed. | Switched to the server and device packages ([`14352c9`](https://github.com/MESW-LES-2627/les-project-group-3/commit/14352c9)). A test double cannot catch a wrong third-party dependency. |
+| The chat kept one "after" cursor that the sender's own message also moved. A message from the other side, saved just before, could be skipped until reload, which breaks AT-24. The backend also waited 15–25 s for an unreachable Ably. | A final whole-branch review by a fresh reviewer agent. The AI's own tests did not cover either case. | Fixed with failing tests first ([`efccf6a`](https://github.com/MESW-LES-2627/les-project-group-3/commit/efccf6a)). Concurrency cases need an explicit test, not only the happy path. |
 
 ## Linked change
 
@@ -41,5 +44,18 @@ review, decision, or correction visible in that change.
 
 AI was useful for producing initial vertical slices quickly: email-sender and
 password-reset structures, Next.js pages and UI mockups and first drafts.
-The adr system is working very well in maintaining consistency throught the implmenetation, and keeping every member and their AI usage informed on other teams members' design and implementation details.
-We noticed that as different models have different capacities, some implementations that one model could do easily were a struggle for another one, so trying to pick the best model for the task at hand is a very important decision.
+
+The ADR system worked very well for keeping the implementation consistent and
+keeping every member, and their AI sessions, informed of the others' design and
+implementation decisions. Human checking was essential wherever the AI met the
+outside world: the Ably packages passed every test and failed only against the
+real service, and the Brevo setup steps the AI gave from memory pointed to menus
+that do not exist.
+
+We also noticed that different models have different strengths: a task one model
+handled easily was a struggle for another, so choosing the model for the task
+matters.
+
+One adjustment for next time: every integration with an external service (Ably,
+Brevo, R2) gets one real end-to-end check before its PR leaves draft, instead of
+relying on test doubles until the final review.
