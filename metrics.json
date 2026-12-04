@@ -593,5 +593,22 @@
       "diff_pct": null
     },
     "mutation_pct": 72.3
+  },
+  {
+    "date": "2026-12-04T13:28:08Z",
+    "branch": "staging",
+    "commit": "e837a8d",
+    "title": "Merge pull request #167 from MESW-LES-2627/docs/iter-3-ai-critique",
+    "backend": {
+      "tests": 1241,
+      "branch_pct": 95.6,
+      "diff_pct": null
+    },
+    "frontend": {
+      "tests": 532,
+      "branch_pct": 97.6,
+      "diff_pct": null
+    },
+    "mutation_pct": 72.4
   }
 ]
