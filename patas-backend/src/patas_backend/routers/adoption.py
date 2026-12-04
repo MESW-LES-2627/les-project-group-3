@@ -138,6 +138,8 @@ class ReceivedRequestResponse(BaseModel):
     animal_photo_url: str | None
     applicant_name: str
     applicant_username: str
+    applicant_photo_url: str | None
+    applicant_bio: str | None
     status: ApplicationStatus
     note: str
     owner_note: str | None
@@ -159,6 +161,8 @@ class ReceivedRequestResponse(BaseModel):
             animal_photo_url=request.animal_photo_url,
             applicant_name=request.applicant_name,
             applicant_username=request.applicant_username,
+            applicant_photo_url=request.applicant_photo_url,
+            applicant_bio=request.applicant_bio,
             status=request.status,
             note=request.applicant_note,
             owner_note=request.owner_note,
