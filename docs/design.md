@@ -32,7 +32,7 @@ Key business rules discovered during EventStorming:
 - Multiple open adoption applications can exist for the same animal simultaneously, but at most one can be accepted at a time.
 - When an application is accepted, the animal becomes `Reserved`; other open applications remain but cannot be accepted until the animal is `Available` again.
 - The adoption is finalized only when both the owner and the applicant confirm the handover.
-- The animal's `Adopted` status is final in the MVP — an adopted animal cannot return to the same listing.
+- The animal's `Adopted` status is final in the MVP: an adopted animal cannot return to the same listing.
 
 Key assumptions about the product:
 - The platform operates as a peer-to-peer marketplace without shelter or institutional accounts in the MVP.
@@ -98,7 +98,7 @@ The main architectural boundary is between the frontend and backend: the fronten
 
 **Date:** 2026-11-03
 
-### 4.1. Scenario 1 — Shelter Support (Iteration 1)
+### 4.1. Scenario 1: Shelter Support (Iteration 1)
 
 #### Change scenario and design context
 
@@ -127,7 +127,7 @@ If implemented, shelters would be separate entities with a many to many associat
 
 **Date:** 2026-11-15
 
-### 4.2. Scenario 2 — Adoption Trial Week (Iteration 2)
+### 4.2. Scenario 2: Adoption Trial Week (Iteration 2)
 
 #### Change scenario and design context
 
@@ -158,36 +158,151 @@ handover confirmation flow, and early cancelation would follow the existing decl
 
 <!-- Repeat the subsection below for each pattern instance -->
 
-### 5.1. [Name the design challenge] — [Pattern name]
+### 5.1. Shared compatibility-scoring algorithm — Template Method
 
 #### Problem in context
 
+When scoring how a human fits with an animal they plan to adopt, we have two options: loose scoring (found in [`LooseFitStrategy`](../patas-backend/src/patas_backend/models/compatibility/loose_fit_strategy.py)) and strict scoring (found in [`StrictFitStrategy`](../patas-backend/src/patas_backend/models/compatibility/strict_fit_strategy.py)). Both calculations share the same pipeline, but customize how missing answers and penalties are applied, which habits rule out an animal completely, and how the final score is calculated.
+
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** 
+**Pattern and rationale.** After discussion with the professor, we chose Template Method as the better fit for these two calculations instead of Strategy: the base class defines the scoring steps, and the subclasses customize them through hooks (see `StrictFitStrategy`'s re-implementation of `_hides()` and `_score()`).
 
-**Mapping to the implementation.** 
+**Mapping to the implementation.**
 
 | Pattern role | Concrete implementation | Explanation |
 | --- | --- | --- |
-| [Pattern element] | [Relevant class, interface, and method names, linked to the relevant code] | [An explanation of the roles and implementation, when needed] |
+| Abstract template | [`FitGraphStrategy.evaluate()`](../patas-backend/src/patas_backend/models/compatibility/fit_graph_strategy.py) | Defines the common compatibility-scoring pipeline |
+| Concrete implementation: loose | [`LooseFitStrategy`](../patas-backend/src/patas_backend/models/compatibility/loose_fit_strategy.py) |  |
+| Concrete implementation: strict | [`StrictFitStrategy`](../patas-backend/src/patas_backend/models/compatibility/strict_fit_strategy.py) | |
+| Strategy interface | [`CompatibilityStrategy`](../patas-backend/src/patas_backend/models/compatibility/strategy.py) | Defines the public `evaluate()` contract implemented by the templates. |
 
-**Illustration:** 
+**Illustration:**
+
+[![Compatibility Strategy Template Method](design/OOD_deliverables/5_1.png)](design/other_diagams/5_1.png)
 
 #### Consequences and alternatives
 
+Template Method keeps the shared compatibility pipeline in one place, making it easier to keep loose and strict scoring consistent when graph assessment or result creation changes.  The cost is that subclasses depend on protected methods and variables in the base class, so a new mode must understand the existing template.
 
+The code could instead use Strategy subclasses that duplicate the full `evaluate()` pipeline. That would provide greater independence between calculations, but would cause more duplication and make shared changes harder to implement.
+
+### 5.2. Application state-dependent behavior — State
+
+#### Problem in context
+
+An application is the act of a user requesting to adopt an animal.
+An application's allowed actions depend on its current status. The same method, such as accepting or confirming handover, must behave differently or be rejected depending on whether the application is open, accepted, declined, withdrawn, closed, or adopted.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** The State pattern separates status-dependent behavior into concrete state objects. [`ApplicationState`](../patas-backend/src/patas_backend/models/adoption/state.py) rejects operations by default, and each concrete state overrides only the operations it allows.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Context | [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py) | Stores the application status and delegates action methods to the current state through `_state`. |
+| State interface | [`ApplicationState`](../patas-backend/src/patas_backend/models/adoption/state.py) | Implements default failure behavior for transitions or actions not valid in that state. |
+| Concrete states | [`OpenState`, `AcceptedState`, `DeclinedState`, `WithdrawnState`, `ClosedState`, `AdoptedState`](../patas-backend/src/patas_backend/models/adoption/state.py) | Override only actions allowed in their respective statuses. `_ActiveState` also factors rules shared by open and accepted applications. |
+
+**Illustration:**
+
+[![Adoption Application State pattern](design/other_diagrams/5_2.png)](design/other_diagrams/5_2.png)
+
+#### Consequences and alternatives
+
+The State pattern keeps prevents invalid transitions from being implemented as scattered status checks in services or UI code, also it makes the process of adding a new status easy, as it only needs to create a new class implmeenting the behavior.
+
+The application could instead use many `if status == ...` checks or a single transition table. Those options are possible for a small lifecycle, but they would scatter lifecycle rules and make adding or changing statuses easier to overlook.
+
+### 5.3. Translating persisted rows to domain objects — Data Mapper
+
+#### Problem in context
+
+Database rows and SQL parameters must be translated repeatedly between relational database values and domain objects.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** [`AnimalRepository`](../patas-backend/src/patas_backend/models/animal/repository.py) maps database rows and parameters to and from the domain [`Animal`](../patas-backend/src/patas_backend/models/animal/animal.py), including converting database values to domain enums. This is the Data Mapper pattern from Martin Fowler's *Patterns of Enterprise Application Architecture* (2002), not a GoF pattern.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Data Mapper | [`AnimalRepository`](../patas-backend/src/patas_backend/models/animal/repository.py) | Performs database reads and writes while keeping SQL-specific mapping outside the `Animal` class. |
+| Domain object | [`Animal`](../patas-backend/src/patas_backend/models/animal/animal.py) | Represents the animal instance without database logic. |
+
+**Illustration:**
+
+[![Animal Data Mapper pattern](design/other_diagrams/5_3.png)](design/other_diagrams/5_3.png)
+
+#### Consequences and alternatives
+
+Data Mapper keeps SQL and database representation concerns in the repository and isoates it from the business logic.
+
+An Active Record implementation would place database behavior directly on `Animal`, but that would couple the database logic to business logic and make the class hard to isolate, maintain, and refactor.
 
 ## 6. Existing code smells and possible refactorings
 
-<!-- Repeat the subsection below for each pattern instance -->
+<!-- Repeat the subsection below for each code smell or refactoring opportunity -->
 
-### 6.1. [Code smell name]
+### 6.1. Shared adoption-request entry point
 
 **Location and evidence.**
 
-**Design consequences.** 
+This could be a **Feature Envy** smell. The animal detail page and Matchmaker saved list share [`RequestForm`](../patas-frontend/src/components/adoption/request-form.tsx), one server action, and [`AdoptionService.request_to_adopt()`](../patas-backend/src/patas_backend/services/adoption.py). However, that action is located in the animal-detail route's [`actions.ts`](../patas-frontend/src/app/animals/%5Bid%5D/actions.ts), so the Matchmaker page depends on an unrelated route.
 
-**Possible refactoring.** 
+**Design consequences.**
 
-**Implementation status (if applicable).** 
+The shared action gives the Matchmaker page an unnecessary dependency on the animal-detail route, which as long as the logic doesn't change for different souces, won't cause issues.
+
+**Possible refactoring.**
+
+A possible refactoring could be **Extract Module**, by moving the shared adoption action into an adoption feature module. Animal and Matchmaker pages would keep only their presentation-specific behavior.
+
+The business rules are the same., so strategy or Template Method would not make sense here. They would be useful only if entry points later require different rules or workflow steps.
+
+**Implementation status (if applicable).**
+
+This refactoring is not implemented.
+
+### 6.2. Matchmaker answers repeated across models
+
+**Location and evidence.**
+
+This could be a **Data Clumps** smell. [`ProfileSnapshot`](../patas-backend/src/patas_backend/models/adoption/profile_snapshot.py) currently groups the applicant's seven answers and stores them as a JSON object. Each application receives the complete answer set, even though the values are logically one Matchmaker profile. This creates repeated data and ties the application record to JSON field names and conversion code.
+
+**Design consequences.**
+
+JSON snapshots can become harder to query or trace across profile changes, and application code is coupled to the snapshot's field names and conversion format.
+
+**Possible refactoring.**
+
+The proposed refactoring would use a mix of **Replace Hash with Object** and **Extract Class**. Instead of storing one JSON snapshot per application, the system would keep an append-only history of [`MatchmakerProfile`](../patas-backend/src/patas_backend/models/matchmaker_profile/matchmaker_profile.py) changes. A change entry would only record the changed field with a previous value, new value, and change time.
+
+When an application is submitted, its answers could be reconstructed by replaying the profile history up to the application creation time.
+
+This introduces more complexity than JSON snapshots, so keeping the JSON versioning makes more sense for now, but if edits need to be traceable or reconstructed later, the change log is a more useful and easily queriable than parsing JSON.
+
+**Implementation status (if applicable).**
+
+The proposed change log is not implemented; the JSON snapshot remains the current approach.
+
+### 6.3. Repeated server action validation
+
+**Location and evidence.**
+
+This is **Duplicated Code**. In the animal page [`actions.ts`](../patas-frontend/src/app/animals/%5Bid%5D/actions.ts), `fitAction()` and `visitorFitAction()` repeat checks for a string `animalId` and a supported `mode`. The Matchmaker server actions also repeat similar input validation.
+
+**Design consequences.**
+
+The same validation rules may need to be updated in several actions, increasing the chance that one entry point adopts a different check.
+
+**Possible refactoring.**
+
+The proposed **Extract Method** refactoring would make a small validator for the common ID and mode pair. Each action would keep its own public response and API call.
+
+**Implementation status (if applicable).**
+
+This refactoring makes sense to be implemented if any issue is done on those files, but is not relevant enough to merit a user story, requirement, or PR.
