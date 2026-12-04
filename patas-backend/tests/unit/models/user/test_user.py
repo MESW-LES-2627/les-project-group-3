@@ -89,3 +89,43 @@ def test_revoke_platform_admin_makes_the_user_regular_again() -> None:
     user.revoke_platform_admin()
 
     assert user.is_platform_admin is False
+
+
+def test_change_bio_trims_and_clears_when_blank_or_none() -> None:
+    user = User.provision(id=USER_ID, name="Ana", email="ana@example.com")
+    assert user.bio is None
+
+    user.change_bio("  Calm home with a fenced yard.  ")
+    assert user.bio == "Calm home with a fenced yard."
+
+    user.change_bio("   ")
+    assert user.bio is None
+
+    user.change_bio("Short bio")
+    user.change_bio(None)
+    assert user.bio is None
+
+
+def test_change_bio_rejects_text_over_500_characters() -> None:
+    user = User.provision(id=USER_ID, name="Ana", email="ana@example.com")
+    user.change_bio("a" * 500)
+    assert user.bio == "a" * 500
+
+    with pytest.raises(InvalidUser, match="500"):
+        user.change_bio("a" * 501)
+    assert user.bio == "a" * 500
+
+
+def test_change_photo_url_trims_and_clears_when_blank_or_none() -> None:
+    user = User.provision(id=USER_ID, name="Ana", email="ana@example.com")
+    assert user.photo_url is None
+
+    user.change_photo_url("  https://pub.r2.dev/users/1/a.jpg  ")
+    assert user.photo_url == "https://pub.r2.dev/users/1/a.jpg"
+
+    user.change_photo_url("   ")
+    assert user.photo_url is None
+
+    user.change_photo_url("https://pub.r2.dev/users/1/b.png")
+    user.change_photo_url(None)
+    assert user.photo_url is None

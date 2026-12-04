@@ -5,6 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from patas_backend.models.user import User, UserRepository, validate_username
 
 
+class _UnsetType:
+    """Sentinel distinguishing omitted PATCH fields from explicit None."""
+
+
+UNSET = _UnsetType()
+
+
 class UserNotFound(Exception):
     """No user has this email yet (they have never used the app after signing up)."""
 
@@ -16,21 +23,32 @@ class UserService:
         self._session_factory = session_factory
 
     async def update_profile(
-        self, user: User, *, name: str | None = None, username: str | None = None
+        self,
+        user: User,
+        *,
+        name: str | None = None,
+        username: str | None = None,
+        bio: str | None | _UnsetType = UNSET,
+        photo_url: str | None | _UnsetType = UNSET,
     ) -> User:
-        """Change the name, the username or both.
+        """Change one or more profile fields.
 
-        Raises InvalidUser for a blank name or a malformed username, and
+        Omitted optional fields (`UNSET`) keep their stored value; passing `None`
+        clears `bio` or `photo_url`. Raises InvalidUser for invalid values and
         UsernameTaken when another user has the username; nothing changes then.
         """
         async with self._session_factory.begin() as session:
             repo = UserRepository(session)
-            # Locked and reloaded: a concurrent change to the other field is kept.
+            # Locked and reloaded: a concurrent change to another field is kept.
             current = await repo.get_for_update(user.id)
             if name is not None:
                 current.change_name(name)
             if username is not None:
                 current.change_username(username)
+            if not isinstance(bio, _UnsetType):
+                current.change_bio(bio)
+            if not isinstance(photo_url, _UnsetType):
+                current.change_photo_url(photo_url)
             return await repo.update(current)
 
     async def is_username_available(self, username: str) -> bool:

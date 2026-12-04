@@ -144,3 +144,26 @@ async def test_downgrade_drops_the_username(
         )
     await engine.dispose()
     assert columns == 0
+
+
+async def test_photo_url_and_bio_default_to_null_and_enforce_checks(
+    engine: AsyncEngine,
+) -> None:
+    await _insert(engine, "Ana", "ana@example.com")
+    async with engine.connect() as conn:
+        row = (await conn.execute(text("SELECT photo_url, bio FROM patas.users"))).one()
+    assert (row.photo_url, row.bio) == (None, None)
+
+    with pytest.raises(IntegrityError, match="users_photo_url_nonblank_check"):
+        async with engine.begin() as conn:
+            await conn.execute(text("UPDATE patas.users SET photo_url = '   '"))
+
+    with pytest.raises(IntegrityError, match="users_bio_length_check"):
+        async with engine.begin() as conn:
+            await conn.execute(text("UPDATE patas.users SET bio = '   '"))
+
+    with pytest.raises(IntegrityError, match="users_bio_length_check"):
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("UPDATE patas.users SET bio = :bio"), {"bio": "a" * 501}
+            )
