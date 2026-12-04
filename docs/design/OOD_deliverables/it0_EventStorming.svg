@@ -1170,18 +1170,11 @@
                              id="g1102"
                              transform="matrix(1.2936852,0,0,1.2936852,21.623413,23.565918)"><text
                                id="text1096"
-                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
+                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans,sans-serif;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
                                transform="translate(0,19)"><tspan
                                  id="tspan1094"
                                  y="0"
-                                 x="0 10.557907 15.540802 21.0065 26.472198 31.045166 43.561615 55.130676 60.113571 77.239426 87.633362 93.09906 97.672028 104.71364 116.24626 124.00755 141.13341 145.70638 160.35445 165.33734 172.98932">Fill Animal form with</tspan></text>
-<text
-                               id="text1100"
-                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
-                               transform="translate(0,45)"><tspan
-                                 id="tspan1098"
-                                 y="0"
-                                 x="0 11.997208 22.27269 29.924667">data</tspan></text>
+                                 x="0">Publish animal</tspan></text>
 </g></g></g></g></g></g><g
                    id="g1164"
                    transform="translate(59,220)"><g
@@ -1222,18 +1215,11 @@
                              id="g1154"
                              transform="matrix(1.2936852,0,0,1.2936852,21.416992,23.538055)"><text
                                id="text1148"
-                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
+                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans,sans-serif;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
                                transform="translate(0,19)"><tspan
                                  id="tspan1146"
                                  y="0"
-                                 x="0 10.557907 15.540802 21.0065 26.472198 31.045166 42.614227 53.326996 67.975067 72.548035 82.941971 93.299469 103.65697 115.18959 126.60379 138.09996">Fill new account</tspan></text>
-<text
-                               id="text1152"
-                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
-                               transform="translate(0,45)"><tspan
-                                 id="tspan1150"
-                                 y="0"
-                                 x="0 4.9828949 16.479065 23.520676 35.053299 42.81459 59.940445 70.215927 77.867905 82.8508 94.383423">information</tspan></text>
+                                 x="0">Register account</tspan></text>
 </g></g></g></g></g></g><g
                    id="g1186"
                    transform="translate(15,2378)"><g
@@ -1362,11 +1348,18 @@
                              id="g1298"
                              transform="matrix(1.2936852,0,0,1.2936852,21.623413,23.58606)"><text
                                id="text1296"
-                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
+                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans,sans-serif;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
                                transform="translate(0,19)"><tspan
                                  id="tspan1294"
                                  y="0"
-                                 x="0 10.557907 15.540802 21.0065 26.472198 31.045166 41.439102 53.008163 57.991058 75.116913 85.510849 90.976547 95.549515 107.53761 115.03468 125.74745 132.78906 143.50183 150.9989 161.71167 173.28073 183.63823 194.351">Fill animal preferences</tspan></text>
+                                 x="0">Save Matchmaker</tspan></text>
+<text
+                               id="text1297"
+                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans,sans-serif;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
+                               transform="translate(0,45)"><tspan
+                                 id="tspan1295"
+                                 y="0"
+                                 x="0">preferences</tspan></text>
 </g></g></g></g></g></g><g
                    id="g1360"
                    transform="translate(59,729)"><g
@@ -1407,18 +1400,11 @@
                              id="g1350"
                              transform="matrix(1.2936852,0,0,1.2936852,21.416992,23.333374)"><text
                                id="text1344"
-                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
+                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans,sans-serif;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
                                transform="translate(0,19)"><tspan
                                  id="tspan1342"
                                  y="0"
-                                 x="0 9.291687 20.705887 32.693985 49.819839 54.802734 62.454712 67.027679 72.493378 83.95311 94.246841 99.229736">submit login</tspan></text>
-<text
-                               id="text1348"
-                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
-                               transform="translate(0,45)"><tspan
-                                 id="tspan1346"
-                                 y="0"
-                                 x="0 10.357498 17.854568 28.567337 40.564545 51.277313 62.773483 70.425461 75.408356 85.802292 91.26799">credentials</tspan></text>
+                                 x="0">Authenticate user</tspan></text>
 </g></g></g></g></g></g><g
                    id="g1408"
                    transform="translate(616,720)"><g
@@ -1998,18 +1984,11 @@
                              id="g1954"
                              transform="matrix(1.2936852,0,0,1.2936852,21.623413,23.099121)"><text
                                id="text1948"
-                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
+                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans,sans-serif;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
                                transform="translate(0,19)"><tspan
                                  id="tspan1946"
                                  y="0"
-                                 x="0 13.063019 18.528717 23.511612 33.86911 43.215454 47.788422 59.785629 70.498398 75.964096 86.676865 94.210388 104.92316 109.49612 121.48422 132.89842 140.5504 148.08392 159.61655 171.18561 175.75858 187.2912">Click delete button on</tspan></text>
-<text
-                               id="text1952"
-                               style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
-                               transform="translate(0,45)"><tspan
-                                 id="tspan1950"
-                                 y="0"
-                                 x="0 10.393936 21.962997 26.945892 44.071747 54.465683 59.931381 64.504349 76.501556 87.214325 94.866302 105.26024 110.24313 115.70883 120.2818 132.2699 142.66383 152.80267">animal detail page</tspan></text>
+                                 x="0">Unpublish animal</tspan></text>
 </g></g></g></g></g></g><g
                    id="g1986"
                    transform="translate(15,2822)"><g
@@ -2046,7 +2025,11 @@
                                  transform="matrix(0.52684581,0,0,0.52684581,0.66589355,0.47924805)"><path
                                    id="path1992"
                                    style="fill:#ffde59;fill-opacity:1;fill-rule:nonzero;stroke:none"
-                                   d="M 0,0 H 256 V 1489 H 0 Z" /></g></g></g></g></g></g></g></g><g
+                                   d="M 0,0 H 256 V 1489 H 0 Z" /><text
+                                   id="text_agg_user"
+                                   x="128"
+                                   y="110"
+                                   style="font-weight:bold;font-size:48px;font-family:CanvaSans,sans-serif;text-anchor:middle;fill:#000000">User</text></g></g></g></g></g></g></g></g><g
                    id="g2026"
                    transform="translate(13,2407)"><g
                      id="g2010" /><g
@@ -2422,7 +2405,10 @@
                                  transform="matrix(0.52684581,0,0,0.52684581,0.7142334,0.93310547)"><path
                                    id="path2336"
                                    style="fill:#ffde59;fill-opacity:1;fill-rule:nonzero;stroke:none"
-                                   d="M 0,0 H 256 V 2469 H 0 Z" /></g></g></g></g></g></g></g></g><g
+                                   d="M 0,0 H 256 V 2469 H 0 Z" /><text
+                                   id="text_agg_animal_mm"
+                                   transform="translate(144,1234) rotate(-90)"
+                                   style="font-weight:bold;font-size:46px;font-family:CanvaSans,sans-serif;text-anchor:middle;fill:#000000">Animal / MatchmakerProfile</text></g></g></g></g></g></g></g></g><g
                    id="g2404"
                    transform="translate(2738,8)"><g
                      id="g2354" /><g
@@ -2518,7 +2504,7 @@
                                transform="translate(0,19)"><tspan
                                  id="tspan2438"
                                  y="0"
-                                 x="0 12.516449 17.499344 34.625198 45.019135 50.484833 55.0578 67.045898 78.578522 87.870209 95.403732 106.1165 118.11371 122.68668 129.72829 141.26091">Aimal posted for</tspan></text>
+                                 x="0">Animal posted for</tspan></text>
 <text
                                id="text2444"
                                style="font-variant:normal;font-weight:normal;font-size:18.65999985px;font-family:CanvaSans;-inkscape-font-specification:CanvaSans-Regular;writing-mode:lr-tb;fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none"
@@ -2773,7 +2759,7 @@
                                transform="translate(0,45)"><tspan
                                  id="tspan2690"
                                  y="0"
-                                 x="0 11.997208 23.529831 35.098892 40.081787 50.357269 58.009247 62.992142 74.524765 86.093826 90.666794 101.06073 111.41823 121.77573 132.48849 144.47659 152.01012 162.72289">doniation accepted</tspan></text>
+                                 x="0">donation accepted</tspan></text>
 </g></g></g></g></g></g><g
                    id="g2756"
                    transform="translate(2025,695)"><g
