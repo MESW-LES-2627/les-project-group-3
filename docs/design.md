@@ -31,6 +31,9 @@ Key assumptions about the product:
 - The platform operates as a peer-to-peer marketplace without shelter or institutional accounts in the MVP.
 - The conversation between owner and applicant is the primary screening mechanism, replacing formal interview processes found in shelter adoptions.
 - Adoption is not a sale: the platform enforces this rule through guidelines and moderation, not through legal contracts.
+- **Open questions:** Can an adopted animal ever be re-listed if an adoption fails later? Should institutional shelters be supported in future iterations? How should screening work without formal shelter interviews, and what constitutes a valid handover confirmation?
+
+**How EventStorming shaped the domain model:** The event storming was most useful to understand what are the core features of the product, and the things that we feel make the product different from existing alternatives.
 
 ### 2.2. Domain model
 
@@ -83,23 +86,18 @@ Iteration 3 adds **Message** to support private adoption conversations, **Notifi
 
 ![Component Diagram Iteration 3](design/OOD_deliverables/it3_ComponentDiagram.png)
 
-The system is divided into four main components that collaborate through well-defined boundaries:
+The system is divided into four main components that collaborate through well-defined boundaries (in the diagram, the **large outer rectangle** represents the Patas system boundary, **dashed rounded rectangles** represent runtime containers or deployment units, and **yellow-highlighted components** indicate Iteration additions):
 
-- **Next.js Frontend** runs in the user's browser and renders the web interface. It contains *Web Pages* (screens and components for the catalog, animal profiles, Matchmaker quiz, adoption tracker, and conversations) and a *Backend API Client* that sends HTTP requests to the FastAPI backend. The frontend also includes the *Better Auth Migrator*, which creates and updates the authentication tables in the `patas_auth` schema of the database. The frontend is stateless: all domain logic and data persist on the backend.
+- **Next.js Frontend** renders the web interface and handles user authentication. It contains *Web Pages* (screens and components), a *Backend API Client* that sends REST/JSON requests over HTTPS to the FastAPI backend, and **Better Auth**, which owns authentication state in the `patas_auth` PostgreSQL schema, manages session cookies, and signs JWTs.
+- **FastAPI Backend** exposes a RESTful API and implements all domain logic. Requests flow through *Routers*, then to *Services* (business rules), which operate on *Models* (domain entities). *Repositories* provide abstracted database access via SQL, isolating the domain from SQLAlchemy details. The backend also includes an *EventDispatcher* that triggers events like message notifications and email launching.
+- **Migration Tools** manage the database schema. *Alembic* handles the backend domain tables (animals, applications, users, etc.), while the *Better Auth Migrator* manages the `patas_auth` authentication schema. 
+- **PostgreSQL Database** is the source of persistent  data, storing both domain data (`patas` schema) and authentication records (`patas_auth` schema). There are external storage services for uploaded animal photos and private conversation files outside the database.
 
-- **FastAPI Backend** exposes a RESTful API and implements all domain logic. Requests flow through *Routers* (endpoint definitions and request/response serialization), then to *Services* (use-case orchestration and business rules), which operate on *Models* (domain entities, value objects, and the adoption state machine). *Repositories* provide abstracted database access, isolating the domain from SQL and SQLAlchemy details. From iteration 2, the backend also includes an *EventDispatcher* for domain events (e.g., status changes triggering notifications) and a *PhotoService* for uploading and serving animal photos through an external photo server. This layered structure within the backend ensures that domain models remain independent of framework concerns.
+**Architectural boundaries and auth split:** The Next.js server hosts Better Auth so it can integrate natively with Next.js cookies, SSR, and auth flows out of the box, while the FastAPI backend remains stateless with respect to sessions and verifies identity via JWT. Within the backend, the router -> service -> repository flow enforces a clear separation between HTTP concerns, business logic, and data access.
 
-- **Migration Tools** manage the database schema. *Alembic* handles the backend domain tables (animals, applications, users, etc.), while the *Better Auth Migrator* manages the authentication schema. Both run as one-off commands during setup or deployment, not as part of the running application. Separating migration tools from the application ensures schema changes are versioned, reversible, and auditable.
-
-- **PostgreSQL Database** is the single source of persistent data, storing both domain data and authentication records. From iteration 2, an *External Photo Server* provides dedicated object storage for uploaded photos, decoupling file storage from the relational database.
-
-The main architectural boundary is between the frontend and backend: the frontend handles presentation and user interaction, while the backend owns all domain logic, state transitions, and data consistency rules. Within the backend, the router -> service -> repository flow enforces a clear separation between HTTP concerns, business logic, and data access.
-
-Iteration 3 introduces an external email server for sending emails and an external chat provider for live updates.
+Iteration 3 evolves the EventStorming "Notification system" into in-app notifications persisted in PostgreSQL combined with two external services: an external SMTP provider for emails and Ably for real-time updates.
 
 ## 4. Future change scenarios: coupling, cohesion, and design decisions
-
-<!-- Repeat the subsection below for each pattenr instance -->
 
 **Date:** 2026-11-03
 
