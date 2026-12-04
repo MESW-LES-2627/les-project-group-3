@@ -191,7 +191,7 @@ When scoring how a human fits with an animal they plan to adopt, we have two opt
 
 **Illustration:**
 
-[![Compatibility Strategy Template Method](design/other_diagrams/5_1.png)](design/other_diagams/5_1.png)
+[![Compatibility Strategy Template Method](design/other_diagrams/5_1.png)](design/other_diagrams/5_1.png)
 
 #### Consequences and alternatives
 
@@ -224,7 +224,7 @@ An application's allowed actions depend on its current status. The same method, 
 
 #### Consequences and alternatives
 
-The State pattern keeps prevents invalid transitions from being implemented as scattered status checks in services or UI code, also it makes the process of adding a new status easy, as it only needs to create a new class implmeenting the behavior.
+The State pattern prevents invalid transitions from being implemented as scattered status checks in services or UI code. It also makes the process of adding a new status explicit: the new state class implements only the operations that are valid in that status.
 
 The application could instead use many `if status == ...` checks or a single transition table. Those options are possible for a small lifecycle, but they would scatter lifecycle rules and make adding or changing statuses easier to overlook.
 
@@ -273,7 +273,7 @@ The shared action gives the Matchmaker page an unnecessary dependency on the ani
 
 A possible refactoring could be **Extract Module**, by moving the shared adoption action into an adoption feature module. Animal and Matchmaker pages would keep only their presentation-specific behavior.
 
-The business rules are the same., so strategy or Template Method would not make sense here. They would be useful only if entry points later require different rules or workflow steps.
+The business rules are the same, so Strategy or Template Method would not make sense here. They would be useful only if entry points later require different validation or workflow steps.
 
 **Implementation status (if applicable).**
 
