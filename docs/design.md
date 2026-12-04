@@ -1,15 +1,8 @@
 # Design Report — Patas
 
-<!--
-Keep this report in docs/design.md and update it throughout the semester.
-Replace all placeholders and remove these comments as you complete the relevant sections.
-Make every referenced model, diagram, and code location accessible from this report.
-Sections 4–6 are completed progressively, according to the iteration schedule.
--->
-
 ## 1. Project overview
 
-Patas is a **peer-to-peer animal adoption platform** that connects people who want to adopt an animal with individuals publishing animals for adoption. The entire adoption journey. From discovering an animal through the public catalog, assessing compatibility with the **Matchmaker** lifestyle quiz, sending an adoption request, communicating via private conversation, to confirming the final handover.
+Patas is a **peer-to-peer animal adoption platform** that connects people who want to adopt an animal with individuals publishing animals for adoption. It supports the entire adoption journey, from discovering an animal through the public catalog, assessing compatibility with the **Matchmaker** lifestyle quiz, sending an adoption request, communicating via private conversation, to confirming the final handover.
 
 The system's central responsibilities are: maintaining a public, filterable animal catalog; computing and explaining compatibility scores between animals and household lifestyles; orchestrating the adoption application lifecycle with its state machine; providing private, participant-only conversations with request cards and guidelines; and tracking every status change through an Adoption Tracker with in-app and email notifications.
 
@@ -168,8 +161,6 @@ handover confirmation flow, and early cancelation would follow the existing decl
 
 ## 5. Existing design pattern instances
 
-<!-- Repeat the subsection below for each pattern instance -->
-
 ### 5.1. Shared compatibility-scoring algorithm — Template Method
 
 #### Problem in context
@@ -236,7 +227,7 @@ Database rows and SQL parameters must be translated repeatedly between relationa
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** [`AnimalRepository`](../patas-backend/src/patas_backend/models/animal/repository.py) maps database rows and parameters to and from the domain [`Animal`](../patas-backend/src/patas_backend/models/animal/animal.py), including converting database values to domain enums. This is the Data Mapper pattern from Martin Fowler's *Patterns of Enterprise Application Architecture* (2002), not a GoF pattern.
+**Pattern and rationale.** [`AnimalRepository`](../patas-backend/src/patas_backend/models/animal/repository.py) maps database rows and parameters to and from the domain [`Animal`](../patas-backend/src/patas_backend/models/animal/animal.py), including converting database values to domain enums. This is the Data Mapper pattern from Martin Fowler's *Patterns of Enterprise Application Architecture* (2002), not a GoF pattern. The same pattern is used consistently across the other domain repositories (`AdoptionApplicationRepository`, `UserRepository`, `MatchmakerProfileRepository`, etc.).
 
 **Mapping to the implementation.**
 
@@ -251,13 +242,11 @@ Database rows and SQL parameters must be translated repeatedly between relationa
 
 #### Consequences and alternatives
 
-Data Mapper keeps SQL and database representation concerns in the repository and isoates it from the business logic.
+Data Mapper keeps SQL and database representation concerns in the repository and isolates it from the business logic.
 
 An Active Record implementation would place database behavior directly on `Animal`, but that would couple the database logic to business logic and make the class hard to isolate, maintain, and refactor.
 
 ## 6. Existing code smells and possible refactorings
-
-<!-- Repeat the subsection below for each code smell or refactoring opportunity -->
 
 ### 6.1. Shared adoption-request entry point
 
@@ -267,7 +256,7 @@ This could be a **Feature Envy** smell. The animal detail page and Matchmaker sa
 
 **Design consequences.**
 
-The shared action gives the Matchmaker page an unnecessary dependency on the animal-detail route, which as long as the logic doesn't change for different souces, won't cause issues.
+The shared action gives the Matchmaker page an unnecessary dependency on the animal-detail route, which as long as the logic doesn't change for different sources, won't cause issues.
 
 **Possible refactoring.**
 
@@ -295,7 +284,7 @@ The proposed refactoring would use a mix of **Replace Hash with Object** and **E
 
 When an application is submitted, its answers could be reconstructed by replaying the profile history up to the application creation time.
 
-This introduces more complexity than JSON snapshots, so keeping the JSON versioning makes more sense for now, but if edits need to be traceable or reconstructed later, the change log is a more useful and easily queriable than parsing JSON.
+This introduces more complexity than JSON snapshots, so keeping the JSON versioning makes more sense for now, but if edits need to be traceable or reconstructed later, the change log is more useful and easier to query than parsing JSON.
 
 **Implementation status (if applicable).**
 
@@ -305,7 +294,7 @@ The proposed change log is not implemented; the JSON snapshot remains the curren
 
 **Location and evidence.**
 
-This is **Duplicated Code**. In the animal page [`actions.ts`](../patas-frontend/src/app/animals/%5Bid%5D/actions.ts), `fitAction()` and `visitorFitAction()` repeat checks for a string `animalId` and a supported `mode`. The Matchmaker server actions also repeat similar input validation.
+This is **Duplicated Code**. In the animal page [`actions.ts`](../patas-frontend/src/app/animals/%5Bid%5D/actions.ts), `fitAction()` and `visitorFitAction()` repeat checks for a string `animalId` and a supported `mode`. The Matchmaker server actions in [`matchmaker/actions.ts`](../patas-frontend/src/app/matchmaker/actions.ts) also repeat similar input validation (such as `UUID_PATTERN` checks).
 
 **Design consequences.**
 
