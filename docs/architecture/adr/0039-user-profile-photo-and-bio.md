@@ -1,4 +1,4 @@
-# ADR 0036: User profile photo and short description
+# ADR 0039: User profile photo and short description
 
 | | |
 | :-- | :-- |
@@ -27,7 +27,7 @@ from that user.
    refuses non-image MIME types with `422`, and `PATCH /me` verifies that any
    non-null `photo_url` starts with the caller's own `users/{id}/` upload prefix
    and ends with an allowed image extension (`.jpg`, `.png`, `.webp`).
-3. **Database & domain invariants (`0018_add_user_profile_fields.py`).** Adds
+3. **Database & domain invariants (`0022_add_user_profile_fields.py`).** Adds
    nullable `photo_url` and `bio` columns to `patas.users` with `CHECK`
    constraints enforcing non-blank values and a 500-character limit on `bio`.
    `User.change_bio` and `User.change_photo_url` trim input and normalize blank

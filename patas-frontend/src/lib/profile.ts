@@ -1,5 +1,5 @@
 // Profile photo and short description rules. Checked here to give fast feedback
-// before a round trip; the backend enforces the same limits (ADR 0036).
+// before a round trip; the backend enforces the same limits (ADR 0039).
 
 export const BIO_MAX_LENGTH = 500;
 export const PROFILE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
