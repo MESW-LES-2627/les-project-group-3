@@ -191,7 +191,7 @@ When scoring how a human fits with an animal they plan to adopt, we have two opt
 
 **Illustration:**
 
-[![Compatibility Strategy Template Method](design/OOD_deliverables/5_1.png)](design/other_diagams/5_1.png)
+[![Compatibility Strategy Template Method](design/other_diagrams/5_1.png)](design/other_diagams/5_1.png)
 
 #### Consequences and alternatives
 
