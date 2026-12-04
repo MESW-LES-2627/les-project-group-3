@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
+import { validateBio } from "@/lib/profile";
 import { parseUsername } from "@/lib/username";
 import { updateMe } from "@/lib/username-api";
 
@@ -14,7 +15,7 @@ export type ProfileFormState = {
 
 export async function updateProfile(
   _prevState: ProfileFormState,
-  formData: FormData
+  formData: FormData,
 ): Promise<ProfileFormState> {
   const name = formData.get("name");
 
@@ -25,11 +26,23 @@ export async function updateProfile(
   if (!username.ok) {
     return { error: username.error };
   }
+  const bio = validateBio(formData.get("bio"));
+  if (!bio.ok) {
+    return { error: bio.error };
+  }
+
+  const rawPhoto = formData.get("photo_url");
+  const photoUrl =
+    typeof rawPhoto === "string" && rawPhoto.trim() !== ""
+      ? rawPhoto.trim()
+      : null;
 
   const trimmedName = name.trim();
   const outcome = await updateMe({
     name: trimmedName,
     username: username.username,
+    bio: bio.bio,
+    photo_url: photoUrl,
   });
   if (!outcome.ok) {
     return { error: outcome.error };
@@ -47,6 +60,7 @@ export async function updateProfile(
   revalidatePath("/profile");
   revalidatePath("/animals");
   revalidatePath("/animals/mine");
+  revalidatePath("/requests");
 
   return { success: true };
 }
