@@ -21,7 +21,8 @@ _INSERT = text(
     """
     INSERT INTO patas.animals
         (
-            id, owner_id, name, species, age_in_months, adoption_status, sex,
+            id, owner_id, name, species, age_in_months, adoption_status,
+            is_removed_by_admin, admin_removal_reason, sex,
             is_neutered, size, activity_level, space_requirement,
             shedding, grooming_needs, behaves_well_with_children,
             behaves_well_with_dogs, behaves_well_with_cats,
@@ -32,6 +33,7 @@ _INSERT = text(
     VALUES (
         :id, :owner_id, :name, CAST(:species AS patas.species), :age_in_months,
         CAST(:adoption_status AS patas.adoption_status),
+        :is_removed_by_admin, :admin_removal_reason,
         CAST(:sex AS patas.animal_sex),
         CAST(:is_neutered AS patas.neutered_status),
         CAST(:size AS patas.animal_size),
@@ -61,7 +63,8 @@ _SELECT_ALL_PUBLISHED = text(
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
         a.name, a.species,
-        a.age_in_months, a.adoption_status, a.sex, a.is_neutered,
+        a.age_in_months, a.adoption_status, a.is_removed_by_admin,
+        a.admin_removal_reason, a.sex, a.is_neutered,
         a.size, a.activity_level, a.space_requirement,
         a.shedding, a.grooming_needs, a.behaves_well_with_children,
         a.behaves_well_with_dogs, a.behaves_well_with_cats,
@@ -72,6 +75,7 @@ _SELECT_ALL_PUBLISHED = text(
     FROM patas.animals a
     JOIN patas.users u ON u.id = a.owner_id
     WHERE a.adoption_status != 'unavailable'
+      AND NOT a.is_removed_by_admin
     ORDER BY a.created_at DESC, a.id
     """
 )
@@ -81,7 +85,8 @@ _SELECT_RANDOM_MATCHMAKER_CANDIDATES = text(
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
         a.name, a.species,
-        a.age_in_months, a.adoption_status, a.sex, a.is_neutered,
+        a.age_in_months, a.adoption_status, a.is_removed_by_admin,
+        a.admin_removal_reason, a.sex, a.is_neutered,
         a.size, a.activity_level, a.space_requirement,
         a.shedding, a.grooming_needs, a.behaves_well_with_children,
         a.behaves_well_with_dogs, a.behaves_well_with_cats,
@@ -92,6 +97,7 @@ _SELECT_RANDOM_MATCHMAKER_CANDIDATES = text(
     FROM patas.animals a
     JOIN patas.users u ON u.id = a.owner_id
     WHERE a.adoption_status = 'available'
+      AND NOT a.is_removed_by_admin
       AND a.owner_id <> :owner_id
       AND NOT EXISTS (
           SELECT 1
@@ -111,7 +117,8 @@ _SELECT_SAVED_BY = text(
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
         a.name, a.species,
-        a.age_in_months, a.adoption_status, a.sex, a.is_neutered,
+        a.age_in_months, a.adoption_status, a.is_removed_by_admin,
+        a.admin_removal_reason, a.sex, a.is_neutered,
         a.size, a.activity_level, a.space_requirement,
         a.shedding, a.grooming_needs, a.behaves_well_with_children,
         a.behaves_well_with_dogs, a.behaves_well_with_cats,
@@ -132,6 +139,7 @@ _SELECT_SAVED_BY = text(
     WHERE s.user_id = :user_id
       AND s.disposition = 'saved'
       AND a.adoption_status = 'available'
+      AND NOT a.is_removed_by_admin
       AND a.owner_id <> :user_id
     ORDER BY s.created_at DESC, a.id
     """
@@ -142,7 +150,8 @@ _SELECT_BY_OWNER = text(
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
         a.name, a.species,
-        a.age_in_months, a.adoption_status, a.sex, a.is_neutered,
+        a.age_in_months, a.adoption_status, a.is_removed_by_admin,
+        a.admin_removal_reason, a.sex, a.is_neutered,
         a.size, a.activity_level, a.space_requirement,
         a.shedding, a.grooming_needs, a.behaves_well_with_children,
         a.behaves_well_with_dogs, a.behaves_well_with_cats,
@@ -162,7 +171,8 @@ _SELECT_BY_ID = text(
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
         a.name, a.species,
-        a.age_in_months, a.adoption_status, a.sex, a.is_neutered,
+        a.age_in_months, a.adoption_status, a.is_removed_by_admin,
+        a.admin_removal_reason, a.sex, a.is_neutered,
         a.size, a.activity_level, a.space_requirement,
         a.shedding, a.grooming_needs, a.behaves_well_with_children,
         a.behaves_well_with_dogs, a.behaves_well_with_cats,
@@ -187,6 +197,8 @@ _UPDATE = text(
         species = CAST(:species AS patas.species),
         age_in_months = :age_in_months,
         adoption_status = CAST(:adoption_status AS patas.adoption_status),
+        is_removed_by_admin = :is_removed_by_admin,
+        admin_removal_reason = :admin_removal_reason,
         sex = CAST(:sex AS patas.animal_sex),
         is_neutered = CAST(:is_neutered AS patas.neutered_status),
         size = CAST(:size AS patas.animal_size),
@@ -225,6 +237,8 @@ def _to_params(animal: Animal) -> dict[str, Any]:
         "species": animal.species.value,
         "age_in_months": animal.age_in_months,
         "adoption_status": animal.adoption_status.value,
+        "is_removed_by_admin": animal.is_removed_by_admin,
+        "admin_removal_reason": animal.admin_removal_reason,
         "sex": animal.sex.value if animal.sex is not None else None,
         "is_neutered": (
             animal.is_neutered.value if animal.is_neutered is not None else None
@@ -295,6 +309,8 @@ def _from_row(row: Row[Any]) -> Animal:
         species=Species(row.species),
         age_in_months=row.age_in_months,
         adoption_status=AdoptionStatus(row.adoption_status),
+        is_removed_by_admin=row.is_removed_by_admin,
+        admin_removal_reason=row.admin_removal_reason,
         sex=AnimalSex(row.sex) if row.sex is not None else None,
         is_neutered=(
             NeuteredStatus(row.is_neutered) if row.is_neutered is not None else None

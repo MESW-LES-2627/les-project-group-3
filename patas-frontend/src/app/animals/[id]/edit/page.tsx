@@ -8,6 +8,7 @@ import { isAnimalId, type AnimalDescription } from "@/lib/animal-form";
 import { auth } from "@/lib/auth";
 import { backendUrl } from "@/lib/backend";
 
+import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
 import { AnimalForm } from "@/components/animal/animal-form";
 
 import { editAnimalAction } from "./actions";
@@ -20,7 +21,11 @@ type Props = {
   params: Promise<{ id: string }>;
 };
 
-type OwnedAnimal = AnimalDescription & { adoption_status: string };
+type OwnedAnimal = AnimalDescription & {
+  adoption_status: string;
+  is_removed_by_admin: boolean;
+  admin_removal_reason: string | null;
+};
 
 // Not GET /animals/{id}: that one hides unpublished animals.
 async function getMyAnimal(
@@ -63,6 +68,9 @@ async function EditAnimal({ params }: Props) {
 
   return (
     <>
+      {animal.is_removed_by_admin ? (
+        <AdminRemovalNotice reason={animal.admin_removal_reason} />
+      ) : null}
       <header className="mb-10 max-w-2xl">
         <h1 className="text-3xl font-semibold text-forest sm:text-4xl">
           Edit {animal.name}

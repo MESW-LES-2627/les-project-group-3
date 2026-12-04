@@ -154,6 +154,8 @@ class AnimalResponse(BaseModel):
     special_care_notes: str | None
     other_details: str | None
     photo_urls: list[str]
+    is_removed_by_admin: bool
+    admin_removal_reason: str | None
     # The first photo, for lists that show one (ADR 0032).
     photo_url: str | None
     match_profile: AnimalMatchProfileResponse
@@ -188,6 +190,8 @@ class AnimalResponse(BaseModel):
             special_care_notes=animal.special_care_notes,
             other_details=animal.other_details,
             photo_urls=animal.photo_urls,
+            is_removed_by_admin=animal.is_removed_by_admin,
+            admin_removal_reason=animal.admin_removal_reason,
             photo_url=animal.cover_photo_url,
             match_profile=AnimalMatchProfileResponse.from_domain(
                 animal.match_profile()
@@ -293,7 +297,7 @@ async def get_animal(
     animal_id: UUID,
     service: Annotated[AnimalService, Depends(get_animal_service)],
 ) -> AnimalResponse:
-    """Public animal profile: 404 if not found or unpublished."""
+    """Public animal profile: 404 if not found, unpublished, or admin-removed."""
     animal = await service.get(animal_id)
     if animal is None or not animal.is_published:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Animal not found")

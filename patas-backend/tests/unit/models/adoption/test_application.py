@@ -1,5 +1,5 @@
-from datetime import UTC, datetime
-from uuid import uuid4
+from datetime import UTC, date, datetime
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -23,6 +23,7 @@ from patas_backend.models.adoption.state import STATES
 from patas_backend.models.conversation import (
     Attachment,
     InvalidMessage,
+    LogEntry,
     MessageKind,
     MessagePosted,
 )
@@ -701,3 +702,70 @@ def test_files_open_only_while_accepted_or_after_adoption(
     status: S, expected: bool
 ) -> None:
     assert _application(status).files_open is expected
+
+
+# US-38: a private log, written and changed only while accepted, only by its author.
+
+LOG_DATE = date(2026, 12, 10)
+
+
+def _log_entry(application: AdoptionApplication, author: UUID) -> LogEntry:
+    return LogEntry.write(
+        application_id=application.id,
+        author_id=author,
+        entry_date=LOG_DATE,
+        body="Vet visit",
+        at=NOW,
+    )
+
+
+@pytest.mark.parametrize("author", [OWNER, APPLICANT])
+def test_participant_writes_log_while_accepted(author: UUID) -> None:
+    application = _application(S.ACCEPTED)
+
+    entry = application.write_log(author, LOG_DATE, " Vet visit ", NOW)
+
+    assert entry.application_id == application.id
+    assert entry.author_id == author
+    assert entry.entry_date == LOG_DATE
+    assert entry.body == "Vet visit"
+    assert application.pull_events() == []
+
+    revised = application.revise_log(author, entry, LOG_DATE, "Changed", LATER)
+    assert revised.body == "Changed"
+    application.erase_log(author, entry)  # allowed while accepted: does not raise
+
+
+@pytest.mark.parametrize(
+    "status", [S.OPEN, S.DECLINED, S.WITHDRAWN, S.CLOSED, S.ADOPTED]
+)
+def test_log_refused_in_open_declined_withdrawn_adopted(status: S) -> None:
+    application = _application(status)
+    entry = _log_entry(application, APPLICANT)
+
+    with pytest.raises(InvalidTransition):
+        application.write_log(APPLICANT, LOG_DATE, "Vet visit", NOW)
+    with pytest.raises(InvalidTransition):
+        application.revise_log(APPLICANT, entry, LOG_DATE, "Changed", LATER)
+    with pytest.raises(InvalidTransition):
+        application.erase_log(APPLICANT, entry)
+
+
+def test_stranger_cannot_write_log() -> None:
+    application = _application(S.ACCEPTED)
+
+    with pytest.raises(ApplicationUnauthorized):
+        application.write_log(STRANGER, LOG_DATE, "Vet visit", NOW)
+
+
+def test_only_author_revises_or_erases() -> None:
+    application = _application(S.ACCEPTED)
+    entry = _log_entry(application, APPLICANT)
+    other_request = _application(S.ACCEPTED)
+    foreign = _log_entry(other_request, APPLICANT)
+
+    for by_user, target in [(OWNER, entry), (STRANGER, entry), (APPLICANT, foreign)]:
+        with pytest.raises(ApplicationUnauthorized):
+            application.revise_log(by_user, target, LOG_DATE, "Changed", LATER)
+        with pytest.raises(ApplicationUnauthorized):
+            application.erase_log(by_user, target)

@@ -18,7 +18,7 @@ from patas_backend.models.animal.enums import (
     NeuteredStatus,
     Species,
 )
-from patas_backend.models.animal.events import AnimalUnpublished
+from patas_backend.models.animal.events import AnimalRemovedByAdmin, AnimalUnpublished
 from patas_backend.models.animal.match_profile import AnimalMatchProfile
 from patas_backend.models.animal.repository import AnimalRepository
 
@@ -28,6 +28,7 @@ __all__ = [
     "Animal",
     "AnimalMatchProfile",
     "AnimalRepository",
+    "AnimalRemovedByAdmin",
     "AnimalSex",
     "AnimalSize",
     "AnimalNotAvailable",

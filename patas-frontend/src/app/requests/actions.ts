@@ -24,6 +24,12 @@ import {
   type SendOutcome,
 } from "@/lib/conversation";
 import { getMessages, postFile, postMessage } from "@/lib/conversation-api";
+import { LOG_MESSAGES, type LogOutcome } from "@/lib/conversation-log";
+import {
+  addLogEntry,
+  deleteLogEntry,
+  editLogEntry,
+} from "@/lib/conversation-log-api";
 import { HANDOVER_ITEM_KEYS } from "@/lib/handover-checklist";
 
 // A Server Action is a public endpoint: the arguments are checked again here, and the
@@ -178,4 +184,69 @@ export async function sendFileAction(
     };
   }
   return postFile(applicationId, file, file.name);
+}
+
+// US-38: the private log. Public endpoints like the others: the arguments are
+// checked again here, and the backend is the judge of who may write and when.
+const LOG_UNAVAILABLE: LogOutcome = {
+  ok: false,
+  problem: "unavailable",
+  message: LOG_MESSAGES.unavailable,
+};
+
+// Refresh unless the backend could not be reached: after a 404 or a 409 the page
+// was showing something stale, so it should show what is true now.
+function refreshLog(applicationId: string, outcome: LogOutcome): LogOutcome {
+  if (outcome.ok || outcome.problem !== "unavailable") {
+    revalidatePath(`/requests/${applicationId}`);
+  }
+  return outcome;
+}
+
+export async function addLogEntryAction(
+  applicationId: unknown,
+  entryDate: unknown,
+  body: unknown,
+): Promise<LogOutcome> {
+  if (
+    typeof applicationId !== "string" ||
+    typeof entryDate !== "string" ||
+    typeof body !== "string"
+  ) {
+    return LOG_UNAVAILABLE;
+  }
+  return refreshLog(
+    applicationId,
+    await addLogEntry(applicationId, entryDate, body),
+  );
+}
+
+export async function editLogEntryAction(
+  applicationId: unknown,
+  entryId: unknown,
+  entryDate: unknown,
+  body: unknown,
+): Promise<LogOutcome> {
+  if (
+    typeof applicationId !== "string" ||
+    typeof entryId !== "string" ||
+    typeof entryDate !== "string" ||
+    typeof body !== "string"
+  ) {
+    return LOG_UNAVAILABLE;
+  }
+  return refreshLog(
+    applicationId,
+    await editLogEntry(applicationId, entryId, entryDate, body),
+  );
+}
+
+export async function deleteLogEntryAction(
+  applicationId: unknown,
+  entryId: unknown,
+): Promise<LogOutcome> {
+  if (typeof applicationId !== "string" || typeof entryId !== "string") {
+    return LOG_UNAVAILABLE;
+  }
+  return refreshLog(applicationId, await deleteLogEntry(applicationId, entryId));
 }

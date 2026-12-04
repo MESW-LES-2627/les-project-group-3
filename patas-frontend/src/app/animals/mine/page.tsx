@@ -25,6 +25,8 @@ type Animal = {
   owner_username: string;
   age_in_months: number | null;
   adoption_status: string;
+  is_removed_by_admin: boolean;
+  admin_removal_reason: string | null;
   photo_url: string | null;
 };
 
@@ -43,6 +45,9 @@ function isAnimal(value: unknown): value is Animal {
     typeof animal.owner_username === "string" &&
     (animal.age_in_months === null || typeof animal.age_in_months === "number") &&
     typeof animal.adoption_status === "string" &&
+    typeof animal.is_removed_by_admin === "boolean" &&
+    (animal.admin_removal_reason === null ||
+      typeof animal.admin_removal_reason === "string") &&
     (animal.photo_url === null || typeof animal.photo_url === "string")
   );
 }
@@ -103,6 +108,7 @@ async function MyAnimalList({ token }: { token: string }) {
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {animals.map((animal) => {
           const isUnpublished = animal.adoption_status === "unavailable";
+          const isRemovedByAdmin = animal.is_removed_by_admin;
           return (
             <li
               key={animal.id}
@@ -128,6 +134,11 @@ async function MyAnimalList({ token }: { token: string }) {
                   {animalStatusLabel(animal.adoption_status)}
                 </span>
               </div>
+              {isRemovedByAdmin ? (
+                <span className="mt-3 inline-flex w-fit rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+                  Removed by administrator
+                </span>
+              ) : null}
               <h3 className="mt-5 text-2xl font-semibold text-forest">
                 {animal.name}
               </h3>
@@ -147,8 +158,16 @@ async function MyAnimalList({ token }: { token: string }) {
                 )}
               </div>
               <div className="mt-auto flex items-center justify-between border-t border-line pt-4">
-                <span className="text-xs text-muted">
-                  {isUnpublished ? "Not visible in catalog" : "Visible in catalog"}
+                <span
+                  className={`text-xs ${
+                    isRemovedByAdmin ? "font-semibold text-red-800" : "text-muted"
+                  }`}
+                >
+                  {isRemovedByAdmin
+                    ? "Removed by administrator"
+                    : isUnpublished
+                      ? "Not visible in catalog"
+                      : "Visible in catalog"}
                 </span>
                 <div className="flex items-center gap-3">
                   <Link
@@ -158,11 +177,15 @@ async function MyAnimalList({ token }: { token: string }) {
                   >
                     Edit
                   </Link>
-                  {isUnpublished ? (
-                    <RepublishButton animalId={animal.id} />
-                  ) : (
-                    <UnpublishButton animalId={animal.id} animalName={animal.name} />
-                  )}
+                  {!isRemovedByAdmin &&
+                    (isUnpublished ? (
+                      <RepublishButton animalId={animal.id} />
+                    ) : (
+                      <UnpublishButton
+                        animalId={animal.id}
+                        animalName={animal.name}
+                      />
+                    ))}
                 </div>
               </div>
             </li>
@@ -198,7 +221,7 @@ export default async function MyAnimalsPage() {
           </h1>
           <p className="mt-3 max-w-xl text-base leading-7 text-muted">
             Manage all the animals you have registered, including active listings and
-            unpublished animals.
+            unpublished or administrator-removed listings.
           </p>
         </div>
         <div>

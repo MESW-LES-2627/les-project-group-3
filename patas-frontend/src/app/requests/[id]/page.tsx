@@ -5,6 +5,9 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import {
+  addLogEntryAction,
+  deleteLogEntryAction,
+  editLogEntryAction,
   loadMessagesAction,
   sendFileAction,
   sendMessageAction,
@@ -12,8 +15,11 @@ import {
 } from "@/app/requests/actions";
 import { AdoptionGuidelines } from "@/components/adoption/adoption-guidelines";
 import { ChatThread } from "@/components/adoption/chat-thread";
+import { ConversationLog } from "@/components/adoption/conversation-log";
 import { HandoverChecklist } from "@/components/adoption/handover-checklist";
+import { ReportButton } from "@/components/report-button";
 import { SidePanel } from "@/components/adoption/side-panel";
+import { submitReportAction } from "@/app/reports/actions";
 import { getMyRequests, getReceivedRequests } from "@/lib/adoption-api";
 import { showsGuidelines } from "@/lib/adoption-guidelines";
 import { canTick, showsChecklist } from "@/lib/handover-checklist";
@@ -25,6 +31,9 @@ import {
   hasConversation,
 } from "@/lib/conversation";
 import { getMessages } from "@/lib/conversation-api";
+import { getLog } from "@/lib/conversation-log-api";
+import { getActiveReportTargets } from "@/lib/reports-api";
+import { isTargetActivelyReported } from "@/lib/reporting";
 import { personLabel } from "@/lib/username";
 
 export const metadata: Metadata = {
@@ -36,7 +45,8 @@ type Props = {
 };
 
 // The page of one request: a compact header with the guidelines (US-24, ADR 0027),
-// then the conversation (US-21, ADR 0029) beside the handover checklist (US-25).
+// then the conversation (US-21, ADR 0029) beside the handover checklist (US-25), and
+// below them the caller's private log (US-38, ADR 0036).
 async function ConversationContent({ params }: Props) {
   const { id } = await params;
   const session = await auth.api.getSession({ headers: await headers() });
@@ -71,10 +81,16 @@ async function ConversationContent({ params }: Props) {
         )}`
       : "Your request";
 
-  // A request accepted at some point has a conversation, even after it ended.
-  const messages = hasConversation(request)
-    ? await getMessages(request.id)
-    : null;
+  // A request accepted at some point has a conversation, even after it ended, and
+  // each side has its private log on it (US-38).
+  const [messages, log] = hasConversation(request)
+    ? await Promise.all([getMessages(request.id), getLog(request.id)])
+    : [null, null];
+  const reportTarget = { type: "conversation" as const, id: request.id };
+  const hasActiveReport =
+    messages !== null
+      ? isTargetActivelyReported(await getActiveReportTargets(), reportTarget)
+      : false;
   const checklist = showsChecklist(request.status) ? (
     <HandoverChecklist
       applicationId={request.id}
@@ -95,7 +111,16 @@ async function ConversationContent({ params }: Props) {
           <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
             {applicationStatusLabel(request.status)}
           </span>
-          <p className="text-sm text-muted sm:ml-auto">{who}</p>
+          <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+            <p className="text-sm text-muted">{who}</p>
+            {messages !== null ? (
+              <ReportButton
+                target={reportTarget}
+                action={submitReportAction}
+                initiallySubmitted={hasActiveReport}
+              />
+            ) : null}
+          </div>
         </div>
         {showsGuidelines(request.status) ? <AdoptionGuidelines /> : null}
       </div>
@@ -121,6 +146,21 @@ async function ConversationContent({ params }: Props) {
       ) : (
         <p className="text-sm text-muted">
           The conversation is not available right now, please try again later.
+        </p>
+      )}
+
+      {log === null || log.kind === "not-found" ? null : log.kind === "ok" ? (
+        <ConversationLog
+          applicationId={request.id}
+          entries={log.entries}
+          editable={canSend(request.status)}
+          add={addLogEntryAction}
+          edit={editLogEntryAction}
+          remove={deleteLogEntryAction}
+        />
+      ) : (
+        <p className="text-sm text-muted">
+          Your log is not available right now, please try again later.
         </p>
       )}
     </>

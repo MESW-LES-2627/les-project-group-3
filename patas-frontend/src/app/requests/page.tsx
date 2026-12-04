@@ -6,8 +6,10 @@ import { Suspense } from "react";
 
 import { ReceivedRequestList } from "@/components/adoption/received-request-list";
 import { SentRequestList } from "@/components/adoption/sent-request-list";
+import { submitReportAction } from "@/app/reports/actions";
 import { getMyRequests, getReceivedRequests } from "@/lib/adoption-api";
 import { auth } from "@/lib/auth";
+import { getActiveReportTargets } from "@/lib/reports-api";
 
 import {
   answerRequestAction,
@@ -45,6 +47,7 @@ async function RequestsContent({ searchParams }: Props) {
       );
     }
 
+    const activeReportTargets = await getActiveReportTargets();
     return (
       <>
         <RequestTabs received />
@@ -56,6 +59,8 @@ async function RequestsContent({ searchParams }: Props) {
             requests={mine.requests}
             answer={answerRequestAction}
             confirmHandover={confirmHandoverAction}
+            report={submitReportAction}
+            activeReportTargets={activeReportTargets}
           />
         </section>
       </>
