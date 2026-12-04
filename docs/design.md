@@ -53,6 +53,10 @@ Key assumptions about the product:
 
 ![Domain Model Iteration 2](design/OOD_deliverables/it2_ClassDiagram.png)
 
+**Iteration 3:** [Class Diagram](design/OOD_deliverables/it3_ClassDiagram.png)
+
+![Domain Model Iteration 3](design/OOD_deliverables/it3_ClassDiagram.png)
+
 The domain model evolved across iterations as understanding of the problem deepened. The core concepts are:
 
 - **User** is the central actor. A single `User` can publish animals (acting as an owner) and apply to adopt other users' animals (acting as an adopter).
@@ -65,6 +69,8 @@ Key modeling choices:
 - The same `User` type serves both owner and adopter roles, avoiding unnecessary inheritance. 
 - The compatibility profile on `Animal` uses the `ExerciseNeeds` enum for multiple attributes, for simplicity and code reusability.
 -  `MatchmakerProfile` is a separate entity rather than embedded in `User`, allowing it to evolve independently (e.g., with swiping behavior via `MatchmakerSwipe` in iteration 2).
+
+Iteration 3 adds **Message** to support private adoption conversations, **Notification** to inform users about application and message activity, and **Report** to support moderation. 
 
 ## 3. High-level architecture
 
@@ -80,6 +86,10 @@ Key modeling choices:
 
 ![Component Diagram Iteration 2](design/OOD_deliverables/it2_ComponentDiagram.png)
 
+**Iteration 3:** [Component Diagram](design/OOD_deliverables/it3_ComponentDiagram.png)
+
+![Component Diagram Iteration 3](design/OOD_deliverables/it3_ComponentDiagram.png)
+
 The system is divided into four main components that collaborate through well-defined boundaries:
 
 - **Next.js Frontend** runs in the user's browser and renders the web interface. It contains *Web Pages* (screens and components for the catalog, animal profiles, Matchmaker quiz, adoption tracker, and conversations) and a *Backend API Client* that sends HTTP requests to the FastAPI backend. The frontend also includes the *Better Auth Migrator*, which creates and updates the authentication tables in the `patas_auth` schema of the database. The frontend is stateless: all domain logic and data persist on the backend.
@@ -91,6 +101,8 @@ The system is divided into four main components that collaborate through well-de
 - **PostgreSQL Database** is the single source of persistent data, storing both domain data and authentication records. From iteration 2, an *External Photo Server* provides dedicated object storage for uploaded photos, decoupling file storage from the relational database.
 
 The main architectural boundary is between the frontend and backend: the frontend handles presentation and user interaction, while the backend owns all domain logic, state transitions, and data consistency rules. Within the backend, the router -> service -> repository flow enforces a clear separation between HTTP concerns, business logic, and data access.
+
+Iteration 3 introduces an external email server for sending emails and an external chat provider for live updates.
 
 ## 4. Future change scenarios: coupling, cohesion, and design decisions
 
