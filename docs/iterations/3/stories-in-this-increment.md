@@ -1,8 +1,8 @@
 # Stories in this increment
 
 This iteration delivered email-based password recovery, the adoption conversation,
-handover guidance and checklist, Matchmaker improvements, notifications, visitor
-matching, and moderation/reporting.
+handover guidance and checklist, profile photo and description, Matchmaker
+improvements, notifications, visitor matching, and moderation/reporting.
 
 ## Adoption conversation and handover
 
@@ -21,6 +21,7 @@ matching, and moderation/reporting.
 | Send emails | [Task #108](https://github.com/MESW-LES-2627/les-project-group-3/issues/108) | — | [0027](../../architecture/adr/0027-email-delivery.md) | Done |
 | Recover my password | [US-27](https://github.com/MESW-LES-2627/les-project-group-3/issues/119) | [AT-27](https://github.com/MESW-LES-2627/les-project-group-3/issues/133) | [0028](../../architecture/adr/0028-password-reset.md) | Done |
 | Get notified inside the platform | [US-32](https://github.com/MESW-LES-2627/les-project-group-3/issues/124) | [AT-36](https://github.com/MESW-LES-2627/les-project-group-3/issues/142) | [0035](../../architecture/adr/0035-notifications.md) | Done |
+| Show who I am on my profile | [US-28](https://github.com/MESW-LES-2627/les-project-group-3/issues/120) | [AT-29](https://github.com/MESW-LES-2627/les-project-group-3/issues/135) | [0039](../../architecture/adr/0039-user-profile-photo-and-bio.md) | Done |
 
 ## Matchmaker
 
@@ -34,8 +35,8 @@ matching, and moderation/reporting.
 
 | Story | Issue | Acceptance tests | ADR | Status |
 | :-- | :-- | :-- | :-- | :-- |
-| Report a listing, a user or a message | [US-34](https://github.com/MESW-LES-2627/les-project-group-3/issues/126) | [AT-30](https://github.com/MESW-LES-2627/les-project-group-3/issues/136) | [0036](../../architecture/adr/0036-reporting.md) | Implemented; AT-30 open |
-| View reports as an administrator | [US-35](https://github.com/MESW-LES-2627/les-project-group-3/issues/127) | [AT-30](https://github.com/MESW-LES-2627/les-project-group-3/issues/136), [AT-31](https://github.com/MESW-LES-2627/les-project-group-3/issues/137) | [0037](../../architecture/adr/0037-admin-report-review.md) | Implemented; AT-31 open |
-| Remove a listing as an administrator | [US-37](https://github.com/MESW-LES-2627/les-project-group-3/issues/129) | [AT-31](https://github.com/MESW-LES-2627/les-project-group-3/issues/137) | [0038](../../architecture/adr/0038-admin-listing-removal.md) | Implemented; AT-31 open |
-| Dismiss a report as an administrator | [Dismiss report](https://github.com/MESW-LES-2627/les-project-group-3/issues/163) | [AT-31](https://github.com/MESW-LES-2627/les-project-group-3/issues/137) | [0038](../../architecture/adr/0038-admin-listing-removal.md) | Implemented; issue and AT-31 open |
+| Report a listing, a user or a message | [US-34](https://github.com/MESW-LES-2627/les-project-group-3/issues/126) | [AT-30](https://github.com/MESW-LES-2627/les-project-group-3/issues/136) | [0036](../../architecture/adr/0036-reporting.md) | Done |
+| View reports as an administrator | [US-35](https://github.com/MESW-LES-2627/les-project-group-3/issues/127) | [AT-30](https://github.com/MESW-LES-2627/les-project-group-3/issues/136), [AT-31](https://github.com/MESW-LES-2627/les-project-group-3/issues/137) | [0037](../../architecture/adr/0037-admin-report-review.md) | Done |
+| Remove a listing as an administrator | [US-37](https://github.com/MESW-LES-2627/les-project-group-3/issues/129) | [AT-31](https://github.com/MESW-LES-2627/les-project-group-3/issues/137) | [0038](../../architecture/adr/0038-admin-listing-removal.md) | Done |
+| Dismiss a report as an administrator | [Dismiss report](https://github.com/MESW-LES-2627/les-project-group-3/issues/163) | [AT-31](https://github.com/MESW-LES-2627/les-project-group-3/issues/137) | [0038](../../architecture/adr/0038-admin-listing-removal.md) | Done |
 | Create platform administrator accounts | [Task #109](https://github.com/MESW-LES-2627/les-project-group-3/issues/109) | — | [0031](../../architecture/adr/0031-granting-platform-admin.md) | Done |
