@@ -15,7 +15,7 @@ from patas_backend.models.adoption import (
     ReceivedRequest,
     SentRequest,
 )
-from patas_backend.models.animal import AnimalRepository
+from patas_backend.models.animal import Animal, AnimalRepository
 from patas_backend.models.compatibility import (
     CompatibilityMode,
     ReasonKind,
@@ -110,29 +110,30 @@ class AdoptionService:
                 for animal in await AnimalRepository(session).list_by_owner(owner.id)
             }
 
-        strategy = strategy_for(CompatibilityMode.LOOSE)
-        received: list[ReceivedRequest] = []
-        for request in requests:
-            animal = animals[request.animal_id]
-            profile = request.applicant_profile
-            applicant_profile = MatchmakerProfile(
-                user_id=request.applicant_id,
-                housing=profile.housing,
-                activity=profile.activity,
-                time_away=profile.time_away,
-                experience=profile.experience,
-                has_children=profile.has_children,
-                has_dogs=profile.has_dogs,
-                has_cats=profile.has_cats,
-            )
-            fit = strategy.evaluate(applicant_profile, animal.match_profile())
-            concerns = tuple(
-                reason.text
-                for reason in fit.reasons
-                if reason.kind is ReasonKind.CONCERN
-            )
-            received.append(replace(request, compatibility_concerns=concerns))
-        return received
+        return [
+            _with_concerns(request, animals[request.animal_id]) for request in requests
+        ]
+
+    async def get_request(
+        self, actor: User, application_id: UUID
+    ) -> SentRequest | ReceivedRequest | None:
+        """One request seen from the caller's side, for its page (US-43).
+
+        None to anyone else, so someone else's request looks like one that does not
+        exist (ADR 0020).
+        """
+        async with self._session_factory() as session:
+            requests = AdoptionApplicationRepository(session)
+            sent = await requests.get_sent(application_id, actor.id)
+            if sent is not None:
+                return sent
+            received = await requests.get_received(application_id, actor.id)
+            if received is None:
+                return None
+            animal = await AnimalRepository(session).get_by_id(received.animal_id)
+        # A request keeps its animal: animals are never deleted.
+        assert animal is not None
+        return _with_concerns(received, animal)
 
     async def accept(
         self, owner: User, application_id: UUID, note: str | None
@@ -247,3 +248,26 @@ class AdoptionService:
             application.set_handover_item(actor.id, item, checked)
             await AdoptionApplicationRepository(session).update(application)
         return application
+
+
+def _with_concerns(request: ReceivedRequest, animal: Animal) -> ReceivedRequest:
+    """The owner's view adds what in the applicant's saved profile may not suit the
+    animal (US-15), judged by the loose strategy."""
+    profile = request.applicant_profile
+    applicant_profile = MatchmakerProfile(
+        user_id=request.applicant_id,
+        housing=profile.housing,
+        activity=profile.activity,
+        time_away=profile.time_away,
+        experience=profile.experience,
+        has_children=profile.has_children,
+        has_dogs=profile.has_dogs,
+        has_cats=profile.has_cats,
+    )
+    fit = strategy_for(CompatibilityMode.LOOSE).evaluate(
+        applicant_profile, animal.match_profile()
+    )
+    concerns = tuple(
+        reason.text for reason in fit.reasons if reason.kind is ReasonKind.CONCERN
+    )
+    return replace(request, compatibility_concerns=concerns)

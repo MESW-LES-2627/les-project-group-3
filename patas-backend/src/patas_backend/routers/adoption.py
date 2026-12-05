@@ -20,6 +20,7 @@ from patas_backend.models.adoption import (
     SentRequest,
 )
 from patas_backend.models.animal import AnimalNotAvailable
+from patas_backend.models.conversation import ConversationRole
 from patas_backend.models.user import User
 from patas_backend.services.adoption import AdoptionService
 
@@ -178,6 +179,12 @@ class ReceivedRequestResponse(BaseModel):
         )
 
 
+class MyRequestResponse(BaseModel):
+    # The request a page is about, and which side the caller is on (US-43).
+    role: ConversationRole
+    request: SentRequestResponse | ReceivedRequestResponse
+
+
 def get_adoption_service(request: Request) -> AdoptionService:
     return AdoptionService(
         request.app.state.session_factory, request.app.state.dispatcher
@@ -254,6 +261,27 @@ async def list_received_applications(
     """Every request for the caller's animals, newest first."""
     requests = await service.list_received_requests(owner)
     return [ReceivedRequestResponse.from_read_model(request) for request in requests]
+
+
+@router.get("/applications/{application_id}", response_model=MyRequestResponse)
+async def read_application(
+    application_id: UUID,
+    actor: Annotated[User, Depends(get_current_user)],
+    service: Annotated[AdoptionService, Depends(get_adoption_service)],
+) -> MyRequestResponse:
+    """One request seen from the caller's side. 404 to anyone else."""
+    request = await service.get_request(actor, application_id)
+    if request is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
+    if isinstance(request, ReceivedRequest):
+        return MyRequestResponse(
+            role=ConversationRole.OWNER,
+            request=ReceivedRequestResponse.from_read_model(request),
+        )
+    return MyRequestResponse(
+        role=ConversationRole.APPLICANT,
+        request=SentRequestResponse.from_read_model(request),
+    )
 
 
 @router.post(
