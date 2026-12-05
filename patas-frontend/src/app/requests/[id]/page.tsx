@@ -20,16 +20,12 @@ import { HandoverChecklist } from "@/components/adoption/handover-checklist";
 import { ReportButton } from "@/components/report-button";
 import { SidePanel } from "@/components/adoption/side-panel";
 import { submitReportAction } from "@/app/reports/actions";
-import { getMyRequests, getReceivedRequests } from "@/lib/adoption-api";
+import { getRequest } from "@/lib/adoption-api";
 import { showsGuidelines } from "@/lib/adoption-guidelines";
 import { canTick, showsChecklist } from "@/lib/handover-checklist";
 import { applicationStatusLabel } from "@/lib/adoption-status";
 import { auth } from "@/lib/auth";
-import {
-  canSend,
-  findConversation,
-  hasConversation,
-} from "@/lib/conversation";
+import { canSend, hasConversation } from "@/lib/conversation";
 import { getMessages } from "@/lib/conversation-api";
 import { getLog } from "@/lib/conversation-log-api";
 import { getActiveReportTargets } from "@/lib/reports-api";
@@ -54,11 +50,8 @@ async function ConversationContent({ params }: Props) {
     redirect("/login");
   }
 
-  const [sent, received] = await Promise.all([
-    getMyRequests(),
-    getReceivedRequests(),
-  ]);
-  if (sent.kind === "unavailable" || received.kind === "unavailable") {
+  const result = await getRequest(id);
+  if (result.kind === "unavailable") {
     return (
       <p className="text-sm text-muted">
         This conversation is not available right now, please try again later.
@@ -67,10 +60,10 @@ async function ConversationContent({ params }: Props) {
   }
 
   // Someone else's request looks like one that does not exist (ADR 0020, decision 5).
-  const conversation = findConversation(id, sent.requests, received.requests);
-  if (!conversation) {
+  if (result.kind === "not-found") {
     notFound();
   }
+  const { conversation } = result;
 
   const { request } = conversation;
   const who =
