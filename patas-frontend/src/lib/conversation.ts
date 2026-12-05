@@ -1,25 +1,33 @@
-import type { ReceivedRequest, SentRequest } from "@/lib/adoption";
+import {
+  isReceivedRequest,
+  isSentRequest,
+  type ReceivedRequest,
+  type SentRequest,
+} from "@/lib/adoption";
 
-// The request a conversation page is about, seen from the caller's side. The page
-// finds it in the two lists, which carry everything it needs (ADR 0029).
+// The request a conversation page is about, seen from the caller's side, as
+// GET /applications/{id} answers it (US-43).
 export type ConversationRequest =
   | { role: "applicant"; request: SentRequest }
   | { role: "owner"; request: ReceivedRequest };
 
-export function findConversation(
-  id: string,
-  sent: readonly SentRequest[],
-  received: readonly ReceivedRequest[],
-): ConversationRequest | null {
-  const mine = sent.find((request) => request.id === id);
-  if (mine) {
-    return { role: "applicant", request: mine };
+export type ConversationRequestResult =
+  | { kind: "ok"; conversation: ConversationRequest }
+  | { kind: "not-found" }
+  | { kind: "unavailable" };
+
+// The role says which shape the request has, so each is checked with its own guard.
+export function isConversationRequest(
+  value: unknown,
+): value is ConversationRequest {
+  if (typeof value !== "object" || value === null) {
+    return false;
   }
-  const theirs = received.find((request) => request.id === id);
-  if (theirs) {
-    return { role: "owner", request: theirs };
+  const { role, request } = value as Record<string, unknown>;
+  if (role === "owner") {
+    return isReceivedRequest(request);
   }
-  return null;
+  return role === "applicant" && isSentRequest(request);
 }
 
 // US-21: the messages of a conversation.

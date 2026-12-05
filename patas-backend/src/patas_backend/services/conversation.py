@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from patas_backend.models.adoption import AdoptionApplicationRepository
 from patas_backend.models.conversation import (
     ChatFile,
+    ConversationSummary,
+    ConversationSummaryRepository,
     FilesClosed,
     MessageRepository,
     MessageView,
@@ -46,6 +48,11 @@ class ConversationService:
         self._session_factory = session_factory
         self._dispatcher = dispatcher
         self._files = files
+
+    async def list_conversations(self, actor: User) -> list[ConversationSummary]:
+        """US-43: every conversation the caller is part of, active or ended."""
+        async with self._session_factory() as session:
+            return await ConversationSummaryRepository(session).list_for(actor.id)
 
     async def post(
         self, actor: User, application_id: UUID, body: str

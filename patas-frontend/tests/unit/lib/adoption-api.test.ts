@@ -12,6 +12,7 @@ import {
   getMyApplication,
   getMyRequests,
   getReceivedRequests,
+  getRequest,
   requestToAdopt,
   withdrawRequest,
 } from "@/lib/adoption-api";
@@ -387,5 +388,43 @@ describe("answerRequest", () => {
     expect(await answerRequest(ID, "accept", "")).toMatchObject({
       problem: "unavailable",
     });
+  });
+});
+
+describe("getRequest", () => {
+  it("returns the request and my side, asking with my token", async () => {
+    answer(200, { role: "owner", request: receivedRequest });
+
+    expect(await getRequest(ID)).toEqual({
+      kind: "ok",
+      conversation: { role: "owner", request: receivedRequest },
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(new RegExp(`/applications/${ID}$`));
+    expect(new Headers(init?.headers).get("Authorization")).toBe(
+      "Bearer test-token",
+    );
+  });
+
+  it("is not found for an id that is not a UUID, without asking", async () => {
+    expect(await getRequest("not-an-id")).toEqual({ kind: "not-found" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("is not found when the backend answers 404", async () => {
+    answer(404, { detail: "Request not found" });
+
+    expect(await getRequest(ID)).toEqual({ kind: "not-found" });
+  });
+
+  it("is unavailable on an error status, a malformed body or a network failure", async () => {
+    answer(500);
+    expect(await getRequest(ID)).toEqual({ kind: "unavailable" });
+
+    answer(200, { role: "applicant", request: { id: ID } });
+    expect(await getRequest(ID)).toEqual({ kind: "unavailable" });
+
+    fetchMock.mockRejectedValueOnce(new Error("down"));
+    expect(await getRequest(ID)).toEqual({ kind: "unavailable" });
   });
 });

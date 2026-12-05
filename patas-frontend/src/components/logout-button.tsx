@@ -46,7 +46,7 @@ export function LogoutButton() {
         {pending ? "Logging out…" : "Log out"}
       </button>
       {error && (
-        <p role="alert" className="absolute right-4 top-16 text-xs text-coral">
+        <p role="alert" className="mt-1 text-xs text-coral">
           {error}
         </p>
       )}
