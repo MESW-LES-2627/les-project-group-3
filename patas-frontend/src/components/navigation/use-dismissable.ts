@@ -3,9 +3,10 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// Open and close for a menu button and its panel (Task #175). It closes on Escape
-// (focus goes back to the button), on a press outside both, and when the page
-// changes, since the header stays mounted across a client-side navigation.
+// Open and close for a menu button and its panel (Task #175). It closes on Escape,
+// on a press outside both, when a link in the panel is chosen (`close`), and when
+// the page changes, since the header stays mounted across a client-side
+// navigation. Component wiring, checked by hand like the components using it.
 export function useDismissable() {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -23,6 +24,14 @@ export function useDismissable() {
     shownFor.current = pathname;
     setOpen(false);
   }, [pathname]);
+
+  // A closed panel is inert: if the focus was inside it, it would drop to the page.
+  // Send it back to the button instead (Escape, a chosen link, a page change).
+  useEffect(() => {
+    if (!open && panelRef.current?.contains(document.activeElement)) {
+      buttonRef.current?.focus();
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) {

@@ -131,8 +131,9 @@ class AdoptionService:
             if received is None:
                 return None
             animal = await AnimalRepository(session).get_by_id(received.animal_id)
-        # A request keeps its animal: animals are never deleted.
-        assert animal is not None
+        if animal is None:
+            # A request keeps its animal: animals are never deleted.
+            raise RuntimeError(f"request {application_id} has no animal")
         return _with_concerns(received, animal)
 
     async def accept(

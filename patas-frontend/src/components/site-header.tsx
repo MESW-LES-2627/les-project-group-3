@@ -21,7 +21,8 @@ export async function SiteHeader() {
     : null;
 
   return (
-    <header className="relative z-30 border-b border-line bg-surface">
+    // Above the conversation's side panel (z-40), so the menus open over it.
+    <header className="relative z-50 border-b border-line bg-surface">
       <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-8">
           <Link

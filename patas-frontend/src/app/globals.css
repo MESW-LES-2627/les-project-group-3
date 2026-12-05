@@ -108,6 +108,7 @@ textarea {
   transition:
     opacity 300ms var(--ease-out-expo),
     transform 400ms var(--ease-out-expo);
+  transition-delay: var(--tile-delay, 0ms);
 }
 
 .menu-paw,
@@ -138,6 +139,7 @@ textarea {
     transition:
       opacity 120ms linear,
       visibility 0s;
+    transition-delay: 0ms;
   }
 
   .menu-button[data-open="true"] .menu-paw,

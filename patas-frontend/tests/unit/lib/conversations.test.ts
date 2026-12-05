@@ -58,6 +58,15 @@ describe("isConversationSummary", () => {
     expect(isConversationSummary(missing)).toBe(false);
     expect(isConversationSummary(null)).toBe(false);
   });
+
+  it("refuses a last message that is not an object", () => {
+    expect(
+      isConversationSummary({
+        ...summary("c1", "accepted"),
+        last_message: "See you Saturday",
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("groupConversations", () => {
