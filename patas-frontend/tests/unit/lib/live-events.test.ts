@@ -4,17 +4,17 @@ import {
   liveChannel,
   parseLiveEvent,
   toastFor,
+  unreadCountFrom,
   type LiveEvent,
 } from "@/lib/live-events";
 
 const ANA = "11111111-1111-1111-1111-111111111111";
-const BRUNO = "22222222-2222-2222-2222-222222222222";
 const REQUEST = "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e";
 
 const posted = {
   application_id: REQUEST,
   message_id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
-  sender_id: BRUNO,
+  sender_id: "22222222-2222-2222-2222-222222222222",
   sender_name: "Bruno",
   sender_username: "bruno",
   animal_name: "Rex",
@@ -60,41 +60,127 @@ describe("parseLiveEvent", () => {
     const withoutAnimal: Record<string, unknown> = { ...posted };
     delete withoutAnimal.animal_name;
     expect(parseLiveEvent("message.posted", withoutAnimal)).toBeNull();
-    expect(parseLiveEvent("message.posted", { ...posted, sender_id: 7 })).toBeNull();
-    expect(parseLiveEvent("request.changed", { application_id: REQUEST })).toBeNull();
+    expect(
+      parseLiveEvent("message.posted", { ...posted, sender_id: 7 }),
+    ).toBeNull();
+    expect(
+      parseLiveEvent("request.changed", { application_id: REQUEST }),
+    ).toBeNull();
     expect(parseLiveEvent("message.posted", null)).toBeNull();
     expect(parseLiveEvent("message.posted", "text")).toBeNull();
   });
 });
 
-describe("toastFor", () => {
-  it("tells Ana about Bruno's message while she is elsewhere, with a link", () => {
-    expect(toastFor(messageFromBruno(), "/animals", ANA)).toEqual({
-      text: "Bruno (@bruno) sent a message about Rex",
-      href: `/requests/${REQUEST}`,
+const NOTIFICATION = "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f";
+
+const created = {
+  id: NOTIFICATION,
+  kind: "request_received",
+  application_id: REQUEST,
+  animal_name: "Rex",
+  other_name: "Bruno",
+  other_username: "bruno",
+  created_at: "2026-12-07T10:00:00Z",
+  unread_count: 3,
+};
+
+function notice(fields: Record<string, unknown> = {}): LiveEvent {
+  const event = parseLiveEvent("notification.created", {
+    ...created,
+    ...fields,
+  });
+  if (event === null) {
+    throw new Error("a valid notice was refused");
+  }
+  return event;
+}
+
+describe("US-39: a new notification", () => {
+  it("reads it as the notifications list shows it, unread, with the count", () => {
+    expect(parseLiveEvent("notification.created", created)).toEqual({
+      name: "notification.created",
+      data: {
+        notification: {
+          id: NOTIFICATION,
+          kind: "request_received",
+          application_id: REQUEST,
+          animal_name: "Rex",
+          other_name: "Bruno",
+          other_username: "bruno",
+          created_at: "2026-12-07T10:00:00Z",
+          read_at: null,
+        },
+        unread_count: 3,
+      },
     });
   });
 
-  it("shows nothing on that conversation's page, where the chat shows it", () => {
-    expect(toastFor(messageFromBruno(), `/requests/${REQUEST}`, ANA)).toBeNull();
+  it("drops one of a kind it does not know, or with a field missing or wrong", () => {
+    const withoutAnimal: Record<string, unknown> = { ...created };
+    delete withoutAnimal.animal_name;
+    expect(parseLiveEvent("notification.created", withoutAnimal)).toBeNull();
+    expect(
+      parseLiveEvent("notification.created", {
+        ...created,
+        kind: "report_closed",
+      }),
+    ).toBeNull();
+    expect(
+      parseLiveEvent("notification.created", { ...created, unread_count: "3" }),
+    ).toBeNull();
+    expect(
+      parseLiveEvent("notification.created", { ...created, unread_count: -1 }),
+    ).toBeNull();
+    expect(parseLiveEvent("notification.created", null)).toBeNull();
+  });
+});
+
+describe("toastFor", () => {
+  it("says what happened, as the notifications list says it, and which one to open", () => {
+    expect(toastFor(notice(), "/animals")).toEqual({
+      text: "Bruno (@bruno) asked to adopt Rex.",
+      notificationId: NOTIFICATION,
+    });
+    expect(
+      toastFor(notice({ kind: "request_accepted" }), "/animals")?.text,
+    ).toBe("Bruno (@bruno) accepted your request for Rex.");
   });
 
-  it("still shows one on another conversation's page", () => {
-    expect(toastFor(messageFromBruno(), "/requests/another-id", ANA)).not.toBeNull();
+  it("shows no message toast on that conversation's page, where the chat shows it", () => {
+    const message = notice({ kind: "message_posted" });
+
+    expect(toastFor(message, `/requests/${REQUEST}`)).toBeNull();
+    expect(toastFor(message, "/requests/another-id")).not.toBeNull();
   });
 
-  it("never toasts my own message, which my other tabs also receive", () => {
-    expect(toastFor(messageFromBruno(), "/animals", BRUNO)).toBeNull();
+  it("still shows an answer on that request's page, which does not refresh itself", () => {
+    expect(
+      toastFor(notice({ kind: "request_accepted" }), `/requests/${REQUEST}`),
+    ).not.toBeNull();
   });
 
-  it("shows nothing for a request that changed or a reconnection", () => {
+  it("leaves the message notice to the chat, and shows nothing for other events", () => {
     const changed = parseLiveEvent("request.changed", {
       application_id: REQUEST,
       status: "declined",
     });
-    expect(changed).not.toBeNull();
-    expect(toastFor(changed as LiveEvent, "/animals", ANA)).toBeNull();
-    expect(toastFor({ name: "reconnected" }, "/animals", ANA)).toBeNull();
+    expect(toastFor(messageFromBruno(), "/animals")).toBeNull();
+    expect(toastFor(changed as LiveEvent, "/animals")).toBeNull();
+    expect(toastFor({ name: "reconnected" }, "/animals")).toBeNull();
+  });
+});
+
+describe("unreadCountFrom", () => {
+  it("is the count a new notification brings, even when it shows no toast", () => {
+    const message = notice({ kind: "message_posted", unread_count: 4 });
+
+    expect(toastFor(message, `/requests/${REQUEST}`)).toBeNull();
+    expect(unreadCountFrom(message)).toBe(4);
+  });
+
+  it("is nothing for the other events", () => {
+    expect(unreadCountFrom(messageFromBruno())).toBeNull();
+    expect(unreadCountFrom({ name: "reconnected" })).toBeNull();
   });
 });
 
@@ -103,21 +189,8 @@ describe("US-22: what kind of message arrived", () => {
     const withoutKind: Record<string, unknown> = { ...posted };
     delete withoutKind.kind;
     expect(parseLiveEvent("message.posted", withoutKind)).toBeNull();
-    expect(parseLiveEvent("message.posted", { ...posted, kind: "video" })).toBeNull();
-  });
-
-  it("says a photo or a document was sent", () => {
-    const photo = parseLiveEvent("message.posted", { ...posted, kind: "photo" });
-    const document = parseLiveEvent("message.posted", {
-      ...posted,
-      kind: "document",
-    });
-
-    expect(toastFor(photo as LiveEvent, "/animals", ANA)?.text).toBe(
-      "Bruno (@bruno) sent a photo about Rex",
-    );
-    expect(toastFor(document as LiveEvent, "/animals", ANA)?.text).toBe(
-      "Bruno (@bruno) sent a document about Rex",
-    );
+    expect(
+      parseLiveEvent("message.posted", { ...posted, kind: "video" }),
+    ).toBeNull();
   });
 });
