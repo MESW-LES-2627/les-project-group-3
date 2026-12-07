@@ -24,6 +24,7 @@ _INSERT = text(
     ON CONFLICT (recipient_id, application_id)
         WHERE kind = 'message_posted' AND read_at IS NULL
     DO UPDATE SET created_at = EXCLUDED.created_at
+    RETURNING id
     """
 )
 # Two opens at once keep the first time.
@@ -98,10 +99,10 @@ class NotificationRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def add(self, notification: Notification) -> None:
-        """A new message merged into an unread one keeps that row's id, not this
-        notification's."""
-        await self._session.execute(
+    async def add(self, notification: Notification) -> UUID:
+        """The id of the stored notification: a new message merged into an unread
+        one keeps that row's id, not this notification's."""
+        result = await self._session.execute(
             _INSERT,
             {
                 "id": notification.id,
@@ -111,6 +112,8 @@ class NotificationRepository:
                 "created_at": notification.created_at,
             },
         )
+        stored_id: UUID = result.scalar_one()
+        return stored_id
 
     async def update(self, notification: Notification) -> None:
         await self._session.execute(
