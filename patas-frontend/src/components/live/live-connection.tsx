@@ -13,8 +13,8 @@ const TOAST_MS = 6000;
 type Props = { userId: string };
 
 // US-21: one live connection per tab, kept in the layout so it survives navigation.
-// It hands every event to the tab's bus (the chat listens there) and turns someone
-// else's message into a toast on any other page.
+// It hands every event to the tab's bus (the chat and the header count listen there)
+// and turns each new notification into a toast (US-39).
 export function LiveConnection({ userId }: Props) {
   const pathname = usePathname();
   // The page the person is on when an event arrives, not when the connection opened.
@@ -52,7 +52,7 @@ export function LiveConnection({ userId }: Props) {
         return;
       }
       liveBus.emit(event);
-      const toast = toastFor(event, pathnameRef.current, userId);
+      const toast = toastFor(event, pathnameRef.current);
       if (toast) {
         const id = crypto.randomUUID();
         setToasts((current) => [...current, { id, ...toast }]);

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { liveBus } from "@/lib/live-bus";
+import { unreadCountFrom } from "@/lib/live-events";
 import { unreadBadge } from "@/lib/notifications";
 import { fetchUnreadCount } from "@/lib/unread-count";
 
@@ -12,7 +14,8 @@ type Props = { initialCount: number };
 
 // US-32: the header's way in, with how many are unread. It starts from the count the
 // server drew, and asks again whenever the page changes, since the layout it lives in
-// is kept on a client-side navigation.
+// is kept on a client-side navigation. US-39: a new notification brings the count
+// with it, and after the live connection comes back it asks again for what it missed.
 export function NotificationsBell({ initialCount }: Props) {
   const [count, setCount] = useState(initialCount);
   const pathname = usePathname();
@@ -34,6 +37,25 @@ export function NotificationsBell({ initialCount }: Props) {
       current = false;
     };
   }, [pathname]);
+
+  useEffect(
+    () =>
+      liveBus.subscribe((event) => {
+        if (event.name === "reconnected") {
+          void fetchUnreadCount().then((fresh) => {
+            if (fresh !== null) {
+              setCount(fresh);
+            }
+          });
+          return;
+        }
+        const fresh = unreadCountFrom(event);
+        if (fresh !== null) {
+          setCount(fresh);
+        }
+      }),
+    [],
+  );
 
   const badge = unreadBadge(count);
 
