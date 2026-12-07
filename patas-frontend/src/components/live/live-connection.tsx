@@ -72,5 +72,15 @@ export function LiveConnection({ userId }: Props) {
     };
   }, [userId, dismiss]);
 
-  return <ToastStack toasts={toasts} onDismiss={dismiss} />;
+  // Opening one marks it read: the header count follows at once, even when the page
+  // it leads to is the one already open.
+  const open = useCallback(
+    (id: string) => {
+      dismiss(id);
+      liveBus.emit({ name: "notification.opened" });
+    },
+    [dismiss],
+  );
+
+  return <ToastStack toasts={toasts} onDismiss={dismiss} onOpen={open} />;
 }

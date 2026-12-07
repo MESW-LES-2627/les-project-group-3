@@ -4,7 +4,7 @@ import {
   liveChannel,
   parseLiveEvent,
   toastFor,
-  unreadCountFrom,
+  unreadCountAfter,
   type LiveEvent,
 } from "@/lib/live-events";
 
@@ -170,17 +170,24 @@ describe("toastFor", () => {
   });
 });
 
-describe("unreadCountFrom", () => {
+describe("unreadCountAfter", () => {
   it("is the count a new notification brings, even when it shows no toast", () => {
     const message = notice({ kind: "message_posted", unread_count: 4 });
 
     expect(toastFor(message, `/requests/${REQUEST}`)).toBeNull();
-    expect(unreadCountFrom(message)).toBe(4);
+    expect(unreadCountAfter(1, message)).toBe(4);
   });
 
-  it("is nothing for the other events", () => {
-    expect(unreadCountFrom(messageFromBruno())).toBeNull();
-    expect(unreadCountFrom({ name: "reconnected" })).toBeNull();
+  it("goes down by one when a toast is opened, since that one is now read", () => {
+    // The page it leads to can be the one already open, so the header is not
+    // drawn again with a new count.
+    expect(unreadCountAfter(2, { name: "notification.opened" })).toBe(1);
+    expect(unreadCountAfter(0, { name: "notification.opened" })).toBe(0);
+  });
+
+  it("stays as it is for the other events", () => {
+    expect(unreadCountAfter(3, messageFromBruno())).toBe(3);
+    expect(unreadCountAfter(3, { name: "reconnected" })).toBe(3);
   });
 });
 

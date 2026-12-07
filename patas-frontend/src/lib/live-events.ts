@@ -44,7 +44,9 @@ export type LiveEvent =
   | { name: "notification.created"; data: NotificationCreatedData }
   // Not from the backend: the connection came back, so the page should catch up on
   // whatever it missed while it was away.
-  | { name: "reconnected" };
+  | { name: "reconnected" }
+  // Not from the backend either: a toast was opened, so that notification is read.
+  | { name: "notification.opened" };
 
 const MESSAGE_POSTED_FIELDS = [
   "application_id",
@@ -126,7 +128,15 @@ export function toastFor(event: LiveEvent, pathname: string): Toast | null {
   };
 }
 
-// The header's unread count after a new notification, toasted or not.
-export function unreadCountFrom(event: LiveEvent): number | null {
-  return event.name === "notification.created" ? event.data.unread_count : null;
+// The header's unread count after an event: a new notification, toasted or not,
+// brings it; an opened toast takes one off, since the page it leads to can be the one
+// already open, and then the header is not drawn again with a new count.
+export function unreadCountAfter(count: number, event: LiveEvent): number {
+  if (event.name === "notification.created") {
+    return event.data.unread_count;
+  }
+  if (event.name === "notification.opened") {
+    return Math.max(0, count - 1);
+  }
+  return count;
 }

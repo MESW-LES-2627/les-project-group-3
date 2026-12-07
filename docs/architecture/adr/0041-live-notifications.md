@@ -46,8 +46,11 @@ a header count that changes at once.
    where `notificationHref` says. The toast can also be closed, and closes itself after
    6 s.
 6. **The header count follows the notices.** `NotificationsBell` listens on the tab's
-   live bus: it takes `unread_count` from each `notification.created`, and asks again
-   after the connection comes back. It still asks again on each page change.
+   live bus: it takes `unread_count` from each `notification.created`, takes one off
+   when a toast is opened (a local `notification.opened` event: the page it leads to
+   can be the one already open, and then neither the server-drawn count nor the
+   pathname changes), and asks again after the connection comes back. It still asks
+   again on each page change.
 
 ## Alternatives considered
 

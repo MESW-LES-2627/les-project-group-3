@@ -8,12 +8,13 @@ export type ShownToast = Toast & { id: string };
 type Props = {
   toasts: readonly ShownToast[];
   onDismiss: (id: string) => void;
+  onOpen: (id: string) => void;
 };
 
 // The toasts of new notifications, in a corner of every page. Screen readers announce
 // them. Opening one does what opening it in the notifications list does: it is marked
 // read and the person is taken to where it can be acted on (US-39).
-export function ToastStack({ toasts, onDismiss }: Props) {
+export function ToastStack({ toasts, onDismiss, onOpen }: Props) {
   return (
     <div
       role="status"
@@ -29,7 +30,7 @@ export function ToastStack({ toasts, onDismiss }: Props) {
             <p className="text-sm font-medium text-ink">{toast.text}</p>
             <form
               action={openNotificationAction.bind(null, toast.notificationId)}
-              onSubmit={() => onDismiss(toast.id)}
+              onSubmit={() => onOpen(toast.id)}
             >
               <button
                 type="submit"

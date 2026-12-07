@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { liveBus } from "@/lib/live-bus";
-import { unreadCountFrom } from "@/lib/live-events";
+import { unreadCountAfter } from "@/lib/live-events";
 import { unreadBadge } from "@/lib/notifications";
 import { fetchUnreadCount } from "@/lib/unread-count";
 
@@ -49,10 +49,7 @@ export function NotificationsBell({ initialCount }: Props) {
           });
           return;
         }
-        const fresh = unreadCountFrom(event);
-        if (fresh !== null) {
-          setCount(fresh);
-        }
+        setCount((current) => unreadCountAfter(current, event));
       }),
     [],
   );
