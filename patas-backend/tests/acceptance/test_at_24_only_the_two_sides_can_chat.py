@@ -84,8 +84,7 @@ async def test_at_24_bruno_writes_and_ana_gets_it_without_reloading(
     # Then Ana's browser is told at once, and loading the new message shows it
     assert sent.status_code == 201
     message = sent.json()
-    ((name, data),) = live.for_user(ANA["sub"])
-    assert name == "message.posted"
+    (data,) = live.named(ANA["sub"], "message.posted")
     assert data["application_id"] == str(request)
     assert data["message_id"] == message["id"]
     assert data["sender_id"] == BRUNO["sub"]
@@ -95,7 +94,7 @@ async def test_at_24_bruno_writes_and_ana_gets_it_without_reloading(
     conversation = await _read(client, issuer, ANA, request)
     assert [m["body"] for m in conversation.json()] == ["Can I visit Rex on Saturday?"]
     # Bruno's other tabs are told too, and nobody else is
-    assert [name for name, _ in live.for_user(BRUNO["sub"])] == ["message.posted"]
+    assert len(live.named(BRUNO["sub"], "message.posted")) == 1
     assert live.for_user(CARLA["sub"]) == []
 
 

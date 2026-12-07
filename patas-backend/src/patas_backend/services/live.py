@@ -5,10 +5,12 @@ the text of a conversation never leaves Patas, and the page fetches it from us.
 """
 
 import asyncio
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
 from ably.pubsub.server import create_http_client
+from pydantic import TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from patas_backend.models.adoption import (
@@ -18,12 +20,19 @@ from patas_backend.models.adoption import (
     ApplicationWithdrawn,
 )
 from patas_backend.models.conversation import MessagePosted, MessageRepository
+from patas_backend.models.notification import NotificationAdded, NotificationRepository
 from patas_backend.services.events import EventDispatcher
 
 # The announcement is awaited before the request answers: Ably being slow must not
 # hold every write. Past this, the notice is dropped (the dispatcher logs it) and the
 # page still shows the change on its next fetch or reload.
 PUBLISH_TIMEOUT_SECONDS = 3.0
+
+# What a notice carries: ids, names, a time, a count. Never the text of a message.
+type LiveData = dict[str, str | int]
+
+# Times written as the API writes them, so a notice and the list agree.
+_DATETIME = TypeAdapter(datetime)
 
 
 def channel_for(user_id: UUID) -> str:
@@ -33,7 +42,7 @@ def channel_for(user_id: UUID) -> str:
 
 
 class LivePublisher(Protocol):
-    async def publish(self, user_id: UUID, name: str, data: dict[str, str]) -> None:
+    async def publish(self, user_id: UUID, name: str, data: LiveData) -> None:
         """Send one notice to one person's channel."""
 
     async def close(self) -> None:
@@ -43,7 +52,7 @@ class LivePublisher(Protocol):
 class NullPublisher:
     """No Ably key (local development, CI): nothing is live, and nothing breaks."""
 
-    async def publish(self, user_id: UUID, name: str, data: dict[str, str]) -> None:
+    async def publish(self, user_id: UUID, name: str, data: LiveData) -> None:
         return None
 
     async def close(self) -> None:
@@ -58,7 +67,7 @@ class AblyPublisher:
     def __init__(self, api_key: str) -> None:
         self._client = create_http_client(key=api_key)
 
-    async def publish(self, user_id: UUID, name: str, data: dict[str, str]) -> None:
+    async def publish(self, user_id: UUID, name: str, data: LiveData) -> None:
         channel = self._client.channels.get(channel_for(user_id))
         await channel.publish(name=name, data=data)
 
@@ -104,6 +113,33 @@ class LiveAnnouncer:
             notice.owner_id, notice.applicant_id, "message.posted", data
         )
 
+    async def notification_added(self, event: NotificationAdded) -> None:
+        """US-39: a new notification, as the recipient's list shows it, with how many
+        are now unread, so the header count and the toast need nothing more."""
+        async with self._session_factory() as session:
+            notifications = NotificationRepository(session)
+            view = await notifications.get_view(
+                event.notification_id, event.recipient_id
+            )
+            if view is None:
+                return
+            unread_count = await notifications.count_unread(event.recipient_id)
+        data: LiveData = {
+            "id": str(view.id),
+            "kind": view.kind.value,
+            "application_id": str(view.application_id),
+            "animal_name": view.animal_name,
+            "other_name": view.other_name,
+            "other_username": view.other_username,
+            "created_at": _DATETIME.dump_python(view.created_at, mode="json"),
+            "unread_count": unread_count,
+        }
+        # Only the recipient: whoever acted is never told about their own action.
+        await asyncio.wait_for(
+            self._publisher.publish(event.recipient_id, "notification.created", data),
+            timeout=self._timeout_seconds,
+        )
+
     async def request_ended(
         self, event: ApplicationDeclined | ApplicationWithdrawn | ApplicationAdopted
     ) -> None:
@@ -128,7 +164,7 @@ class LiveAnnouncer:
         )
 
     async def _tell_both(
-        self, owner_id: UUID, applicant_id: UUID, name: str, data: dict[str, str]
+        self, owner_id: UUID, applicant_id: UUID, name: str, data: LiveData
     ) -> None:
         # Together, so a failure on one channel does not stop the other, and bounded,
         # so a slow Ably does not hold the request (PUBLISH_TIMEOUT_SECONDS).
@@ -147,3 +183,4 @@ def register_live_handlers(
     dispatcher.register_after_commit(MessagePosted, announcer.message_posted)
     for ended in (ApplicationDeclined, ApplicationWithdrawn, ApplicationAdopted):
         dispatcher.register_after_commit(ended, announcer.request_ended)
+    dispatcher.register_after_commit(NotificationAdded, announcer.notification_added)
