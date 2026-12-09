@@ -17,6 +17,7 @@ from alembic import command
 from patas_backend.auth.keys import JwksKeyProvider, StaticJwksKeyProvider
 from patas_backend.config import Settings
 from patas_backend.services.email import InMemoryEmailSender
+from patas_backend.services.email_queue import ImmediateEmailQueue
 
 TEST_DATABASE = "patas_test"
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
@@ -115,6 +116,8 @@ async def make_client(
             publisher=live,
             email_sender=email_sender,
             file_store=files,
+            # Sent before the request answers, so a test sees its emails at once.
+            email_queue=ImmediateEmailQueue(email_sender),
         )
         client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://testserver"

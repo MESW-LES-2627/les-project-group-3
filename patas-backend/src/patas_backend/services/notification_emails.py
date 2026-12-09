@@ -13,8 +13,18 @@ from collections.abc import Mapping
 from html import escape
 from types import MappingProxyType
 
-from patas_backend.models.notification import NotificationKind, NotificationView
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from patas_backend.models.notification import (
+    NotificationAdded,
+    NotificationKind,
+    NotificationRepository,
+    NotificationView,
+)
+from patas_backend.models.user import UserRepository
 from patas_backend.services.email import EmailMessage
+from patas_backend.services.email_queue import EmailQueue
+from patas_backend.services.events import EventDispatcher
 
 
 class NotificationEmail(ABC):
@@ -163,3 +173,43 @@ def email_for(
     if email_class is None:
         return None
     return email_class(view, to=to, site_url=site_url)
+
+
+class NotificationEmailer:
+    """Emails the recipient of each new notification (US-33).
+
+    An after-commit handler (Observer), like LiveAnnouncer: it reads what it needs in
+    a session of its own and hands the email to the queue, so the request never
+    waits for the mail server.
+    """
+
+    def __init__(
+        self,
+        queue: EmailQueue,
+        session_factory: async_sessionmaker[AsyncSession],
+        site_url: str,
+    ) -> None:
+        self._queue = queue
+        self._session_factory = session_factory
+        self._site_url = site_url
+
+    async def notification_added(self, event: NotificationAdded) -> None:
+        # A message merged into an unread one: they were already emailed (rule A).
+        if not event.is_new:
+            return
+        async with self._session_factory() as session:
+            view = await NotificationRepository(session).get_view(
+                event.notification_id, event.recipient_id
+            )
+            recipient = await UserRepository(session).get(event.recipient_id)
+        if view is None or recipient is None:
+            return
+        email = email_for(view, to=recipient.email, site_url=self._site_url)
+        if email is not None:
+            await self._queue.put(email.message())
+
+
+def register_email_handlers(
+    dispatcher: EventDispatcher, emailer: NotificationEmailer
+) -> None:
+    dispatcher.register_after_commit(NotificationAdded, emailer.notification_added)
