@@ -52,9 +52,13 @@ async def _notify(
         application_id=application_id,
         at=datetime.now(UTC),
     )
-    stored_id = await NotificationRepository(session).add(notification)
+    stored = await NotificationRepository(session).add(notification)
     # US-39: announced after the commit, to the recipient's live channel.
-    return [NotificationAdded(notification_id=stored_id, recipient_id=recipient_id)]
+    return [
+        NotificationAdded(
+            notification_id=stored.id, recipient_id=recipient_id, is_new=stored.is_new
+        )
+    ]
 
 
 async def notify_request_received(
