@@ -29,6 +29,10 @@ import {
   type WithdrawOutcome,
   type WithdrawProblem,
 } from "@/lib/adoption";
+import {
+  isConversationRequest,
+  type ConversationRequestResult,
+} from "@/lib/conversation";
 import { bearerToken } from "@/lib/matchmaker-api";
 
 export const UUID_PATTERN =
@@ -154,6 +158,40 @@ export async function getMyRequests(): Promise<MyRequestsResult> {
     const payload: unknown = await response.json();
     return Array.isArray(payload) && payload.every(isSentRequest)
       ? { kind: "ok", requests: payload }
+      : { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+// One request seen from the caller's side, for its page (US-43). Someone else's
+// request answers 404 like one that does not exist (ADR 0020).
+export async function getRequest(
+  id: string,
+): Promise<ConversationRequestResult> {
+  if (!UUID_PATTERN.test(id)) {
+    return { kind: "not-found" };
+  }
+  // redirect() throws, so this stays outside the try/catch below.
+  const token = await bearerToken();
+
+  try {
+    const response = await fetch(
+      `${backendUrl()}/applications/${encodeURIComponent(id)}`,
+      {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    if (response.status === 404) {
+      return { kind: "not-found" };
+    }
+    if (!response.ok) {
+      return { kind: "unavailable" };
+    }
+    const payload: unknown = await response.json();
+    return isConversationRequest(payload)
+      ? { kind: "ok", conversation: payload }
       : { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };

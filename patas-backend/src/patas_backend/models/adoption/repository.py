@@ -78,8 +78,8 @@ _SELECT_OPEN_FOR_ANIMAL_FOR_UPDATE = text(
 # The applicant's list (US-17). It joins the animal for its name and photos and
 # leaves out the profile snapshot, which is for the owner. The foreign key restricts
 # deleting an animal with applications, so the inner join never drops a row.
-_SELECT_SENT_BY_APPLICANT = text(
-    """
+# The list and the page of one request read the same columns (US-43).
+_SELECT_SENT = """
     SELECT a.id, a.animal_id, an.name AS animal_name,
            an.photo_urls AS animal_photo_urls, a.status,
            a.applicant_note, a.owner_note, a.owner_confirmed_at,
@@ -87,12 +87,15 @@ _SELECT_SENT_BY_APPLICANT = text(
            a.created_at
     FROM patas.adoption_applications a
     JOIN patas.animals an ON an.id = a.animal_id
-    WHERE a.applicant_id = :applicant_id
-    ORDER BY a.created_at DESC, a.id
-    """
+"""
+_SELECT_SENT_BY_APPLICANT = text(
+    _SELECT_SENT
+    + " WHERE a.applicant_id = :applicant_id ORDER BY a.created_at DESC, a.id"
 )
-_SELECT_RECEIVED_BY_OWNER = text(
-    """
+_SELECT_SENT_ONE = text(
+    _SELECT_SENT + " WHERE a.id = :id AND a.applicant_id = :applicant_id"
+)
+_SELECT_RECEIVED = """
     SELECT a.id, a.animal_id, an.name AS animal_name,
            an.photo_urls AS animal_photo_urls, a.applicant_id,
            u.name AS applicant_name, u.username AS applicant_username,
@@ -104,9 +107,12 @@ _SELECT_RECEIVED_BY_OWNER = text(
     FROM patas.adoption_applications a
     JOIN patas.animals an ON an.id = a.animal_id
     JOIN patas.users u ON u.id = a.applicant_id
-    WHERE a.owner_id = :owner_id
-    ORDER BY a.created_at DESC, a.id
-    """
+"""
+_SELECT_RECEIVED_BY_OWNER = text(
+    _SELECT_RECEIVED + " WHERE a.owner_id = :owner_id ORDER BY a.created_at DESC, a.id"
+)
+_SELECT_RECEIVED_ONE = text(
+    _SELECT_RECEIVED + " WHERE a.id = :id AND a.owner_id = :owner_id"
 )
 
 
@@ -142,6 +148,46 @@ def _from_row(row: Row[Any]) -> AdoptionApplication:
         # The driver hands jsonb back already parsed.
         applicant_profile=ProfileSnapshot.from_json(row.applicant_profile),
         status=ApplicationStatus(row.status),
+        owner_note=row.owner_note,
+        owner_confirmed_at=row.owner_confirmed_at,
+        applicant_confirmed_at=row.applicant_confirmed_at,
+        handover_checked=_checked_items(row.handover_checked),
+        accepted_at=row.accepted_at,
+        created_at=row.created_at,
+    )
+
+
+def _sent_from_row(row: Row[Any]) -> SentRequest:
+    return SentRequest(
+        id=row.id,
+        animal_id=row.animal_id,
+        animal_name=row.animal_name,
+        animal_photo_url=cover_photo(row.animal_photo_urls),
+        status=ApplicationStatus(row.status),
+        applicant_note=row.applicant_note,
+        owner_note=row.owner_note,
+        owner_confirmed_at=row.owner_confirmed_at,
+        applicant_confirmed_at=row.applicant_confirmed_at,
+        handover_checked=_checked_items(row.handover_checked),
+        accepted_at=row.accepted_at,
+        created_at=row.created_at,
+    )
+
+
+def _received_from_row(row: Row[Any]) -> ReceivedRequest:
+    return ReceivedRequest(
+        id=row.id,
+        animal_id=row.animal_id,
+        animal_name=row.animal_name,
+        animal_photo_url=cover_photo(row.animal_photo_urls),
+        applicant_id=row.applicant_id,
+        applicant_name=row.applicant_name,
+        applicant_username=row.applicant_username,
+        applicant_photo_url=row.applicant_photo_url,
+        applicant_bio=row.applicant_bio,
+        status=ApplicationStatus(row.status),
+        applicant_note=row.applicant_note,
+        applicant_profile=ProfileSnapshot.from_json(row.applicant_profile),
         owner_note=row.owner_note,
         owner_confirmed_at=row.owner_confirmed_at,
         applicant_confirmed_at=row.applicant_confirmed_at,
@@ -221,49 +267,31 @@ class AdoptionApplicationRepository:
         result = await self._session.execute(
             _SELECT_SENT_BY_APPLICANT, {"applicant_id": applicant_id}
         )
-        return [
-            SentRequest(
-                id=row.id,
-                animal_id=row.animal_id,
-                animal_name=row.animal_name,
-                animal_photo_url=cover_photo(row.animal_photo_urls),
-                status=ApplicationStatus(row.status),
-                applicant_note=row.applicant_note,
-                owner_note=row.owner_note,
-                owner_confirmed_at=row.owner_confirmed_at,
-                applicant_confirmed_at=row.applicant_confirmed_at,
-                handover_checked=_checked_items(row.handover_checked),
-                accepted_at=row.accepted_at,
-                created_at=row.created_at,
-            )
-            for row in result
-        ]
+        return [_sent_from_row(row) for row in result]
+
+    async def get_sent(
+        self, application_id: UUID, applicant_id: UUID
+    ) -> SentRequest | None:
+        """The request if the applicant sent it; None otherwise."""
+        result = await self._session.execute(
+            _SELECT_SENT_ONE, {"id": application_id, "applicant_id": applicant_id}
+        )
+        row = result.first()
+        return None if row is None else _sent_from_row(row)
 
     async def list_received_by(self, owner_id: UUID) -> list[ReceivedRequest]:
         """Every request for one of the owner's animals, in any status."""
         result = await self._session.execute(
             _SELECT_RECEIVED_BY_OWNER, {"owner_id": owner_id}
         )
-        return [
-            ReceivedRequest(
-                id=row.id,
-                animal_id=row.animal_id,
-                animal_name=row.animal_name,
-                animal_photo_url=cover_photo(row.animal_photo_urls),
-                applicant_id=row.applicant_id,
-                applicant_name=row.applicant_name,
-                applicant_username=row.applicant_username,
-                applicant_photo_url=row.applicant_photo_url,
-                applicant_bio=row.applicant_bio,
-                status=ApplicationStatus(row.status),
-                applicant_note=row.applicant_note,
-                applicant_profile=ProfileSnapshot.from_json(row.applicant_profile),
-                owner_note=row.owner_note,
-                owner_confirmed_at=row.owner_confirmed_at,
-                applicant_confirmed_at=row.applicant_confirmed_at,
-                handover_checked=_checked_items(row.handover_checked),
-                accepted_at=row.accepted_at,
-                created_at=row.created_at,
-            )
-            for row in result
-        ]
+        return [_received_from_row(row) for row in result]
+
+    async def get_received(
+        self, application_id: UUID, owner_id: UUID
+    ) -> ReceivedRequest | None:
+        """The request if it is for one of the owner's animals; None otherwise."""
+        result = await self._session.execute(
+            _SELECT_RECEIVED_ONE, {"id": application_id, "owner_id": owner_id}
+        )
+        row = result.first()
+        return None if row is None else _received_from_row(row)
