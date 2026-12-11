@@ -695,5 +695,22 @@
       "diff_pct": 100.0
     },
     "mutation_pct": 70.6
+  },
+  {
+    "date": "2026-12-11T12:09:49Z",
+    "branch": "staging",
+    "commit": "95e0958",
+    "title": "Merge pull request #179 from MESW-LES-2627/feat/us-39-live-notifications",
+    "backend": {
+      "tests": 1264,
+      "branch_pct": 95.3,
+      "diff_pct": 96.0
+    },
+    "frontend": {
+      "tests": 555,
+      "branch_pct": 97.5,
+      "diff_pct": 100.0
+    },
+    "mutation_pct": 70.6
   }
 ]
