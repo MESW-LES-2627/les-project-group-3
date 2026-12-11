@@ -21,6 +21,7 @@ from patas_backend.models.conversation import MessagePosted
 from patas_backend.models.events import DomainEvent
 from patas_backend.models.notification import (
     Notification,
+    NotificationAdded,
     NotificationKind,
     NotificationRepository,
 )
@@ -51,8 +52,9 @@ async def _notify(
         application_id=application_id,
         at=datetime.now(UTC),
     )
-    await NotificationRepository(session).add(notification)
-    return []
+    stored_id = await NotificationRepository(session).add(notification)
+    # US-39: announced after the commit, to the recipient's live channel.
+    return [NotificationAdded(notification_id=stored_id, recipient_id=recipient_id)]
 
 
 async def notify_request_received(

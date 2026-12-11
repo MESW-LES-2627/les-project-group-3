@@ -158,7 +158,6 @@ async def test_the_live_notice_says_what_kind_of_message_arrived(
         headers=_bearer(issuer.token(**BRUNO)),
     )
 
-    ((name, data),) = live.for_user(ANA["sub"])
-    assert name == "message.posted"
+    (data,) = live.named(ANA["sub"], "message.posted")
     assert data["kind"] == "text"
     assert "body" not in data

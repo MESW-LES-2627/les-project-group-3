@@ -118,8 +118,7 @@ async def test_at_25_bruno_sends_a_photo_of_his_garden_and_ana_sees_it(
     # Then Ana is told at once, sees it in the conversation, and can open it
     assert sent.status_code == 201
     message = sent.json()
-    ((name, notice),) = live.for_user(ANA["sub"])
-    assert name == "message.posted"
+    (notice,) = live.named(ANA["sub"], "message.posted")
     assert notice["kind"] == "photo"
     (shown,) = (await _conversation(client, issuer, ANA, request)).json()
     assert shown["id"] == message["id"]

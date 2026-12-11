@@ -2,7 +2,12 @@
 // one becomes a toast. The backend publishes them (services/live.py); they carry ids
 // and names only, never the text of a message.
 import type { MessageKind } from "@/lib/conversation";
-import { personLabel } from "@/lib/username";
+import {
+  isNotificationItem,
+  isUnreadCount,
+  notificationText,
+  type NotificationItem,
+} from "@/lib/notifications";
 
 // The one channel a person listens to. The backend publishes to the same name, and
 // the token route lets a person listen to nothing else.
@@ -26,12 +31,22 @@ export type RequestChangedData = {
   status: string;
 };
 
+// US-39: a notification just written for me, as my notifications list shows it, and
+// how many I now have unread.
+export type NotificationCreatedData = {
+  notification: NotificationItem;
+  unread_count: number;
+};
+
 export type LiveEvent =
   | { name: "message.posted"; data: MessagePostedData }
   | { name: "request.changed"; data: RequestChangedData }
+  | { name: "notification.created"; data: NotificationCreatedData }
   // Not from the backend: the connection came back, so the page should catch up on
   // whatever it missed while it was away.
-  | { name: "reconnected" };
+  | { name: "reconnected" }
+  // Not from the backend either: a toast was opened, so that notification is read.
+  | { name: "notification.opened" };
 
 const MESSAGE_POSTED_FIELDS = [
   "application_id",
@@ -69,41 +84,59 @@ export function parseLiveEvent(name: string, data: unknown): LiveEvent | null {
   if (name === "request.changed" && hasStrings(data, REQUEST_CHANGED_FIELDS)) {
     return { name, data };
   }
+  if (name === "notification.created") {
+    return parseNotificationCreated(data);
+  }
   return null;
 }
 
-export type Toast = { text: string; href: string };
-
-const SENT: Record<MessageKind, string> = {
-  text: "sent a message",
-  photo: "sent a photo",
-  document: "sent a document",
-};
-
-// A toast only for someone else's message, and not on that conversation's own page,
-// where the chat shows the message instead.
-export function toastFor(
-  event: LiveEvent,
-  pathname: string,
-  myId: string,
-): Toast | null {
-  if (event.name !== "message.posted") {
+// A new one is unread, so the notice does not carry read_at. A kind this page does
+// not know yet is dropped, as the notifications list drops it.
+function parseNotificationCreated(data: unknown): LiveEvent | null {
+  if (typeof data !== "object" || data === null) {
     return null;
   }
-  const {
-    application_id,
-    sender_id,
-    sender_name,
-    sender_username,
-    animal_name,
-    kind,
-  } = event.data;
-  const href = `/requests/${application_id}`;
-  if (sender_id === myId || pathname === href) {
+  const { unread_count, ...fields } = data as Record<string, unknown>;
+  const notification: unknown = { ...fields, read_at: null };
+  if (!isNotificationItem(notification) || !isUnreadCount(unread_count)) {
+    return null;
+  }
+  return { name: "notification.created", data: { notification, unread_count } };
+}
+
+// The toast opens the notification it is about, as the notifications list does.
+export type Toast = { text: string; notificationId: string };
+
+// US-39: every toast comes from a new notification, so whoever acted is never
+// toasted, and the text is the one the notifications list shows. A message gets none
+// on its own conversation's page, where the chat shows it; any other kind still does,
+// since that page does not refresh itself.
+export function toastFor(event: LiveEvent, pathname: string): Toast | null {
+  if (event.name !== "notification.created") {
+    return null;
+  }
+  const { notification } = event.data;
+  if (
+    notification.kind === "message_posted" &&
+    pathname === `/requests/${notification.application_id}`
+  ) {
     return null;
   }
   return {
-    text: `${personLabel(sender_name, sender_username)} ${SENT[kind]} about ${animal_name}`,
-    href,
+    text: notificationText(notification),
+    notificationId: notification.id,
   };
+}
+
+// The header's unread count after an event: a new notification, toasted or not,
+// brings it; an opened toast takes one off, since the page it leads to can be the one
+// already open, and then the header is not drawn again with a new count.
+export function unreadCountAfter(count: number, event: LiveEvent): number {
+  if (event.name === "notification.created") {
+    return event.data.unread_count;
+  }
+  if (event.name === "notification.opened") {
+    return Math.max(0, count - 1);
+  }
+  return count;
 }

@@ -118,9 +118,8 @@ are implemented. The code already follows these proposals:
 * Email notifications for the same events (`docs/product/MVP.md` lists them; the
   email sender of [0027-email-delivery](0027-email-delivery.md) exists).
 * Deleting notifications and "mark all as read".
-* A live badge (for example a `notification.created` notice from the `LiveAnnouncer`,
-  or refreshing on `message.posted` and `request.changed`), against refreshing on each
-  page change, as now.
+* ~~A live badge~~: settled by [0041-live-notifications](0041-live-notifications.md)
+  (a `notification.created` notice per notification written).
 * Diogo's alternative: a red dot on the Requests link instead of a separate
   Notifications link with a count.
 * One unread new-message notification per conversation (decision 7) against one per
