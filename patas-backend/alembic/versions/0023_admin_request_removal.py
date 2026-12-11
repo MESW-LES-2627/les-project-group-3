@@ -46,7 +46,8 @@ def upgrade() -> None:
     op.create_check_constraint(
         "adoption_applications_accepted_at_status_check",
         "adoption_applications",
-        "status IN ('declined', 'withdrawn', 'closed') "
+        "status IN ('declined', 'withdrawn') "
+        "OR (status = 'closed' AND is_removed_by_admin) "
         "OR (status IN ('accepted', 'adopted')) = (accepted_at IS NOT NULL)",
         schema="patas",
     )

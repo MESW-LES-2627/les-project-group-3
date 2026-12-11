@@ -177,8 +177,6 @@ def _sent_from_row(row: Row[Any]) -> SentRequest:
         applicant_confirmed_at=row.applicant_confirmed_at,
         handover_checked=_checked_items(row.handover_checked),
         accepted_at=row.accepted_at,
-        is_removed_by_admin=row.is_removed_by_admin,
-        admin_removal_reason=row.admin_removal_reason,
         created_at=row.created_at,
     )
 
@@ -202,8 +200,6 @@ def _received_from_row(row: Row[Any]) -> ReceivedRequest:
         applicant_confirmed_at=row.applicant_confirmed_at,
         handover_checked=_checked_items(row.handover_checked),
         accepted_at=row.accepted_at,
-        is_removed_by_admin=row.is_removed_by_admin,
-        admin_removal_reason=row.admin_removal_reason,
         created_at=row.created_at,
     )
 

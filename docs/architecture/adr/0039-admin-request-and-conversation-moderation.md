@@ -18,7 +18,7 @@
    - `resolved` is never set manually via an endpoint; it is set automatically only when an administrator takes a moderation action.
 2. **Admin removal of adoption requests (`migration 0023`):**
    - `patas.adoption_applications` gains `is_removed_by_admin` (`BOOLEAN NOT NULL DEFAULT false`) and `admin_removal_reason` (`TEXT NULL`), enforced by a check constraint requiring a non-blank reason iff `is_removed_by_admin` is true.
-   - `adoption_applications_accepted_at_status_check` is updated to allow `status = 'closed'` when `accepted_at IS NOT NULL`, so an accepted request removed by an admin can transition to `closed` while preserving `accepted_at` for conversation auditability.
+   - `adoption_applications_accepted_at_status_check` is updated to allow `status = 'closed'` when `is_removed_by_admin` is true and `accepted_at IS NOT NULL`, so an accepted request removed by an admin can transition to `closed` while preserving `accepted_at` for conversation auditability.
 3. **Domain behavior (`AdoptionApplication.remove_by_admin`):**
    - Removing an `open` or `accepted` request transitions it to `closed`; removing an already-ended non-adopted request (`declined`, `withdrawn`, `closed`) marks it removed without altering its terminal status.
    - Removing an `adopted` request or repeating removal is refused (`InvalidTransition`), and a blank reason is refused (`InvalidApplication`).
