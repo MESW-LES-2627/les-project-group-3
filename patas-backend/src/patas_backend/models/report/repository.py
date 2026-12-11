@@ -58,6 +58,55 @@ _DISMISS_PENDING_LISTING_REPORT = text(
     RETURNING id
     """
 )
+_PENDING_REQUEST_APPLICATION_ID = text(
+    """
+    SELECT reported_request_id
+    FROM patas.reports
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_request_id IS NOT NULL
+    """
+)
+_PENDING_MESSAGE_APPLICATION_ID = text(
+    """
+    SELECT reported_conversation_id
+    FROM patas.reports
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_conversation_id IS NOT NULL
+    """
+)
+_RESOLVE_ACTIVE_APPLICATION_REPORTS = text(
+    """
+    UPDATE patas.reports
+    SET status = 'resolved'
+    WHERE status IN ('pending', 'under_review')
+      AND (
+          reported_request_id = :application_id
+          OR reported_conversation_id = :application_id
+      )
+    """
+)
+_DISMISS_PENDING_REQUEST_REPORT = text(
+    """
+    UPDATE patas.reports
+    SET status = 'dismissed'
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_request_id IS NOT NULL
+    RETURNING id
+    """
+)
+_DISMISS_PENDING_MESSAGE_REPORT = text(
+    """
+    UPDATE patas.reports
+    SET status = 'dismissed'
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_conversation_id IS NOT NULL
+    RETURNING id
+    """
+)
 _APPLICATION = text(
     """
     SELECT owner_id, applicant_id, accepted_at
@@ -275,6 +324,35 @@ class ReportRepository:
         """Dismiss a pending listing report; False if there is none to dismiss."""
         dismissed = await self._session.scalar(
             _DISMISS_PENDING_LISTING_REPORT, {"report_id": report_id}
+        )
+        return dismissed is not None
+
+    async def pending_request_application_id(self, report_id: UUID) -> UUID | None:
+        return await self._session.scalar(
+            _PENDING_REQUEST_APPLICATION_ID, {"report_id": report_id}
+        )
+
+    async def pending_message_application_id(self, report_id: UUID) -> UUID | None:
+        return await self._session.scalar(
+            _PENDING_MESSAGE_APPLICATION_ID, {"report_id": report_id}
+        )
+
+    async def resolve_active_application_reports(self, application_id: UUID) -> None:
+        await self._session.execute(
+            _RESOLVE_ACTIVE_APPLICATION_REPORTS, {"application_id": application_id}
+        )
+
+    async def dismiss_pending_request_report(self, report_id: UUID) -> bool:
+        """Dismiss a pending request report; False if there is none to dismiss."""
+        dismissed = await self._session.scalar(
+            _DISMISS_PENDING_REQUEST_REPORT, {"report_id": report_id}
+        )
+        return dismissed is not None
+
+    async def dismiss_pending_message_report(self, report_id: UUID) -> bool:
+        """Dismiss a pending message report; False if there is none to dismiss."""
+        dismissed = await self._session.scalar(
+            _DISMISS_PENDING_MESSAGE_REPORT, {"report_id": report_id}
         )
         return dismissed is not None
 

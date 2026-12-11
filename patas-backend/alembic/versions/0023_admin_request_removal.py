@@ -38,9 +38,33 @@ def upgrade() -> None:
         "OR (NOT is_removed_by_admin AND admin_removal_reason IS NULL)",
         schema="patas",
     )
+    op.drop_constraint(
+        "adoption_applications_accepted_at_status_check",
+        "adoption_applications",
+        schema="patas",
+    )
+    op.create_check_constraint(
+        "adoption_applications_accepted_at_status_check",
+        "adoption_applications",
+        "status IN ('declined', 'withdrawn', 'closed') "
+        "OR (status IN ('accepted', 'adopted')) = (accepted_at IS NOT NULL)",
+        schema="patas",
+    )
 
 
 def downgrade() -> None:
+    op.drop_constraint(
+        "adoption_applications_accepted_at_status_check",
+        "adoption_applications",
+        schema="patas",
+    )
+    op.create_check_constraint(
+        "adoption_applications_accepted_at_status_check",
+        "adoption_applications",
+        "status IN ('declined', 'withdrawn') "
+        "OR (status IN ('accepted', 'adopted')) = (accepted_at IS NOT NULL)",
+        schema="patas",
+    )
     op.drop_constraint(
         "adoption_applications_admin_removal_reason_check",
         "adoption_applications",
