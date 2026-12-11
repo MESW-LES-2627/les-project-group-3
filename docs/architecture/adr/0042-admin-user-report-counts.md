@@ -30,6 +30,11 @@ before deciding whether to suspend them.
    - **Request and conversation reports (`reported_request_id` or
      `reported_conversation_id`):** the counterparty in `adoption_applications`
      (`applicant_id` when `reporter_id = owner_id`, otherwise `owner_id`).
-4. **Status breakdown (`UserReportCounts`):** Return `total`, `pending` (aggregating
-   `pending` and `under_review`), `resolved`, and `dismissed` so `total` always equals
-   `pending + resolved + dismissed`.
+4. **Status breakdown and semantics (`UserReportCounts`):** Return `total`, `pending`
+   (aggregating `pending` and `under_review`), `resolved`, and `dismissed` so `total`
+   always equals `pending + resolved + dismissed`:
+   - `resolved` means the reported user committed wrongdoing and the administrator
+     took corrective moderation action (e.g., removing a listing, removing/closing
+     a request, or suspending/removing the user). Reports cannot be manually marked
+     `resolved` without such an action.
+   - `dismissed` means the administrator found no wrongdoing and took no action.

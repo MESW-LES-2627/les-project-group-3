@@ -502,6 +502,9 @@ function ReportMetadata({
               <dd className="inline">{reportedUserCounts.dismissed}</dd>
             </div>
           </dl>
+          <p className="mt-2 text-xs text-muted">
+            Resolved means moderation action was taken; dismissed means no wrongdoing was found.
+          </p>
         </section>
       )}
       <p className="mt-3 text-sm text-ink">
