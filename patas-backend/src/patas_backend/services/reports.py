@@ -10,6 +10,7 @@ from patas_backend.models.report import (
     ActiveReportExists,
     Report,
     ReportRepository,
+    UserReportCounts,
 )
 from patas_backend.services.conversation import FileDownload
 from patas_backend.services.events import EventDispatcher
@@ -152,6 +153,10 @@ class ReportService:
             content_type=message.content_type,
             name=message.file_name,
         )
+
+    async def user_report_counts(self, user_id: UUID) -> UserReportCounts | None:
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).user_report_counts(user_id)
 
     @staticmethod
     def _message_response(report_id: UUID, message: MessageView) -> dict[str, object]:

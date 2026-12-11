@@ -3,6 +3,7 @@ from patas_backend.models.report.report import (
     InvalidReport,
     Report,
     ReportStatus,
+    UserReportCounts,
 )
 from patas_backend.models.report.repository import ReportRepository
 
@@ -12,4 +13,5 @@ __all__ = [
     "Report",
     "ReportRepository",
     "ReportStatus",
+    "UserReportCounts",
 ]

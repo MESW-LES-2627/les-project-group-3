@@ -8,7 +8,12 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from patas_backend.auth.dependencies import get_current_user, require_platform_admin
 from patas_backend.models.animal import Animal, InvalidAnimal
-from patas_backend.models.report import ActiveReportExists, InvalidReport, Report
+from patas_backend.models.report import (
+    ActiveReportExists,
+    InvalidReport,
+    Report,
+    UserReportCounts,
+)
 from patas_backend.models.user import User
 from patas_backend.services.file_store import FilesUnavailable
 from patas_backend.services.reports import ReportService
@@ -86,6 +91,7 @@ class ListingReportSummaryResponse(AdminReportSummaryResponse):
 
 
 class ListingReportDetailResponse(ListingReportSummaryResponse):
+    reported_user: AdminReportReporterResponse
     special_care_notes: str | None
     other_details: str | None
     photo_urls: list[str] | None
@@ -114,6 +120,7 @@ class ListingRemovalResponse(BaseModel):
 
 
 class RequestReportResponse(AdminReportSummaryResponse):
+    reported_user: AdminReportReporterResponse
     applicant_note: str
     owner_note: str | None
     animal_name: str
@@ -143,7 +150,28 @@ class AdminMessageResponse(BaseModel):
 
 
 class MessageReportDetailResponse(MessageReportSummaryResponse):
+    reported_user: AdminReportReporterResponse
     messages: list[AdminMessageResponse]
+
+
+class UserReportCountsResponse(BaseModel):
+    user_id: UUID
+    total: int
+    pending: int
+    resolved: int
+    dismissed: int
+
+    @classmethod
+    def from_counts(
+        cls, user_id: UUID, counts: UserReportCounts
+    ) -> "UserReportCountsResponse":
+        return cls(
+            user_id=user_id,
+            total=counts.total,
+            pending=counts.pending,
+            resolved=counts.resolved,
+            dismissed=counts.dismissed,
+        )
 
 
 def get_report_service(request: Request) -> ReportService:
@@ -360,6 +388,21 @@ async def open_admin_report_message_file(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.get(
+    "/admin/users/{user_id}/report-counts",
+    response_model=UserReportCountsResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def get_user_report_counts(
+    user_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> UserReportCountsResponse:
+    counts = await service.user_report_counts(user_id)
+    if counts is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    return UserReportCountsResponse.from_counts(user_id, counts)
 
 
 def _admin_inline(name: str) -> str:
