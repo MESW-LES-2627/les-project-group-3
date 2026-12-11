@@ -269,6 +269,14 @@ def _from_row(row: Row[Any]) -> Report:
     )
 
 
+def _reported_user_dict(row: Row[Any]) -> dict[str, Any]:
+    return {
+        "id": row.reported_user_id,
+        "display_name": row.reported_user_name,
+        "username": row.reported_user_username,
+    }
+
+
 class ReportRepository:
     """Persistence for reports. The caller owns the transaction."""
 
@@ -369,11 +377,7 @@ class ReportRepository:
                 "display_name": row.reporter_name,
                 "username": row.reporter_username,
             },
-            "reported_user": {
-                "id": row.reported_user_id,
-                "display_name": row.reported_user_name,
-                "username": row.reported_user_username,
-            },
+            "reported_user": _reported_user_dict(row),
             "animal_id": row.animal_id,
             "animal_name": row.animal_name,
             "special_care_notes": row.special_care_notes,
@@ -393,11 +397,7 @@ class ReportRepository:
                     "display_name": row.reporter_name,
                     "username": row.reporter_username,
                 },
-                "reported_user": {
-                    "id": row.reported_user_id,
-                    "display_name": row.reported_user_name,
-                    "username": row.reported_user_username,
-                },
+                "reported_user": _reported_user_dict(row),
                 "applicant_note": row.applicant_note,
                 "owner_note": row.owner_note,
                 "animal_name": row.animal_name,
@@ -423,11 +423,7 @@ class ReportRepository:
                 "display_name": row.reporter_name,
                 "username": row.reporter_username,
             },
-            "reported_user": {
-                "id": row.reported_user_id,
-                "display_name": row.reported_user_name,
-                "username": row.reported_user_username,
-            },
+            "reported_user": _reported_user_dict(row),
             "applicant_note": row.applicant_note,
             "owner_note": row.owner_note,
             "animal_name": row.animal_name,
@@ -471,11 +467,7 @@ class ReportRepository:
                 "display_name": row.reporter_name,
                 "username": row.reporter_username,
             },
-            "reported_user": {
-                "id": row.reported_user_id,
-                "display_name": row.reported_user_name,
-                "username": row.reported_user_username,
-            },
+            "reported_user": _reported_user_dict(row),
             "animal_name": row.animal_name,
             "messages": messages,
         }

@@ -72,17 +72,20 @@ class ActiveReportTargetResponse(BaseModel):
     id: UUID
 
 
-class AdminReportReporterResponse(BaseModel):
+class AdminReportUserResponse(BaseModel):
     id: UUID
     display_name: str
     username: str | None
+
+
+AdminReportReporterResponse = AdminReportUserResponse
 
 
 class AdminReportSummaryResponse(BaseModel):
     id: UUID
     reason: str
     created_at: datetime
-    reporter: AdminReportReporterResponse
+    reporter: AdminReportUserResponse
 
 
 class ListingReportSummaryResponse(AdminReportSummaryResponse):
@@ -91,7 +94,7 @@ class ListingReportSummaryResponse(AdminReportSummaryResponse):
 
 
 class ListingReportDetailResponse(ListingReportSummaryResponse):
-    reported_user: AdminReportReporterResponse
+    reported_user: AdminReportUserResponse
     special_care_notes: str | None
     other_details: str | None
     photo_urls: list[str] | None
@@ -120,7 +123,7 @@ class ListingRemovalResponse(BaseModel):
 
 
 class RequestReportResponse(AdminReportSummaryResponse):
-    reported_user: AdminReportReporterResponse
+    reported_user: AdminReportUserResponse
     applicant_note: str
     owner_note: str | None
     animal_name: str
@@ -150,7 +153,7 @@ class AdminMessageResponse(BaseModel):
 
 
 class MessageReportDetailResponse(MessageReportSummaryResponse):
-    reported_user: AdminReportReporterResponse
+    reported_user: AdminReportUserResponse
     messages: list[AdminMessageResponse]
 
 
