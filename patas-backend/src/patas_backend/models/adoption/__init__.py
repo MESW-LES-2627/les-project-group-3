@@ -13,6 +13,7 @@ from patas_backend.models.adoption.events import (
     ApplicationClosed,
     ApplicationDeclined,
     ApplicationEvent,
+    ApplicationRemovedByAdmin,
     ApplicationSubmitted,
     ApplicationWithdrawn,
 )
@@ -32,6 +33,7 @@ __all__ = [
     "ApplicationClosed",
     "ApplicationDeclined",
     "ApplicationEvent",
+    "ApplicationRemovedByAdmin",
     "ApplicationStatus",
     "ApplicationSubmitted",
     "ApplicationUnauthorized",

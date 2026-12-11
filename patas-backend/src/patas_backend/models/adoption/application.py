@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from patas_backend.models.adoption.errors import (
     ApplicationUnauthorized,
     InvalidApplication,
+    InvalidTransition,
     OwnerCannotApply,
 )
 from patas_backend.models.adoption.events import ApplicationSubmitted
@@ -68,6 +69,8 @@ class AdoptionApplication:
     # When the owner accepted. A request accepted at some point has a conversation,
     # even after it ends (US-21).
     accepted_at: datetime | None = None
+    is_removed_by_admin: bool = False
+    admin_removal_reason: str | None = None
     created_at: datetime | None = None  # set by the database
 
     def __post_init__(self) -> None:
@@ -214,6 +217,16 @@ class AdoptionApplication:
     def close(self) -> None:
         """The system closes an open request: no person does this."""
         self._state.close(self)
+
+    def remove_by_admin(self, reason: str) -> None:
+        """An administrator removes a reported request with a required reason."""
+        cleaned_reason = reason.strip()
+        if not cleaned_reason:
+            raise InvalidApplication("the removal reason must not be blank")
+        _check_length(cleaned_reason)
+        if self.is_removed_by_admin:
+            raise InvalidTransition("this request was already removed")
+        self._state.remove_by_admin(self, cleaned_reason)
 
     def pull_events(self) -> list[DomainEvent]:
         """The events recorded since the last call; each is returned once."""
