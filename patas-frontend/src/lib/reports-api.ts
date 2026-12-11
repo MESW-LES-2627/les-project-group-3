@@ -39,6 +39,13 @@ export type AdminListingRemoval = {
   admin_removal_reason: string;
 };
 
+export type AdminRequestRemoval = {
+  application_id: string;
+  is_removed_by_admin: true;
+  admin_removal_reason: string;
+  status: string;
+};
+
 export type AdminRequestReport = AdminReportSummary & {
   applicant_note: string | null;
   owner_note: string | null;
@@ -285,7 +292,8 @@ export async function removeAdminListing(
   };
 }
 
-export async function dismissAdminListingReport(
+async function dismissAdminReportByCategory(
+  category: "listings" | "requests" | "messages",
   reportId: string,
 ): Promise<void> {
   if (!UUID_PATTERN.test(reportId)) {
@@ -295,7 +303,7 @@ export async function dismissAdminListingReport(
   let response: Response;
   try {
     response = await fetch(
-      `${backendUrl()}/admin/reports/listings/${encodeURIComponent(reportId)}/dismiss`,
+      `${backendUrl()}/admin/reports/${category}/${encodeURIComponent(reportId)}/dismiss`,
       {
         method: "POST",
         headers: { Authorization: `Bearer ${await bearerToken()}` },
@@ -308,6 +316,93 @@ export async function dismissAdminListingReport(
   if (response.status !== 204) {
     throw new AdminReportsApiError(response.status, "dismiss report");
   }
+}
+
+export async function dismissAdminListingReport(
+  reportId: string,
+): Promise<void> {
+  return dismissAdminReportByCategory("listings", reportId);
+}
+
+export async function dismissAdminRequestReport(
+  reportId: string,
+): Promise<void> {
+  return dismissAdminReportByCategory("requests", reportId);
+}
+
+export async function dismissAdminMessageReport(
+  reportId: string,
+): Promise<void> {
+  return dismissAdminReportByCategory("messages", reportId);
+}
+
+async function removeAdminRequestByCategory(
+  category: "requests" | "messages",
+  reportId: string,
+  reason: string,
+): Promise<AdminRequestRemoval> {
+  if (!UUID_PATTERN.test(reportId)) {
+    throw new Error("Unable to remove request: invalid report ID");
+  }
+  if (!reason.trim()) {
+    throw new Error("Unable to remove request: the reason must not be blank");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${backendUrl()}/admin/reports/${category}/${encodeURIComponent(reportId)}/remove`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await bearerToken()}`,
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        body: JSON.stringify({ reason: reason.trim() }),
+      },
+    );
+  } catch {
+    throw new Error("Unable to remove request: service unavailable");
+  }
+  if (!response.ok) {
+    throw new AdminReportsApiError(
+      response.status,
+      "remove request",
+      await errorDetail(response),
+    );
+  }
+
+  const payload: unknown = await response.json();
+  if (
+    !isRecord(payload) ||
+    typeof payload.application_id !== "string" ||
+    payload.is_removed_by_admin !== true ||
+    typeof payload.admin_removal_reason !== "string" ||
+    typeof payload.status !== "string"
+  ) {
+    throw new Error("Unable to remove request: invalid data");
+  }
+  return {
+    application_id: payload.application_id,
+    is_removed_by_admin: true,
+    admin_removal_reason: payload.admin_removal_reason,
+    status: payload.status,
+  };
+}
+
+export async function removeAdminRequest(
+  reportId: string,
+  reason: string,
+): Promise<AdminRequestRemoval> {
+  return removeAdminRequestByCategory("requests", reportId, reason);
+}
+
+export async function removeAdminMessageRequest(
+  reportId: string,
+  reason: string,
+): Promise<AdminRequestRemoval> {
+  return removeAdminRequestByCategory("messages", reportId, reason);
 }
 
 export async function getAdminRequestReports(

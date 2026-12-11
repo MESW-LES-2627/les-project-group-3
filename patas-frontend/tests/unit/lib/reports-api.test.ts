@@ -7,6 +7,8 @@ vi.mock("@/lib/matchmaker-api", () => ({
 import {
   AdminReportsApiError,
   dismissAdminListingReport,
+  dismissAdminMessageReport,
+  dismissAdminRequestReport,
   getAdminListingReport,
   getAdminListingReports,
   getAdminMessageAttachment,
@@ -17,6 +19,8 @@ import {
   getActiveReportTargets,
   getPlatformAdminStatus,
   removeAdminListing,
+  removeAdminMessageRequest,
+  removeAdminRequest,
   submitReport,
 } from "@/lib/reports-api";
 
@@ -585,6 +589,74 @@ describe("submitReport", () => {
     expect(
       await submitReport({ type: "animal", id: ANIMAL_ID }, "   "),
     ).toMatchObject({ problem: "invalid-reason" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("admin request and message report actions", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("dismisses request and message reports and maps 404/403 errors", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(dismissAdminRequestReport(ANIMAL_ID)).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[0][0]).toContain(
+      `/admin/reports/requests/${ANIMAL_ID}/dismiss`,
+    );
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(dismissAdminMessageReport(ANIMAL_ID)).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1][0]).toContain(
+      `/admin/reports/messages/${ANIMAL_ID}/dismiss`,
+    );
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await expect(dismissAdminRequestReport(ANIMAL_ID)).rejects.toMatchObject({
+      name: "AdminReportsApiError",
+      status: 404,
+    });
+  });
+
+  it("removes a reported request from requests or messages tab", async () => {
+    const removal = {
+      application_id: record.id,
+      is_removed_by_admin: true,
+      admin_removal_reason: "Harassment",
+      status: "closed",
+    };
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(removal), { status: 200 }),
+    );
+    await expect(removeAdminRequest(ANIMAL_ID, " Harassment ")).resolves.toEqual(
+      removal,
+    );
+    expect(fetchMock.mock.calls[0][0]).toContain(
+      `/admin/reports/requests/${ANIMAL_ID}/remove`,
+    );
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(removal), { status: 200 }),
+    );
+    await expect(
+      removeAdminMessageRequest(ANIMAL_ID, "Harassment"),
+    ).resolves.toEqual(removal);
+    expect(fetchMock.mock.calls[1][0]).toContain(
+      `/admin/reports/messages/${ANIMAL_ID}/remove`,
+    );
+  });
+
+  it("rejects blank reasons and invalid ids before calling the backend", async () => {
+    await expect(removeAdminRequest("bad-id", "Reason")).rejects.toThrow(
+      "invalid report ID",
+    );
+    await expect(removeAdminMessageRequest(ANIMAL_ID, "   ")).rejects.toThrow(
+      "must not be blank",
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
