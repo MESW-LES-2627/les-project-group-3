@@ -8,7 +8,10 @@ import { backendUrl } from "@/lib/backend";
 import { bearerToken } from "@/lib/matchmaker-api";
 import {
   isNotificationItem,
+  isUnreadCount,
   parseInbox,
+  type CountResult,
+  type DeleteResult,
   type NotificationsResult,
   type OpenResult,
 } from "@/lib/notifications";
@@ -62,5 +65,71 @@ export async function markNotificationRead(id: string): Promise<OpenResult> {
       : { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };
+  }
+}
+
+// US-42: one POST that answers how many are left unread.
+async function postForCount(path: string): Promise<CountResult> {
+  const token = await bearerToken();
+
+  try {
+    const response = await fetch(`${backendUrl()}${path}`, {
+      method: "POST",
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      return { kind: "unavailable" };
+    }
+    const payload: unknown = await response.json();
+    const count =
+      typeof payload === "object" && payload !== null
+        ? (payload as Record<string, unknown>).unread_count
+        : undefined;
+    return isUnreadCount(count)
+      ? { kind: "ok", unreadCount: count }
+      : { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+export function markAllNotificationsRead(): Promise<CountResult> {
+  return postForCount("/me/notifications/read");
+}
+
+// Used when a conversation is entered (US-42).
+export async function markConversationRead(
+  applicationId: string,
+): Promise<CountResult> {
+  if (!UUID_PATTERN.test(applicationId)) {
+    return { kind: "unavailable" };
+  }
+  return postForCount(
+    `/applications/${encodeURIComponent(applicationId)}/notifications/read`,
+  );
+}
+
+export async function deleteNotification(id: string): Promise<DeleteResult> {
+  if (!UUID_PATTERN.test(id)) {
+    return "not-found";
+  }
+  const token = await bearerToken();
+
+  try {
+    const response = await fetch(
+      `${backendUrl()}/me/notifications/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    if (response.status === 404) {
+      return "not-found";
+    }
+    return response.ok ? "deleted" : "unavailable";
+  } catch {
+    return "unavailable";
   }
 }

@@ -78,3 +78,45 @@ async def open_notification(
         # Also for another person's notification: to the caller it does not exist.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Notification not found")
     return NotificationResponse.from_view(view)
+
+
+class UnreadCountResponse(BaseModel):
+    unread_count: int
+
+
+@router.post("/me/notifications/read", response_model=UnreadCountResponse)
+async def read_all_my_notifications(
+    user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[NotificationService, Depends(get_notification_service)],
+) -> UnreadCountResponse:
+    """Marks all of the caller's notifications read, also those not in the list."""
+    return UnreadCountResponse(unread_count=await service.read_all(user))
+
+
+@router.delete(
+    "/me/notifications/{notification_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_notification(
+    notification_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[NotificationService, Depends(get_notification_service)],
+) -> None:
+    """Deletes one of the caller's notifications for good."""
+    if not await service.delete(user, notification_id):
+        # Also for another person's notification: to the caller it does not exist.
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Notification not found")
+
+
+@router.post(
+    "/applications/{application_id}/notifications/read",
+    response_model=UnreadCountResponse,
+)
+async def read_conversation_notification(
+    application_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[NotificationService, Depends(get_notification_service)],
+) -> UnreadCountResponse:
+    """Entering a conversation reads its "new message" notification (US-42)."""
+    return UnreadCountResponse(
+        unread_count=await service.read_conversation(user, application_id)
+    )
