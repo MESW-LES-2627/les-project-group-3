@@ -10,6 +10,12 @@ import {
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { dismissReportConfirmation } from "@/lib/confirmation";
 
+const DISMISS_ACTIONS = {
+  listing: dismissAdminListingReportAction,
+  request: dismissAdminRequestReportAction,
+  conversation: dismissAdminMessageReportAction,
+} as const;
+
 // Dismissing leaves the target as it is (ADR 0038 decision 6); once the page
 // revalidates, the report is no longer in the queue and this panel goes away.
 export function DismissReport({
@@ -28,12 +34,7 @@ export function DismissReport({
   function handleConfirm() {
     setError(null);
     startTransition(async () => {
-      const outcome =
-        targetType === "request"
-          ? await dismissAdminRequestReportAction(reportId)
-          : targetType === "conversation"
-            ? await dismissAdminMessageReportAction(reportId)
-            : await dismissAdminListingReportAction(reportId);
+      const outcome = await DISMISS_ACTIONS[targetType](reportId);
       if (outcome.ok) {
         setOpen(false);
       } else {

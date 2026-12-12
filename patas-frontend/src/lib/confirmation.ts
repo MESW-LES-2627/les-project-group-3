@@ -8,24 +8,22 @@ export function unpublishConfirmation(animalName: string): Confirmation {
   };
 }
 
+const DISMISS_MESSAGES: Record<"listing" | "request" | "conversation", string> = {
+  listing: "stays listed as it is",
+  request: "request stays as it is",
+  conversation: "conversation stays as it is",
+};
+
 export function dismissReportConfirmation(
   animalName: string,
   kind: "listing" | "request" | "conversation" = "listing",
 ): Confirmation {
-  if (kind === "request") {
-    return {
-      title: "Dismiss this report?",
-      message: `The request for ${animalName} stays as it is and the report leaves the queue.`,
-    };
-  }
-  if (kind === "conversation") {
-    return {
-      title: "Dismiss this report?",
-      message: `The conversation for ${animalName} stays as it is and the report leaves the queue.`,
-    };
-  }
+  const subject =
+    kind === "listing"
+      ? `${animalName} ${DISMISS_MESSAGES.listing}`
+      : `The ${kind} for ${animalName} stays as it is`;
   return {
     title: "Dismiss this report?",
-    message: `${animalName} stays listed as it is and the report leaves the queue.`,
+    message: `${subject} and the report leaves the queue.`,
   };
 }
