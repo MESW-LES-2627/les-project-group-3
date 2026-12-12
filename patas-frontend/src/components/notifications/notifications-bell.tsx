@@ -16,10 +16,13 @@ type Props = { initialCount: number };
 // server drew, and asks again whenever the page changes, since the layout it lives in
 // is kept on a client-side navigation. US-39: a new notification brings the count
 // with it, and after the live connection comes back it asks again for what it missed.
+// US-42: entering a conversation tells it the count the backend has after reading it.
 export function NotificationsBell({ initialCount }: Props) {
   const [count, setCount] = useState(initialCount);
   const pathname = usePathname();
   const countedFor = useRef(pathname);
+  // US-42: a count asked for before the backend told us a newer one is stale.
+  const countedAt = useRef(0);
 
   useEffect(() => {
     if (countedFor.current === pathname) {
@@ -28,8 +31,9 @@ export function NotificationsBell({ initialCount }: Props) {
     countedFor.current = pathname;
     // An answer that arrives after the next page change is stale.
     let current = true;
+    const asked = countedAt.current;
     void fetchUnreadCount().then((fresh) => {
-      if (current && fresh !== null) {
+      if (current && fresh !== null && asked === countedAt.current) {
         setCount(fresh);
       }
     });
@@ -42,12 +46,16 @@ export function NotificationsBell({ initialCount }: Props) {
     () =>
       liveBus.subscribe((event) => {
         if (event.name === "reconnected") {
+          const asked = countedAt.current;
           void fetchUnreadCount().then((fresh) => {
-            if (fresh !== null) {
+            if (fresh !== null && asked === countedAt.current) {
               setCount(fresh);
             }
           });
           return;
+        }
+        if (event.name === "notifications.counted") {
+          countedAt.current += 1;
         }
         setCount((current) => unreadCountAfter(current, event));
       }),

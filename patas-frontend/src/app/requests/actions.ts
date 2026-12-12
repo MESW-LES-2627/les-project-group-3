@@ -25,6 +25,7 @@ import {
 } from "@/lib/conversation";
 import { getMessages, postFile, postMessage } from "@/lib/conversation-api";
 import { LOG_MESSAGES, type LogOutcome } from "@/lib/conversation-log";
+import { markConversationRead } from "@/lib/notifications-api";
 import {
   addLogEntry,
   deleteLogEntry,
@@ -249,4 +250,18 @@ export async function deleteLogEntryAction(
     return LOG_UNAVAILABLE;
   }
   return refreshLog(applicationId, await deleteLogEntry(applicationId, entryId));
+}
+
+// US-42: entering a conversation reads its "new message" notification. Returns the
+// unread count for the header, or null when it could not be done (the bell then
+// catches up on the next page change). No revalidatePath: it would draw the whole
+// request page again, and the bell hears the count through the tab's bus.
+export async function markConversationReadAction(
+  applicationId: unknown,
+): Promise<number | null> {
+  if (typeof applicationId !== "string") {
+    return null;
+  }
+  const outcome = await markConversationRead(applicationId);
+  return outcome.kind === "ok" ? outcome.unreadCount : null;
 }

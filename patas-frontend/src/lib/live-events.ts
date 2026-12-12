@@ -46,7 +46,10 @@ export type LiveEvent =
   // whatever it missed while it was away.
   | { name: "reconnected" }
   // Not from the backend either: a toast was opened, so that notification is read.
-  | { name: "notification.opened" };
+  | { name: "notification.opened" }
+  // Not from the backend either (US-42): a conversation was entered, and the backend
+  // answered how many are unread now.
+  | { name: "notifications.counted"; count: number };
 
 const MESSAGE_POSTED_FIELDS = [
   "application_id",
@@ -134,6 +137,9 @@ export function toastFor(event: LiveEvent, pathname: string): Toast | null {
 export function unreadCountAfter(count: number, event: LiveEvent): number {
   if (event.name === "notification.created") {
     return event.data.unread_count;
+  }
+  if (event.name === "notifications.counted") {
+    return Math.max(0, event.count);
   }
   if (event.name === "notification.opened") {
     return Math.max(0, count - 1);
