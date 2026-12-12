@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -33,6 +34,24 @@ _UPDATE = text(
     UPDATE patas.notifications SET read_at = :read_at
     WHERE id = :id AND recipient_id = :recipient_id AND read_at IS NULL
     """
+)
+# Marking read keeps the first time, like _UPDATE: only unread rows change.
+_MARK_ALL_READ = text(
+    """
+    UPDATE patas.notifications SET read_at = :read_at
+    WHERE recipient_id = :recipient_id AND read_at IS NULL
+    """
+)
+# Entering a conversation reads its "new message" notification, nothing else.
+_MARK_CONVERSATION_READ = text(
+    """
+    UPDATE patas.notifications SET read_at = :read_at
+    WHERE recipient_id = :recipient_id AND application_id = :application_id
+      AND kind = 'message_posted' AND read_at IS NULL
+    """
+)
+_DELETE = text(
+    "DELETE FROM patas.notifications WHERE id = :id AND recipient_id = :recipient_id"
 )
 # Every query names the recipient: nobody reads another person's notifications.
 _SELECT_ONE = text(
@@ -124,6 +143,31 @@ class NotificationRepository:
                 "read_at": notification.read_at,
             },
         )
+
+    async def mark_all_read(self, recipient_id: UUID, at: datetime) -> None:
+        """All of the recipient's, also those beyond the list's limit."""
+        await self._session.execute(
+            _MARK_ALL_READ, {"recipient_id": recipient_id, "read_at": at}
+        )
+
+    async def mark_conversation_read(
+        self, recipient_id: UUID, application_id: UUID, at: datetime
+    ) -> None:
+        await self._session.execute(
+            _MARK_CONVERSATION_READ,
+            {
+                "recipient_id": recipient_id,
+                "application_id": application_id,
+                "read_at": at,
+            },
+        )
+
+    async def delete(self, notification_id: UUID, recipient_id: UUID) -> bool:
+        """False if there is none or it is someone else's."""
+        result = await self._session.execute(
+            _DELETE, {"id": notification_id, "recipient_id": recipient_id}
+        )
+        return result.rowcount == 1
 
     async def get(
         self, notification_id: UUID, recipient_id: UUID

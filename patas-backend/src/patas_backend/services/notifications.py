@@ -43,3 +43,29 @@ class NotificationService:
             notification.mark_read(datetime.now(UTC))
             await notifications.update(notification)
             return await notifications.get_view(notification_id, user.id)
+
+    async def read_all(self, user: User) -> int:
+        """Marks all of the caller's read; how many are unread after."""
+        async with self._session_factory.begin() as session:
+            notifications = NotificationRepository(session)
+            await notifications.mark_all_read(user.id, datetime.now(UTC))
+            return await notifications.count_unread(user.id)
+
+    async def read_conversation(self, user: User, application_id: UUID) -> int:
+        """Marks the caller's "new message" notification of that conversation read;
+        how many are unread after. Only the caller's rows are touched, so a request
+        they are not part of changes nothing and reveals nothing."""
+        async with self._session_factory.begin() as session:
+            notifications = NotificationRepository(session)
+            await notifications.mark_conversation_read(
+                user.id, application_id, datetime.now(UTC)
+            )
+            return await notifications.count_unread(user.id)
+
+    async def delete(self, user: User, notification_id: UUID) -> bool:
+        """False if there is none or it is someone else's: to them it does not
+        exist."""
+        async with self._session_factory.begin() as session:
+            return await NotificationRepository(session).delete(
+                notification_id, user.id
+            )
