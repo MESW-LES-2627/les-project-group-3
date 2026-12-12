@@ -14,6 +14,7 @@ import {
   getAdminMessageReports,
   getAdminRequestReport,
   getAdminRequestReports,
+  getAdminUserReportCounts,
   getActiveReportTargets,
   getPlatformAdminStatus,
   removeAdminListing,
@@ -174,6 +175,11 @@ describe("submitReport", () => {
           display_name: "Reporter",
           username: "reporter",
         },
+        reported_user: {
+          id: "reported-id",
+          display_name: "Reported",
+          username: "reported",
+        },
         applicant_note: "Applicant note",
         owner_note: null,
         animal_name: "Milo",
@@ -229,6 +235,11 @@ describe("submitReport", () => {
           display_name: "Reporter",
           username: "reporter",
         },
+        reported_user: {
+          id: "reported-id",
+          display_name: "Reported",
+          username: "reported",
+        },
         animal_id: "animal-id",
         animal_name: "Milo",
         special_care_notes: null,
@@ -243,6 +254,11 @@ describe("submitReport", () => {
           id: "reporter-id",
           display_name: "Reporter",
           username: "reporter",
+        },
+        reported_user: {
+          id: "reported-id",
+          display_name: "Reported",
+          username: "reported",
         },
         applicant_note: "Applicant note",
         owner_note: "Owner note",
@@ -432,6 +448,11 @@ describe("submitReport", () => {
       };
       const detail = {
         ...report,
+        reported_user: {
+          id: "reported-id",
+          display_name: "Reported",
+          username: "reported",
+        },
         messages: [
           {
             id: "first-message",
@@ -586,5 +607,50 @@ describe("submitReport", () => {
       await submitReport({ type: "animal", id: ANIMAL_ID }, "   "),
     ).toMatchObject({ problem: "invalid-reason" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe("getAdminUserReportCounts", () => {
+    const USER_ID = "22222222-2222-4222-8222-222222222222";
+
+    it("loads a reported user's moderation counts across statuses", async () => {
+      const counts = {
+        user_id: USER_ID,
+        total: 5,
+        pending: 2,
+        resolved: 2,
+        dismissed: 1,
+      };
+      answer(200, counts);
+
+      await expect(
+        getAdminUserReportCounts(USER_ID, "test-token"),
+      ).resolves.toEqual(counts);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(String(url)).toMatch(
+        new RegExp(`/admin/users/${USER_ID}/report-counts$`),
+      );
+      expect(new Headers(init?.headers).get("Authorization")).toBe(
+        "Bearer test-token",
+      );
+    });
+
+    it("rejects non-admin 403 and invalid payloads", async () => {
+      answer(403);
+      await expect(
+        getAdminUserReportCounts(USER_ID, "test-token"),
+      ).rejects.toMatchObject({ status: 403 });
+
+      answer(200, { user_id: USER_ID, total: "5" });
+      await expect(
+        getAdminUserReportCounts(USER_ID, "test-token"),
+      ).rejects.toThrow("invalid data");
+    });
+
+    it("rejects invalid user IDs before calling the backend", async () => {
+      await expect(
+        getAdminUserReportCounts("not-a-uuid", "test-token"),
+      ).rejects.toThrow("invalid user ID");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

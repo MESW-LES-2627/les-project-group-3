@@ -892,3 +892,197 @@ async def test_admin_message_report_includes_ended_history_and_serves_files(
         headers=_bearer(issuer.token(**CARLA)),
     )
     assert non_participant_file.status_code == 404
+
+
+async def test_admin_user_report_counts_require_platform_admin(
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+) -> None:
+    await _seed_rex(engine)
+
+    unauthenticated = await client.get(f"/admin/users/{BRUNO['sub']}/report-counts")
+    assert unauthenticated.status_code == 401
+
+    non_admin = await client.get(
+        f"/admin/users/{BRUNO['sub']}/report-counts",
+        headers=_bearer(issuer.token(**CARLA)),
+    )
+    assert non_admin.status_code == 403
+
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE patas.users SET is_platform_admin = TRUE WHERE id = :id"),
+            {"id": UUID(ANA["sub"])},
+        )
+    admin_headers = _bearer(issuer.token(**ANA))
+
+    unknown = await client.get(
+        f"/admin/users/{UNKNOWN}/report-counts", headers=admin_headers
+    )
+    assert unknown.status_code == 404
+
+    zero_counts = await client.get(
+        f"/admin/users/{BRUNO['sub']}/report-counts", headers=admin_headers
+    )
+    assert zero_counts.status_code == 200
+    assert zero_counts.json() == {
+        "user_id": BRUNO["sub"],
+        "total": 0,
+        "pending": 0,
+        "resolved": 0,
+        "dismissed": 0,
+    }
+
+
+async def test_admin_user_report_counts_across_targets_and_details(
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+) -> None:
+    await _seed_rex(engine)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    carla_animal = Animal.publish(
+        owner_id=UUID(CARLA["sub"]),
+        name="Luna",
+        species=Species.DOG,
+    )
+    bruno_first_animal = Animal.publish(
+        owner_id=UUID(BRUNO["sub"]),
+        name="Buddy",
+        species=Species.DOG,
+    )
+    bruno_second_animal = Animal.publish(
+        owner_id=UUID(BRUNO["sub"]),
+        name="Max",
+        species=Species.DOG,
+    )
+    async with session_factory.begin() as session:
+        animals = AnimalRepository(session)
+        await animals.add(carla_animal)
+        await animals.add(bruno_first_animal)
+        await animals.add(bruno_second_animal)
+
+    # Bruno is the applicant on Carla's animal; Carla reports Bruno's request.
+    request_app = _request(carla_animal, BRUNO, status=S.OPEN)
+    # Carla is the applicant on Bruno's animal; Carla reports the conversation.
+    conversation_app = _request(
+        bruno_second_animal, CARLA, status=S.ACCEPTED, accepted_at=NOW
+    )
+    await _save(engine, request_app)
+    await _save(engine, conversation_app)
+
+    listing_report_id = UUID(int=101)
+    request_report_id = UUID(int=102)
+    conversation_report_id = UUID(int=103)
+
+    # Reports against Bruno: 1 pending listing, 1 under_review listing,
+    # 1 pending request, 1 resolved request, 1 dismissed chat, 1 pending chat.
+    await _insert_report(
+        engine,
+        report_id=listing_report_id,
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Listing issue",
+        created_at=NOW,
+        report_status="pending",
+        reported_animal_id=bruno_first_animal.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=104),
+        reporter_id=UUID(ANA["sub"]),
+        reason="Under review listing",
+        created_at=NOW,
+        report_status="under_review",
+        reported_animal_id=bruno_second_animal.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=request_report_id,
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Request issue",
+        created_at=NOW,
+        report_status="pending",
+        reported_request_id=request_app.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=105),
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Old resolved request",
+        created_at=NOW - timedelta(days=1),
+        report_status="resolved",
+        reported_request_id=request_app.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=conversation_report_id,
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Conversation issue",
+        created_at=NOW,
+        report_status="pending",
+        reported_conversation_id=conversation_app.id,
+    )
+    await _insert_report(
+        engine,
+        report_id=UUID(int=106),
+        reporter_id=UUID(CARLA["sub"]),
+        reason="Old dismissed chat",
+        created_at=NOW - timedelta(days=2),
+        report_status="dismissed",
+        reported_conversation_id=conversation_app.id,
+    )
+
+    # Reports that must NOT count against Bruno:
+    # 1) Bruno reporting Carla's listing
+    await _insert_report(
+        engine,
+        report_id=UUID(int=107),
+        reporter_id=UUID(BRUNO["sub"]),
+        reason="Bruno reported Carla",
+        created_at=NOW,
+        report_status="pending",
+        reported_animal_id=carla_animal.id,
+    )
+
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE patas.users SET is_platform_admin = TRUE WHERE id = :id"),
+            {"id": UUID(ANA["sub"])},
+        )
+    admin_headers = _bearer(issuer.token(**ANA))
+
+    counts = await client.get(
+        f"/admin/users/{BRUNO['sub']}/report-counts", headers=admin_headers
+    )
+    assert counts.status_code == 200
+    assert counts.json() == {
+        "user_id": BRUNO["sub"],
+        "total": 6,
+        "pending": 4,
+        "resolved": 1,
+        "dismissed": 1,
+    }
+
+    expected_bruno = {
+        "id": BRUNO["sub"],
+        "display_name": "Bruno",
+        "username": "bruno",
+    }
+    listing_detail = await client.get(
+        f"/admin/reports/listings/{listing_report_id}", headers=admin_headers
+    )
+    assert listing_detail.status_code == 200
+    assert listing_detail.json()["reported_user"] == expected_bruno
+
+    request_detail = await client.get(
+        f"/admin/reports/requests/{request_report_id}", headers=admin_headers
+    )
+    assert request_detail.status_code == 200
+    assert request_detail.json()["reported_user"] == expected_bruno
+
+    message_detail = await client.get(
+        f"/admin/reports/messages/{conversation_report_id}", headers=admin_headers
+    )
+    assert message_detail.status_code == 200
+    assert message_detail.json()["reported_user"] == expected_bruno

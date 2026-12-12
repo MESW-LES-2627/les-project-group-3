@@ -9,9 +9,9 @@ import {
   fileProblem,
   formatFileSize,
   isPhotoType,
-  findConversation,
   hasConversation,
   isChatMessage,
+  isConversationRequest,
   mergeMessages,
   messageProblem,
   withFetched,
@@ -67,25 +67,31 @@ function received(id: string): ReceivedRequest {
   };
 }
 
-describe("findConversation", () => {
-  it("finds a request I sent and marks me as the applicant", () => {
-    const mine = sent("r1");
-    expect(findConversation("r1", [mine], [received("r2")])).toEqual({
-      role: "applicant",
-      request: mine,
-    });
+describe("isConversationRequest", () => {
+  it("accepts a request I sent with me as the applicant", () => {
+    expect(
+      isConversationRequest({ role: "applicant", request: sent("r1") }),
+    ).toBe(true);
   });
 
-  it("finds a request I received and marks me as the owner", () => {
-    const theirs = received("r2");
-    expect(findConversation("r2", [sent("r1")], [theirs])).toEqual({
-      role: "owner",
-      request: theirs,
-    });
+  it("accepts a request I received with me as the owner", () => {
+    expect(isConversationRequest({ role: "owner", request: received("r2") })).toBe(
+      true,
+    );
   });
 
-  it("finds nothing for someone else's request", () => {
-    expect(findConversation("r9", [sent("r1")], [received("r2")])).toBeNull();
+  it("refuses a request whose shape does not match the role", () => {
+    expect(isConversationRequest({ role: "owner", request: sent("r1") })).toBe(
+      false,
+    );
+  });
+
+  it("refuses an unknown role or something that is not an object", () => {
+    expect(isConversationRequest({ role: "admin", request: sent("r1") })).toBe(
+      false,
+    );
+    expect(isConversationRequest(null)).toBe(false);
+    expect(isConversationRequest("r1")).toBe(false);
   });
 });
 

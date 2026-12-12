@@ -43,6 +43,20 @@ const listing = {
   animal_name: "Milo",
 };
 
+const reportedUser = {
+  id: "reported-user-id",
+  display_name: "Bruno Owner",
+  username: "bruno",
+};
+
+const reportedUserCounts = {
+  user_id: "reported-user-id",
+  total: 6,
+  pending: 3,
+  resolved: 2,
+  dismissed: 1,
+};
+
 const request = {
   id: "request-report",
   reason: "Inaccurate request",
@@ -52,6 +66,7 @@ const request = {
     display_name: "Pat Reporter",
     username: "pat",
   },
+  reported_user: reportedUser,
   applicant_note: "I can provide a quiet home.",
   owner_note: "Please confirm the garden is secure.",
   animal_name: "Milo",
@@ -252,12 +267,20 @@ describe("ReportReview list and detail", () => {
         listings: [listing],
         selectedListing: {
           ...listing,
+          reported_user: reportedUser,
           special_care_notes: null,
           other_details: "Needs a quiet home",
           photo_urls: ["https://example.test/milo.jpg"],
         },
+        reportedUserCounts,
       }),
     );
+    expect(detailMarkup).toContain("Bruno Owner (@bruno)");
+    expect(detailMarkup).toContain("Reports against this user across the platform");
+    expect(detailMarkup).toContain("Total:");
+    expect(detailMarkup).toContain("Pending:");
+    expect(detailMarkup).toContain("Resolved:");
+    expect(detailMarkup).toContain("Dismissed:");
     expect(detailMarkup).toContain("Pat Reporter (@pat)");
     expect(detailMarkup).toContain("2026-12-01T10:00:00Z");
     expect(detailMarkup).toContain("Needs a quiet home");
@@ -309,7 +332,11 @@ describe("ReportReview list and detail", () => {
       createElement(ReportReview, {
         tab: "messages",
         messages: [messageReport],
-        selectedMessage: { ...messageReport, messages },
+        selectedMessage: {
+          ...messageReport,
+          reported_user: reportedUser,
+          messages,
+        },
       }),
     );
     const textPosition = detailMarkup.indexOf("First message in the conversation.");
@@ -334,7 +361,11 @@ describe("ReportReview list and detail", () => {
       createElement(ReportReview, {
         tab: "messages",
         messages: [messageReport],
-        selectedMessage: { ...messageReport, messages },
+        selectedMessage: {
+          ...messageReport,
+          reported_user: reportedUser,
+          messages,
+        },
       }),
     );
 
@@ -357,7 +388,11 @@ describe("ReportReview list and detail", () => {
         createElement(ReportReview, {
           tab: "messages",
           messages: [messageReport],
-          selectedMessage: { ...messageReport, messages: [] },
+          selectedMessage: {
+            ...messageReport,
+            reported_user: reportedUser,
+            messages: [],
+          },
         }),
       ),
     ).toContain("No messages in this conversation.");
