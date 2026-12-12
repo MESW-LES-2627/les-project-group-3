@@ -1,4 +1,4 @@
-"""US-42 (#159): manage my notifications.
+"""AT-42 (#185): clear my notifications without opening them (US-42, #159).
 
 One test per acceptance criterion, through the endpoints to the real database. The
 requests, answers and messages that cause the notifications go through their own
@@ -54,7 +54,7 @@ async def _accepted_chat(
     return request
 
 
-async def test_us_42_mark_one_read_without_leaving_the_list(
+async def test_at_42_mark_one_read_without_leaving_the_list(
     client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
 ) -> None:
     await _accepted_chat(client, issuer, engine)
@@ -73,7 +73,7 @@ async def test_us_42_mark_one_read_without_leaving_the_list(
     assert still["read_at"] is not None
 
 
-async def test_us_42_mark_all_read_brings_the_count_to_zero(
+async def test_at_42_mark_all_read_brings_the_count_to_zero(
     client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
 ) -> None:
     request = await _accepted_chat(client, issuer, engine)
@@ -105,7 +105,7 @@ async def test_us_42_mark_all_read_brings_the_count_to_zero(
     assert (await _inbox(client, issuer, BRUNO))["unread_count"] == bruno_before
 
 
-async def test_us_42_mark_all_read_keeps_the_first_read_time(
+async def test_at_42_mark_all_read_keeps_the_first_read_time(
     client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
 ) -> None:
     await _accepted_chat(client, issuer, engine)
@@ -119,7 +119,7 @@ async def test_us_42_mark_all_read_keeps_the_first_read_time(
     assert still["read_at"] == read_at
 
 
-async def test_us_42_a_deleted_notification_does_not_come_back(
+async def test_at_42_a_deleted_notification_does_not_come_back(
     client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
 ) -> None:
     request = await _accepted_chat(client, issuer, engine)
@@ -140,7 +140,7 @@ async def test_us_42_a_deleted_notification_does_not_come_back(
     assert new["read_at"] is None
 
 
-async def test_us_42_opening_a_conversation_reads_its_message_notification(
+async def test_at_42_opening_a_conversation_reads_its_message_notification(
     client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
 ) -> None:
     request = await _accepted_chat(client, issuer, engine)
@@ -160,7 +160,7 @@ async def test_us_42_opening_a_conversation_reads_its_message_notification(
     assert received["read_at"] is None
 
 
-async def test_us_42_nobody_marks_or_deletes_another_person_s_notifications(
+async def test_at_42_nobody_marks_or_deletes_another_person_s_notifications(
     client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
 ) -> None:
     request = await _accepted_chat(client, issuer, engine)
@@ -185,7 +185,7 @@ async def test_us_42_nobody_marks_or_deletes_another_person_s_notifications(
     assert await _inbox(client, issuer, ANA) == inbox
 
 
-async def test_us_42_the_new_endpoints_need_a_token(
+async def test_at_42_the_new_endpoints_need_a_token(
     client: httpx.AsyncClient, engine: AsyncEngine
 ) -> None:
     rex = await _seed_rex(engine)
