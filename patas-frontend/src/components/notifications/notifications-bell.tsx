@@ -3,7 +3,7 @@
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { liveBus } from "@/lib/live-bus";
 import { unreadCountAfter } from "@/lib/live-events";
@@ -23,6 +23,20 @@ export function NotificationsBell({ initialCount }: Props) {
   const countedFor = useRef(pathname);
   // US-42: a count asked for before the backend told us a newer one is stale.
   const countedAt = useRef(0);
+  // US-42: when a live notice came while a conversation's count was being asked for,
+  // which one the database saw first is unknown, so the bell asks for the count again.
+  const liveAt = useRef(0);
+
+  // Asks the backend for the count; the answer is dropped when a newer count came in
+  // meanwhile, or when the caller no longer wants it.
+  const askAgain = useCallback((stillWanted: () => boolean = () => true) => {
+    const asked = countedAt.current;
+    void fetchUnreadCount().then((fresh) => {
+      if (stillWanted() && fresh !== null && asked === countedAt.current) {
+        setCount(fresh);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     if (countedFor.current === pathname) {
@@ -31,35 +45,32 @@ export function NotificationsBell({ initialCount }: Props) {
     countedFor.current = pathname;
     // An answer that arrives after the next page change is stale.
     let current = true;
-    const asked = countedAt.current;
-    void fetchUnreadCount().then((fresh) => {
-      if (current && fresh !== null && asked === countedAt.current) {
-        setCount(fresh);
-      }
-    });
+    askAgain(() => current);
     return () => {
       current = false;
     };
-  }, [pathname]);
+  }, [pathname, askAgain]);
 
   useEffect(
     () =>
       liveBus.subscribe((event) => {
         if (event.name === "reconnected") {
-          const asked = countedAt.current;
-          void fetchUnreadCount().then((fresh) => {
-            if (fresh !== null && asked === countedAt.current) {
-              setCount(fresh);
-            }
-          });
+          askAgain();
           return;
+        }
+        if (event.name === "notification.created") {
+          liveAt.current = performance.now();
         }
         if (event.name === "notifications.counted") {
           countedAt.current += 1;
+          if (event.askedAt < liveAt.current) {
+            askAgain();
+            return;
+          }
         }
         setCount((current) => unreadCountAfter(current, event));
       }),
-    [],
+    [askAgain],
   );
 
   const badge = unreadBadge(count);

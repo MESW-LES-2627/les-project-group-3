@@ -186,14 +186,14 @@ describe("unreadCountAfter", () => {
   });
 
   it("US-42: is the count the backend gave after a conversation was entered", () => {
-    expect(unreadCountAfter(5, { name: "notifications.counted", count: 2 })).toBe(
+    expect(unreadCountAfter(5, { name: "notifications.counted", count: 2, askedAt: 0 })).toBe(
       2,
     );
     // Up as well as down: the backend's count is the truth.
-    expect(unreadCountAfter(0, { name: "notifications.counted", count: 3 })).toBe(
+    expect(unreadCountAfter(0, { name: "notifications.counted", count: 3, askedAt: 0 })).toBe(
       3,
     );
-    expect(unreadCountAfter(1, { name: "notifications.counted", count: -1 })).toBe(
+    expect(unreadCountAfter(1, { name: "notifications.counted", count: -1, askedAt: 0 })).toBe(
       0,
     );
   });

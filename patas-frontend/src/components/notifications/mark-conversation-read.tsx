@@ -14,9 +14,10 @@ type Props = {
 // count through the tab's bus, so it goes down without drawing the page again.
 export function MarkConversationRead({ applicationId, action }: Props) {
   useEffect(() => {
+    const askedAt = performance.now();
     void action(applicationId).then((count) => {
       if (count !== null) {
-        liveBus.emit({ name: "notifications.counted", count });
+        liveBus.emit({ name: "notifications.counted", count, askedAt });
       }
     });
   }, [applicationId, action]);

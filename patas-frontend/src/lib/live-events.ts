@@ -48,8 +48,8 @@ export type LiveEvent =
   // Not from the backend either: a toast was opened, so that notification is read.
   | { name: "notification.opened" }
   // Not from the backend either (US-42): a conversation was entered, and the backend
-  // answered how many are unread now.
-  | { name: "notifications.counted"; count: number };
+  // answered how many are unread now. askedAt is performance.now() when it was asked.
+  | { name: "notifications.counted"; count: number; askedAt: number };
 
 const MESSAGE_POSTED_FIELDS = [
   "application_id",
