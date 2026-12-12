@@ -1,4 +1,4 @@
-# ADR 0042: Emails about my requests
+# ADR 0043: Emails about my requests
 
 | | |
 | :-- | :-- |
