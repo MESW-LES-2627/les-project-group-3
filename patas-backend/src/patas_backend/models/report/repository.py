@@ -9,7 +9,7 @@ from patas_backend.models.conversation import (
     MessageRepository,
     MessageView,
 )
-from patas_backend.models.report.report import Report, ReportStatus
+from patas_backend.models.report.report import Report, ReportStatus, UserReportCounts
 
 _INSERT = text(
     """
@@ -105,11 +105,14 @@ _PENDING_LISTING_REPORT = text(
     SELECT r.id, r.reason, r.created_at,
            reporter.id AS reporter_id, reporter.name AS reporter_name,
            reporter.username AS reporter_username,
+           reported.id AS reported_user_id, reported.name AS reported_user_name,
+           reported.username AS reported_user_username,
            animal.id AS animal_id, animal.name AS animal_name,
            animal.special_care_notes, animal.other_details, animal.photo_urls
     FROM patas.reports AS r
     JOIN patas.users AS reporter ON reporter.id = r.reporter_id
     JOIN patas.animals AS animal ON animal.id = r.reported_animal_id
+    JOIN patas.users AS reported ON reported.id = animal.owner_id
     WHERE r.id = :report_id
       AND r.status = 'pending'
       AND r.reported_animal_id IS NOT NULL
@@ -120,6 +123,8 @@ _PENDING_REQUEST_REPORTS = text(
     SELECT r.id, r.reason, r.created_at,
            reporter.id AS reporter_id, reporter.name AS reporter_name,
            reporter.username AS reporter_username,
+           reported.id AS reported_user_id, reported.name AS reported_user_name,
+           reported.username AS reported_user_username,
            application.applicant_note, application.owner_note,
            animal.name AS animal_name,
            application.status AS application_status
@@ -127,6 +132,11 @@ _PENDING_REQUEST_REPORTS = text(
     JOIN patas.users AS reporter ON reporter.id = r.reporter_id
     JOIN patas.adoption_applications AS application
       ON application.id = r.reported_request_id
+    JOIN patas.users AS reported
+      ON reported.id = CASE
+          WHEN r.reporter_id = application.owner_id THEN application.applicant_id
+          ELSE application.owner_id
+      END
     JOIN patas.animals AS animal ON animal.id = application.animal_id
     WHERE r.status = 'pending'
       AND r.reported_request_id IS NOT NULL
@@ -138,6 +148,8 @@ _PENDING_REQUEST_REPORT = text(
     SELECT r.id, r.reason, r.created_at,
            reporter.id AS reporter_id, reporter.name AS reporter_name,
            reporter.username AS reporter_username,
+           reported.id AS reported_user_id, reported.name AS reported_user_name,
+           reported.username AS reported_user_username,
            application.applicant_note, application.owner_note,
            animal.name AS animal_name,
            application.status AS application_status
@@ -145,6 +157,11 @@ _PENDING_REQUEST_REPORT = text(
     JOIN patas.users AS reporter ON reporter.id = r.reporter_id
     JOIN patas.adoption_applications AS application
       ON application.id = r.reported_request_id
+    JOIN patas.users AS reported
+      ON reported.id = CASE
+          WHEN r.reporter_id = application.owner_id THEN application.applicant_id
+          ELSE application.owner_id
+      END
     JOIN patas.animals AS animal ON animal.id = application.animal_id
     WHERE r.id = :report_id
       AND r.status = 'pending'
@@ -172,11 +189,18 @@ _PENDING_MESSAGE_REPORT = text(
     SELECT r.id, r.reason, r.created_at,
            reporter.id AS reporter_id, reporter.name AS reporter_name,
            reporter.username AS reporter_username,
+           reported.id AS reported_user_id, reported.name AS reported_user_name,
+           reported.username AS reported_user_username,
            application.id AS application_id, animal.name AS animal_name
     FROM patas.reports AS r
     JOIN patas.users AS reporter ON reporter.id = r.reporter_id
     JOIN patas.adoption_applications AS application
       ON application.id = r.reported_conversation_id
+    JOIN patas.users AS reported
+      ON reported.id = CASE
+          WHEN r.reporter_id = application.owner_id THEN application.applicant_id
+          ELSE application.owner_id
+      END
     JOIN patas.animals AS animal ON animal.id = application.animal_id
     WHERE r.id = :report_id
       AND r.status = 'pending'
@@ -198,6 +222,38 @@ _PENDING_MESSAGE_FILE = text(
       AND m.id = :message_id
     """
 )
+_USER_REPORT_COUNTS = text(
+    """
+    SELECT
+        u.id,
+        COUNT(r.id) AS total,
+        COUNT(r.id) FILTER (WHERE r.status IN ('pending', 'under_review')) AS pending,
+        COUNT(r.id) FILTER (WHERE r.status = 'resolved') AS resolved,
+        COUNT(r.id) FILTER (WHERE r.status = 'dismissed') AS dismissed
+    FROM patas.users AS u
+    LEFT JOIN (
+        SELECT r.id, r.status, animal.owner_id AS reported_user_id
+        FROM patas.reports AS r
+        JOIN patas.animals AS animal ON animal.id = r.reported_animal_id
+        UNION ALL
+        SELECT r.id, r.status,
+               CASE
+                   WHEN r.reporter_id = app.owner_id THEN app.applicant_id
+                   ELSE app.owner_id
+               END AS reported_user_id
+        FROM patas.reports AS r
+        JOIN patas.adoption_applications AS app
+          ON app.id = COALESCE(r.reported_request_id, r.reported_conversation_id)
+        WHERE (
+            r.reported_request_id IS NOT NULL
+            OR r.reported_conversation_id IS NOT NULL
+        )
+          AND r.reporter_id IN (app.owner_id, app.applicant_id)
+    ) AS r ON r.reported_user_id = u.id
+    WHERE u.id = :user_id
+    GROUP BY u.id
+    """
+)
 
 
 def _from_row(row: Row[Any]) -> Report:
@@ -211,6 +267,14 @@ def _from_row(row: Row[Any]) -> Report:
         status=ReportStatus(row.status),
         created_at=row.created_at,
     )
+
+
+def _reported_user_dict(row: Row[Any]) -> dict[str, Any]:
+    return {
+        "id": row.reported_user_id,
+        "display_name": row.reported_user_name,
+        "username": row.reported_user_username,
+    }
 
 
 class ReportRepository:
@@ -313,6 +377,7 @@ class ReportRepository:
                 "display_name": row.reporter_name,
                 "username": row.reporter_username,
             },
+            "reported_user": _reported_user_dict(row),
             "animal_id": row.animal_id,
             "animal_name": row.animal_name,
             "special_care_notes": row.special_care_notes,
@@ -332,6 +397,7 @@ class ReportRepository:
                     "display_name": row.reporter_name,
                     "username": row.reporter_username,
                 },
+                "reported_user": _reported_user_dict(row),
                 "applicant_note": row.applicant_note,
                 "owner_note": row.owner_note,
                 "animal_name": row.animal_name,
@@ -357,6 +423,7 @@ class ReportRepository:
                 "display_name": row.reporter_name,
                 "username": row.reporter_username,
             },
+            "reported_user": _reported_user_dict(row),
             "applicant_note": row.applicant_note,
             "owner_note": row.owner_note,
             "animal_name": row.animal_name,
@@ -400,6 +467,7 @@ class ReportRepository:
                 "display_name": row.reporter_name,
                 "username": row.reporter_username,
             },
+            "reported_user": _reported_user_dict(row),
             "animal_name": row.animal_name,
             "messages": messages,
         }
@@ -428,4 +496,18 @@ class ReportRepository:
             file_size=row.file_size,
             content_type=row.content_type,
             file_key=row.file_key,
+        )
+
+    async def user_report_counts(self, user_id: UUID) -> UserReportCounts | None:
+        """Count reports filed against user_id across listings, requests, and chats."""
+        row = (
+            await self._session.execute(_USER_REPORT_COUNTS, {"user_id": user_id})
+        ).first()
+        if row is None:
+            return None
+        return UserReportCounts(
+            total=row.total,
+            pending=row.pending,
+            resolved=row.resolved,
+            dismissed=row.dismissed,
         )

@@ -11,6 +11,20 @@ import {
   type ReportTargetType,
 } from "@/lib/reporting";
 
+export type AdminReportUser = {
+  id: string;
+  display_name: string;
+  username: string | null;
+};
+
+export type AdminUserReportCounts = {
+  user_id: string;
+  total: number;
+  pending: number;
+  resolved: number;
+  dismissed: number;
+};
+
 export type AdminReportSummary = {
   id: string;
   reason: string;
@@ -28,6 +42,7 @@ export type AdminListingReportSummary = AdminReportSummary & {
 };
 
 export type AdminListingReportDetail = AdminListingReportSummary & {
+  reported_user: AdminReportUser;
   special_care_notes: string | null;
   other_details: string | null;
   photo_urls: string[];
@@ -40,6 +55,7 @@ export type AdminListingRemoval = {
 };
 
 export type AdminRequestReport = AdminReportSummary & {
+  reported_user: AdminReportUser;
   applicant_note: string | null;
   owner_note: string | null;
   animal_name: string;
@@ -81,6 +97,7 @@ export type AdminConversationMessage =
     });
 
 export type AdminMessageReportDetail = AdminMessageReportSummary & {
+  reported_user: AdminReportUser;
   messages: AdminConversationMessage[];
 };
 
@@ -356,6 +373,21 @@ export async function getAdminMessageReport(
   );
 }
 
+export async function getAdminUserReportCounts(
+  userId: string,
+  token?: string,
+): Promise<AdminUserReportCounts> {
+  if (!UUID_PATTERN.test(userId)) {
+    throw new Error("Unable to load user report counts: invalid user ID");
+  }
+  return getAdminReportDetail(
+    `/admin/users/${encodeURIComponent(userId)}/report-counts`,
+    isAdminUserReportCounts,
+    "load user report counts",
+    token,
+  );
+}
+
 export async function getAdminMessageAttachment(
   attachmentUrl: string,
   token?: string,
@@ -448,11 +480,35 @@ function isAdminListingReportSummary(
   );
 }
 
+function isAdminReportUser(value: unknown): value is AdminReportUser {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.display_name === "string" &&
+    (typeof value.username === "string" || value.username === null) &&
+    !("email" in value)
+  );
+}
+
+function isAdminUserReportCounts(
+  value: unknown,
+): value is AdminUserReportCounts {
+  return (
+    isRecord(value) &&
+    typeof value.user_id === "string" &&
+    typeof value.total === "number" &&
+    typeof value.pending === "number" &&
+    typeof value.resolved === "number" &&
+    typeof value.dismissed === "number"
+  );
+}
+
 function isAdminListingReportDetail(
   value: unknown,
 ): value is AdminListingReportDetail {
   return (
     isAdminListingReportSummary(value) &&
+    isAdminReportUser(value.reported_user) &&
     (typeof value.special_care_notes === "string" ||
       value.special_care_notes === null) &&
     (typeof value.other_details === "string" || value.other_details === null) &&
@@ -464,6 +520,7 @@ function isAdminListingReportDetail(
 function isAdminRequestReport(value: unknown): value is AdminRequestReport {
   return (
     isAdminReportSummary(value) &&
+    isAdminReportUser(value.reported_user) &&
     (typeof value.applicant_note === "string" || value.applicant_note === null) &&
     (typeof value.owner_note === "string" || value.owner_note === null) &&
     typeof value.animal_name === "string" &&
@@ -485,6 +542,7 @@ function isAdminMessageReportDetail(
 ): value is AdminMessageReportDetail {
   return (
     isAdminMessageReportSummary(value) &&
+    isAdminReportUser(value.reported_user) &&
     Array.isArray(value.messages) &&
     value.messages.every(isAdminConversationMessage)
   );
