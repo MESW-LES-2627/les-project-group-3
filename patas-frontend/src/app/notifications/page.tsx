@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { Check, Trash2 } from "lucide-react";
 import { Suspense } from "react";
 
 import { auth } from "@/lib/auth";
 import { notificationText } from "@/lib/notifications";
 import { getNotifications } from "@/lib/notifications-api";
 
-import { openNotificationAction } from "./actions";
+import {
+  deleteNotificationAction,
+  markAllReadAction,
+  markReadAction,
+  openNotificationAction,
+} from "./actions";
 
 export const metadata: Metadata = {
   title: "Notifications | Patas",
@@ -42,11 +48,11 @@ async function NotificationsContent({ searchParams }: Props) {
     );
   }
 
-  const { notifications } = mine.inbox;
-  // Set by the open action when the backend could not be reached.
+  const { notifications, unread_count } = mine.inbox;
+  // Set by an action when the backend could not be reached.
   const problem = params.problem === "unavailable" && (
     <p role="status" className="text-sm text-muted">
-      We could not open that notification right now. Please try again.
+      We could not do that right now. Please try again.
     </p>
   );
   if (notifications.length === 0) {
@@ -67,20 +73,35 @@ async function NotificationsContent({ searchParams }: Props) {
   return (
     <>
       {problem}
+      {unread_count > 0 && (
+        <form action={markAllReadAction} className="flex justify-end">
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-forest ring-1 ring-line transition hover:ring-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            <Check aria-hidden="true" className="size-4" />
+            Mark all as read
+          </button>
+        </form>
+      )}
       {/* Newest first, in the backend's order. */}
       <ol className="flex flex-col gap-3">
         {notifications.map((item) => {
           const unread = item.read_at === null;
           return (
-            <li key={item.id}>
-              <form action={openNotificationAction.bind(null, item.id)}>
+            <li
+              key={item.id}
+              className={`flex items-start gap-2 rounded-2xl pr-3 ring-1 transition hover:ring-forest ${
+                unread ? "bg-surface ring-forest" : "bg-transparent ring-line"
+              }`}
+            >
+              <form
+                action={openNotificationAction.bind(null, item.id)}
+                className="min-w-0 flex-1"
+              >
                 <button
                   type="submit"
-                  className={`flex w-full items-start gap-3 rounded-2xl px-5 py-4 text-left ring-1 transition hover:ring-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
-                    unread
-                      ? "bg-surface ring-forest"
-                      : "bg-transparent ring-line"
-                  }`}
+                  className="flex w-full items-start gap-3 rounded-2xl px-5 py-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                 >
                   <span
                     aria-hidden="true"
@@ -106,6 +127,31 @@ async function NotificationsContent({ searchParams }: Props) {
                   </span>
                 </button>
               </form>
+              {/* US-42: clear it without opening it. */}
+              <div className="flex shrink-0 items-center gap-1 pt-3">
+                {unread && (
+                  <form action={markReadAction.bind(null, item.id)}>
+                    <button
+                      type="submit"
+                      aria-label={`Mark as read: ${notificationText(item)}`}
+                      title="Mark as read"
+                      className="rounded-full p-2 text-muted transition hover:bg-background hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                    >
+                      <Check aria-hidden="true" className="size-4" />
+                    </button>
+                  </form>
+                )}
+                <form action={deleteNotificationAction.bind(null, item.id)}>
+                  <button
+                    type="submit"
+                    aria-label={`Delete: ${notificationText(item)}`}
+                    title="Delete"
+                    className="rounded-full p-2 text-muted transition hover:bg-background hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </button>
+                </form>
+              </div>
             </li>
           );
         })}
