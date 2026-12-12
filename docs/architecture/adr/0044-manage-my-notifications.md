@@ -42,7 +42,10 @@ conversation reads its unread message notification.
    `/requests/{id}` calls a Server Action once per request, and the count the backend
    answers goes to the header's bell as the local bus event `notifications.counted`.
    The bell drops any count it asked for before that event, so the refresh it does on
-   every page change cannot bring back the old number.
+   every page change cannot bring back the old number. When a live notice arrived while
+   that count was being asked for, which one the database saw first is unknown, so the
+   bell asks for the count again. The header after a list action is keyed on the count
+   and the list, so it always starts from the count the server just read.
 6. **The list's actions stay on the list.** Mark one, mark all and delete are Server
    Actions that draw the header again (`revalidatePath`) and show `/notifications`;
    when the backend cannot be reached they show the same "could not do that" line.
