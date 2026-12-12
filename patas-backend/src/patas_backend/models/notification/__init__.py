@@ -7,7 +7,10 @@ from patas_backend.models.notification.notification_view import (
     NotificationInbox,
     NotificationView,
 )
-from patas_backend.models.notification.repository import NotificationRepository
+from patas_backend.models.notification.repository import (
+    NotificationRepository,
+    StoredNotification,
+)
 
 __all__ = [
     "Notification",
@@ -16,4 +19,5 @@ __all__ = [
     "NotificationKind",
     "NotificationRepository",
     "NotificationView",
+    "StoredNotification",
 ]

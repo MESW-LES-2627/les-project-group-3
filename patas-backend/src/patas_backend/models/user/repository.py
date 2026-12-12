@@ -94,6 +94,11 @@ class UserRepository:
         row = (await self._session.execute(_SELECT, {"id": user.id})).one()
         return _from_row(row)
 
+    async def get(self, user_id: UUID) -> User | None:
+        """Read a user without locking, or None if there is none."""
+        row = (await self._session.execute(_SELECT, {"id": user_id})).first()
+        return _from_row(row) if row is not None else None
+
     async def get_for_update(self, user_id: UUID) -> User:
         """Load an existing user and lock the row until the transaction ends."""
         row = (await self._session.execute(_SELECT_FOR_UPDATE, {"id": user_id})).one()

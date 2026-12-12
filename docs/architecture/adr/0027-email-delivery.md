@@ -5,7 +5,7 @@
 | **Status** | Accepted |
 | **Date** | 2026-11-28 |
 | **Scope** | Task #108 (Send emails) |
-| **Related** | [0022-staging-deployment](0022-staging-deployment.md), US-27 (#119) |
+| **Related** | [0022-staging-deployment](0022-staging-deployment.md), US-27 (#119), [0043-emails-about-my-requests](0043-emails-about-my-requests.md) |
 
 ## Context
 
@@ -56,3 +56,5 @@ must verify sent emails without running an external mail server.
 * (+) Every test gets an isolated `InMemoryEmailSender` by default.
 * (−) Auth flows owned by Better Auth (Next.js) will call an internal backend
   endpoint in US-27 so all platform emails stay routed through this single place.
+* The backend's own emails about requests (US-33) use the same `EmailSender`,
+  sent in the background after the commit: see ADR 0043.
