@@ -210,6 +210,32 @@ async def test_at_41_removing_accepted_request_from_message_report_releases_anim
     assert (await client.get(MESSAGES, headers=dina)).json() == []
     assert (await client.get(REQUESTS, headers=dina)).json() == []
 
+    # Already-removed requests and their conversations cannot be reported again.
+    ana = _bearer(issuer.token(**ANA))
+    bruno = _bearer(issuer.token(**BRUNO))
+    assert (
+        await client.post(
+            "/reports",
+            json={
+                "reason": "Report removed request",
+                "reported_request_id": str(application_id),
+            },
+            headers=ana,
+        )
+    ).status_code == 404
+    assert (
+        await client.post(
+            "/reports",
+            json={
+                "reason": "Report removed conversation",
+                "reported_conversation_id": str(application_id),
+            },
+            headers=bruno,
+        )
+    ).status_code == 404
+    assert (await client.get(MESSAGES, headers=dina)).json() == []
+    assert (await client.get(REQUESTS, headers=dina)).json() == []
+
 
 async def test_at_41_removing_open_request_from_request_report_closes_it(
     client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine

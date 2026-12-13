@@ -112,6 +112,8 @@ _APPLICATION = text(
     SELECT owner_id, applicant_id, accepted_at
     FROM patas.adoption_applications
     WHERE id = :id
+      AND NOT is_removed_by_admin
+    FOR KEY SHARE
     """
 )
 _ACTIVE_TARGETS = text(

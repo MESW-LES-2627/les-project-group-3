@@ -25,6 +25,7 @@
    - When an `accepted` request is removed, `ApplicationRemovedByAdmin(was_accepted=True)` triggers `release_animal` so the reserved animal becomes `available` again.
 4. **Atomic resolution across request and conversation reports:**
    - Removing a request from either `POST /admin/reports/requests/{report_id}/remove` or `POST /admin/reports/messages/{report_id}/remove` resolves all active (`pending` or `under_review`) request and conversation reports targeting that `application_id` in the same transaction.
+   - Already-removed requests and their conversations cannot be reported again (`WHERE id = :id AND NOT is_removed_by_admin FOR KEY SHARE`), preventing new pending reports from racing with or arriving after removal.
 
 ## Consequences
 
