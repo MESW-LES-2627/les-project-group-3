@@ -1,4 +1,4 @@
-# ADR 0039: Administrator dismissal and removal of reported requests and conversations
+# ADR 0042: Administrator dismissal and removal of reported requests and conversations
 
 | | |
 | :-- | :-- |
