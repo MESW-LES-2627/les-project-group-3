@@ -223,7 +223,6 @@ class AdoptionApplication:
         cleaned_reason = reason.strip()
         if not cleaned_reason:
             raise InvalidApplication("the removal reason must not be blank")
-        _check_length(cleaned_reason)
         if self.is_removed_by_admin:
             raise InvalidTransition("this request was already removed")
         self._state.remove_by_admin(self, cleaned_reason)
