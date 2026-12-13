@@ -14,7 +14,7 @@ export function RemoveRequest({
     <AdminRemovalDialog
       triggerLabel="Remove request"
       dialogTitle="Remove this request?"
-      dialogDescription="The adoption request will be closed, all pending reports for this request and its conversation will be resolved, and any reserved animal will be made available again. This action cannot be reversed."
+      dialogDescription="Any open or accepted adoption request will be closed, all pending reports for this request and its conversation will be resolved, and any reserved animal will be made available again. This action cannot be reversed."
       onSubmitReason={(reason) =>
         removeAdminRequestAction(reportId, reason, source)
       }
