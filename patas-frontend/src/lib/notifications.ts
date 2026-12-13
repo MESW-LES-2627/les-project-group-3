@@ -119,3 +119,10 @@ export type OpenResult =
   | { kind: "ok"; notification: NotificationItem }
   | { kind: "not-found" }
   | { kind: "unavailable" };
+
+// US-42: the answer to marking all, or a conversation, read.
+export type CountResult =
+  | { kind: "ok"; unreadCount: number }
+  | { kind: "unavailable" };
+
+export type DeleteResult = "deleted" | "not-found" | "unavailable";
