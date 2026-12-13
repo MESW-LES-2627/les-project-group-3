@@ -659,4 +659,30 @@ describe("admin request and message report actions", () => {
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("reports unavailable, refused, and malformed request removals", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("down"));
+    await expect(removeAdminRequest(ANIMAL_ID, "Reason")).rejects.toThrow(
+      "service unavailable",
+    );
+
+    answer(422, { detail: "the removal reason must not be blank" });
+    await expect(
+      removeAdminMessageRequest(ANIMAL_ID, "Reason"),
+    ).rejects.toMatchObject({
+      name: "AdminReportsApiError",
+      status: 422,
+      detail: "the removal reason must not be blank",
+    });
+
+    answer(200, {
+      application_id: record.id,
+      is_removed_by_admin: false,
+      admin_removal_reason: "Harassment",
+      status: "closed",
+    });
+    await expect(removeAdminRequest(ANIMAL_ID, "Reason")).rejects.toThrow(
+      "invalid data",
+    );
+  });
 });
