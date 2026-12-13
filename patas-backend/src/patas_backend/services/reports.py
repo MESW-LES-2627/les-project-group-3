@@ -162,9 +162,7 @@ class ReportService:
             application.remove_by_admin(reason)
             await applications.update(application)
             await reports.resolve_active_application_reports(application.id)
-            events = await self._dispatcher.dispatch(
-                application.pull_events(), session
-            )
+            events = await self._dispatcher.dispatch(application.pull_events(), session)
 
         await self._dispatcher.publish(events)
         return application
