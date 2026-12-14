@@ -132,11 +132,15 @@ async def test_at_24_nobody_else_can_read_or_write_in_their_conversation(
 
 
 @pytest.mark.parametrize(
-    ("ending", "status"),
+    ("ending", "statuses"),
     [
-        ([(ANA, "decline")], "declined"),
-        ([(BRUNO, "withdraw")], "withdrawn"),
-        ([(ANA, "confirm-handover"), (BRUNO, "confirm-handover")], "adopted"),
+        ([(ANA, "decline")], ["declined"]),
+        ([(BRUNO, "withdraw")], ["withdrawn"]),
+        # US-41: the first confirmation is announced too, while still accepted
+        (
+            [(ANA, "confirm-handover"), (BRUNO, "confirm-handover")],
+            ["accepted", "adopted"],
+        ),
     ],
 )
 async def test_at_24_an_ended_request_can_still_be_read_but_not_written(
@@ -145,7 +149,7 @@ async def test_at_24_an_ended_request_can_still_be_read_but_not_written(
     engine: AsyncEngine,
     live: RecordingPublisher,
     ending: list[tuple[dict[str, str], str]],
-    status: str,
+    statuses: list[str],
 ) -> None:
     request = await _ana_accepts_bruno(client, issuer, engine)
     await _say(client, issuer, BRUNO, request, "See you soon")
@@ -157,7 +161,9 @@ async def test_at_24_an_ended_request_can_still_be_read_but_not_written(
     # Then both pages are told, so the box to write disappears without reloading
     for who in (ANA, BRUNO):
         changes = [d for n, d in live.for_user(who["sub"]) if n == "request.changed"]
-        assert changes == [{"application_id": str(request), "status": status}]
+        assert changes == [
+            {"application_id": str(request), "status": status} for status in statuses
+        ]
     # And both can still read, but no new message can be sent
     for who in (ANA, BRUNO):
         bodies = [m["body"] for m in (await _read(client, issuer, who, request)).json()]
