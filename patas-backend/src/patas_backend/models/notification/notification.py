@@ -9,6 +9,11 @@ class NotificationKind(StrEnum):
     REQUEST_ACCEPTED = "request_accepted"
     REQUEST_DECLINED = "request_declined"
     MESSAGE_POSTED = "message_posted"
+    # US-40 and US-41 (migration 0024). The database enum keeps this order.
+    REQUEST_WITHDRAWN = "request_withdrawn"
+    REQUEST_CLOSED = "request_closed"
+    REQUEST_ADOPTED = "request_adopted"
+    HANDOVER_CONFIRMED = "handover_confirmed"
 
 
 @dataclass
