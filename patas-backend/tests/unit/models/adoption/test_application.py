@@ -14,6 +14,7 @@ from patas_backend.models.adoption import (
     ApplicationSubmitted,
     ApplicationUnauthorized,
     ApplicationWithdrawn,
+    HandoverConfirmed,
     HandoverItem,
     InvalidApplication,
     InvalidTransition,
@@ -422,13 +423,19 @@ def test_the_second_confirmation_adopts_in_either_order(
 
     application.confirm_handover(first, NOW)
     assert application.status is S.ACCEPTED
-    assert application.pull_events() == []
+    # US-41: the first confirmation says who confirmed, so the other side is told
+    assert application.pull_events() == [
+        HandoverConfirmed(
+            application_id=application.id, animal_id=ANIMAL, confirmed_by=first
+        )
+    ]
 
     application.confirm_handover(second, LATER)
 
     assert application.status is S.ADOPTED
     assert application.owner_confirmed_at is not None
     assert application.applicant_confirmed_at is not None
+    # The second one only adopts: no "the other side confirmed" for the first side
     expected = ApplicationAdopted(application_id=application.id, animal_id=ANIMAL)
     assert application.pull_events() == [expected]
 
@@ -437,12 +444,15 @@ def test_the_second_confirmation_adopts_in_either_order(
 def test_a_side_cannot_confirm_twice(side: object) -> None:
     application = _application(S.ACCEPTED)
     application.confirm_handover(side, NOW)
+    application.pull_events()
 
     with pytest.raises(InvalidTransition):
         application.confirm_handover(side, LATER)
 
     assert application.status is S.ACCEPTED
     assert NOW in (application.owner_confirmed_at, application.applicant_confirmed_at)
+    # A refused confirmation tells nobody again
+    assert application.pull_events() == []
 
 
 @pytest.mark.parametrize(

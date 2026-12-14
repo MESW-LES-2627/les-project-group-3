@@ -33,6 +33,13 @@ class ApplicationWithdrawn(ApplicationEvent):
 
 
 @dataclass(frozen=True)
+class HandoverConfirmed(ApplicationEvent):
+    # US-41: the first side to confirm, so the other side can be told. The second
+    # confirmation adopts instead (ApplicationAdopted).
+    confirmed_by: UUID
+
+
+@dataclass(frozen=True)
 class ApplicationAdopted(ApplicationEvent):
     pass
 
