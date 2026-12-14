@@ -87,7 +87,8 @@ export async function answerRequestAction(
 }
 
 // US-18: the owner or applicant confirms the handover. The second confirmation
-// adopts the animal, so the catalog is refreshed as well as the animal page.
+// adopts the animal, so the catalog is refreshed as well as the animal page. US-41:
+// it can be confirmed from the request page too, which is refreshed as well.
 export async function confirmHandoverAction(
   applicationId: unknown,
   animalId: unknown,
@@ -104,6 +105,7 @@ export async function confirmHandoverAction(
   // was showing something stale, so it should show what is true now.
   if (outcome.ok || outcome.problem !== "unavailable") {
     revalidatePath("/requests");
+    revalidatePath(`/requests/${applicationId}`);
     revalidatePath(`/animals/${animalId}`);
     revalidatePath("/animals");
   }
