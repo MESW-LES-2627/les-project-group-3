@@ -25,7 +25,9 @@ dispatched.
    accepted or declined request notifies the applicant (`request_accepted`,
    `request_declined`, whether it was declined while open or after being accepted); a
    new message notifies the other side of the conversation (`message_posted`). The
-   one who acted is never notified of their own action:
+   one who acted is never notified of their own action (except for an adoption, which
+   both sides are told about; amended by
+   [0045-notifications-when-a-request-ends](0045-notifications-when-a-request-ends.md)):
    `AdoptionApplication.other_side(user_id)` is the domain rule, and a stranger gets
    `ApplicationUnauthorized`. A new event, `ApplicationSubmitted`
    (`models/adoption/events.py`), is recorded by `AdoptionApplication.request()`, and
@@ -111,11 +113,13 @@ dispatched.
 `AGENTS.md` section 6 asks for business rules to be agreed with the team before they
 are implemented. The code already follows these proposals:
 
-* Which other events notify, and whom: a withdrawn request (to the owner), the other
+* ~~Which other events notify, and whom: a withdrawn request (to the owner), the other
   side confirmed the handover, adopted, closed (the animal was adopted by someone else
-  or unpublished), and reminders for requests waiting for an answer.
-  [AdoptionPipeline](../../domain/AdoptionPipeline.md) sections 3 and 5 still plan a
-  notification for every transition.
+  or unpublished)~~: settled by
+  [0045-notifications-when-a-request-ends](0045-notifications-when-a-request-ends.md).
+  Reminders for requests waiting for an answer are still open.
+  ~~[AdoptionPipeline](../../domain/AdoptionPipeline.md) sections 3 and 5 still plan a
+  notification for every transition.~~ Section 5 now lists who is told.
 * Email notifications for the same events (`docs/product/MVP.md` lists them; the
   email sender of [0027-email-delivery](0027-email-delivery.md) exists).
 * ~~Deleting notifications and "mark all as read"~~: settled by
