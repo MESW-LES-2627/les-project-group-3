@@ -44,6 +44,11 @@ export default function LoginPage({
               </Link>
             </p>
             <p>
+              <Link href="/confirm-email" className="underline">
+                Need a new link to confirm your email?
+              </Link>
+            </p>
+            <p>
               New here?{" "}
               <Link href="/register" className="underline">
                 Create an account
