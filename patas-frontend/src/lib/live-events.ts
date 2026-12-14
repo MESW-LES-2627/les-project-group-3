@@ -111,9 +111,10 @@ function parseNotificationCreated(data: unknown): LiveEvent | null {
 export type Toast = { text: string; notificationId: string };
 
 // US-39: every toast comes from a new notification, so whoever acted is never
-// toasted, and the text is the one the notifications list shows. A message gets none
-// on its own conversation's page, where the chat shows it; any other kind still does,
-// since that page does not refresh itself.
+// toasted, except about an adoption, which both sides are told about (ADR 0045). The
+// text is the one the notifications list shows. A message gets none on its own
+// conversation's page, where the chat shows it; any other kind still does, since that
+// page does not refresh itself.
 export function toastFor(event: LiveEvent, pathname: string): Toast | null {
   if (event.name !== "notification.created") {
     return null;
