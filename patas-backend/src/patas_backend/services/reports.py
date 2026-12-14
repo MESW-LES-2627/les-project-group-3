@@ -4,6 +4,10 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from patas_backend.models.adoption import (
+    AdoptionApplication,
+    AdoptionApplicationRepository,
+)
 from patas_backend.models.animal import Animal, AnimalRepository
 from patas_backend.models.conversation import MessageView
 from patas_backend.models.report import (
@@ -104,6 +108,65 @@ class ReportService:
             return await ReportRepository(session).dismiss_pending_listing_report(
                 report_id
             )
+
+    async def dismiss_request_report(self, report_id: UUID) -> bool:
+        """The admin decides a request report needs no action; the request stays."""
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).dismiss_pending_request_report(
+                report_id
+            )
+
+    async def dismiss_message_report(self, report_id: UUID) -> bool:
+        """The admin decides a message report needs no action; the request stays."""
+        async with self._session_factory.begin() as session:
+            return await ReportRepository(session).dismiss_pending_message_report(
+                report_id
+            )
+
+    async def remove_reported_request(
+        self, report_id: UUID, reason: str
+    ) -> AdoptionApplication | None:
+        """Remove a request from a request report and resolve active reports."""
+        return await self._remove_reported_application(
+            report_id, reason, from_message=False
+        )
+
+    async def remove_reported_message_request(
+        self, report_id: UUID, reason: str
+    ) -> AdoptionApplication | None:
+        """Remove a request from a message report and resolve active reports."""
+        return await self._remove_reported_application(
+            report_id, reason, from_message=True
+        )
+
+    async def _remove_reported_application(
+        self, report_id: UUID, reason: str, *, from_message: bool
+    ) -> AdoptionApplication | None:
+        async with self._session_factory.begin() as session:
+            reports = ReportRepository(session)
+            lookup = (
+                reports.pending_message_application_id
+                if from_message
+                else reports.pending_request_application_id
+            )
+            application_id = await lookup(report_id)
+            if application_id is None:
+                return None
+
+            applications = AdoptionApplicationRepository(session)
+            application = await applications.get_for_update(application_id)
+            if application is None or application.is_removed_by_admin:
+                return None
+            if await lookup(report_id) != application.id:
+                return None
+
+            application.remove_by_admin(reason)
+            await applications.update(application)
+            await reports.resolve_active_application_reports(application.id)
+            events = await self._dispatcher.dispatch(application.pull_events(), session)
+
+        await self._dispatcher.publish(events)
+        return application
 
     async def pending_request_reports(self) -> list[dict[str, object]]:
         async with self._session_factory.begin() as session:

@@ -14,6 +14,7 @@ import type {
 } from "@/lib/reports-api";
 import { DismissReport } from "@/components/admin-reports/dismiss-report";
 import { RemoveListing } from "@/components/admin-reports/remove-listing";
+import { RemoveRequest } from "@/components/admin-reports/remove-request";
 
 export type AdminReportsTab = "listings" | "requests" | "messages";
 
@@ -290,6 +291,14 @@ function MessageDetail({
           </ol>
         )}
       </section>
+      <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
+        <RemoveRequest reportId={report.id} source="messages" />
+        <DismissReport
+          reportId={report.id}
+          animalName={report.animal_name}
+          targetType="conversation"
+        />
+      </div>
     </article>
   );
 }
@@ -455,6 +464,14 @@ function RequestDetail({
           {report.application_status}
         </p>
       </section>
+      <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
+        <RemoveRequest reportId={report.id} source="requests" />
+        <DismissReport
+          reportId={report.id}
+          animalName={report.animal_name}
+          targetType="request"
+        />
+      </div>
     </article>
   );
 }

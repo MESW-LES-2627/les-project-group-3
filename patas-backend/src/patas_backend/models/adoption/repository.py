@@ -16,7 +16,8 @@ from patas_backend.models.animal import cover_photo
 _COLUMNS = """
     id, animal_id, owner_id, applicant_id, applicant_note, applicant_profile,
     status, owner_note, owner_confirmed_at, applicant_confirmed_at,
-    handover_checked, accepted_at, created_at
+    handover_checked, accepted_at, is_removed_by_admin, admin_removal_reason,
+    created_at
 """
 
 _INSERT = text(
@@ -45,7 +46,9 @@ _UPDATE = text(
         owner_confirmed_at = :owner_confirmed_at,
         applicant_confirmed_at = :applicant_confirmed_at,
         handover_checked = CAST(:handover_checked AS text[]),
-        accepted_at = :accepted_at
+        accepted_at = :accepted_at,
+        is_removed_by_admin = :is_removed_by_admin,
+        admin_removal_reason = :admin_removal_reason
     WHERE id = :id
     """
 )
@@ -131,6 +134,8 @@ def _to_params(application: AdoptionApplication) -> dict[str, Any]:
         # Sorted, so that the stored value does not depend on the set's order.
         "handover_checked": sorted(item.value for item in application.handover_checked),
         "accepted_at": application.accepted_at,
+        "is_removed_by_admin": application.is_removed_by_admin,
+        "admin_removal_reason": application.admin_removal_reason,
     }
 
 
@@ -153,6 +158,8 @@ def _from_row(row: Row[Any]) -> AdoptionApplication:
         applicant_confirmed_at=row.applicant_confirmed_at,
         handover_checked=_checked_items(row.handover_checked),
         accepted_at=row.accepted_at,
+        is_removed_by_admin=row.is_removed_by_admin,
+        admin_removal_reason=row.admin_removal_reason,
         created_at=row.created_at,
     )
 

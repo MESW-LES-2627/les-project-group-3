@@ -312,6 +312,8 @@ describe("ReportReview list and detail", () => {
     expect(detailMarkup).toContain("Please confirm the garden is secure.");
     expect(detailMarkup).toContain("Request status:");
     expect(detailMarkup).toContain("accepted");
+    expect(detailMarkup).toContain("Remove request");
+    expect(detailMarkup).toContain("Dismiss report");
   });
 
   it("renders the complete conversation in API order with distinct message kinds", () => {
@@ -354,6 +356,8 @@ describe("ReportReview list and detail", () => {
     expect(detailMarkup).toContain("proof.pdf");
     expect(detailMarkup).toContain("4096 bytes");
     expect(detailMarkup).toContain("application/pdf");
+    expect(detailMarkup).toContain("Remove request");
+    expect(detailMarkup).toContain("Dismiss report");
   });
 
   it("uses the API attachment URL inline and provides a fallback and document link", () => {
