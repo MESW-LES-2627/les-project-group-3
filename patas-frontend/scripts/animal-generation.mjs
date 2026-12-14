@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 
+import { confirmAndSignIn, cookieOf } from "./confirmed-session.mjs";
+
 export const NEXT = process.env.NEXT_URL ?? "http://localhost:3000";
 export const API = process.env.FASTAPI_URL ?? "http://localhost:8000";
 export const PASSWORD = "demo-password-123";
@@ -103,19 +105,22 @@ async function tokenFor(owner) {
     }
   };
 
-  let response = await post("sign-in/email", { email: owner.email, password: PASSWORD });
-  if (!response.ok) {
-    response = await post("sign-up/email", {
-      name: owner.name,
-      email: owner.email,
-      password: PASSWORD,
-    });
+  const signIn = await post("sign-in/email", { email: owner.email, password: PASSWORD });
+  let cookies;
+  if (signIn.ok) {
+    cookies = cookieOf(signIn);
+  } else {
+    // 403: registered but not confirmed yet (US-45). Otherwise the user does not exist.
+    if (signIn.status !== 403) {
+      const signUp = await post("sign-up/email", {
+        name: owner.name,
+        email: owner.email,
+        password: PASSWORD,
+      });
+      await expectStatus(signUp, 200, `sign up ${owner.email}`);
+    }
+    cookies = await confirmAndSignIn(NEXT, owner.email);
   }
-  await expectStatus(response, 200, `sign in ${owner.email}`);
-  const cookies = response.headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
   const tokenResponse = await fetch(`${NEXT}/api/auth/token`, {
     headers: { cookie: cookies },
   });

@@ -1,8 +1,12 @@
 // Demo data through the real application: registers the demo users with Better-Auth,
-// exchanges each session for a JWT and publishes Diogo's sample animals through
-// POST /animals. Safe to re-run: existing users sign in, existing animals are skipped.
-// Needs the stack running. Usage: pnpm seed:demo
+// confirms their email addresses (US-45), exchanges each session for a JWT and
+// publishes Diogo's sample animals through POST /animals. Safe to re-run: existing
+// users sign in, existing animals are skipped.
+// Needs the stack running, and BETTER_AUTH_SECRET when the app does not use Docker
+// Compose's default. Usage: pnpm seed:demo
 import assert from "node:assert/strict";
+
+import { confirmAndSignIn, cookieOf } from "./confirmed-session.mjs";
 
 const NEXT = process.env.NEXT_URL ?? "http://localhost:3000";
 const API = process.env.FASTAPI_URL ?? "http://localhost:8000";
@@ -192,19 +196,22 @@ async function tokenFor(owner) {
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
     }
   };
-  let response = await post("sign-in/email", { email: owner.email, password: PASSWORD });
-  if (!response.ok) {
-    response = await post("sign-up/email", {
-      name: owner.name,
-      email: owner.email,
-      password: PASSWORD,
-    });
+  const signIn = await post("sign-in/email", { email: owner.email, password: PASSWORD });
+  let cookie;
+  if (signIn.ok) {
+    cookie = cookieOf(signIn);
+  } else {
+    // 403: registered but not confirmed yet. Otherwise the user does not exist.
+    if (signIn.status !== 403) {
+      const signUp = await post("sign-up/email", {
+        name: owner.name,
+        email: owner.email,
+        password: PASSWORD,
+      });
+      assert.ok(signUp.ok, `could not sign up ${owner.email}: ${await signUp.text()}`);
+    }
+    cookie = await confirmAndSignIn(NEXT, owner.email);
   }
-  assert.ok(response.ok, `could not sign in ${owner.email}: ${await response.text()}`);
-  const cookie = response.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
   const { token } = await (
     await fetch(`${NEXT}/api/auth/token`, { headers: { cookie } })
   ).json();
