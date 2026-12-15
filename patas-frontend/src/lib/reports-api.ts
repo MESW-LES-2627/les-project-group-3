@@ -61,6 +61,11 @@ export type AdminRequestRemoval = {
   status: string;
 };
 
+export type AdminUserSuspension = {
+  user_id: string;
+  is_suspended: true;
+};
+
 export type AdminRequestReport = AdminReportSummary & {
   reported_user: AdminReportUser;
   applicant_note: string | null;
@@ -481,6 +486,48 @@ export async function getAdminUserReportCounts(
     "load user report counts",
     token,
   );
+}
+
+export async function suspendAdminUser(
+  userId: string,
+): Promise<AdminUserSuspension> {
+  if (!UUID_PATTERN.test(userId)) {
+    throw new Error("Unable to suspend user: invalid user ID");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${backendUrl()}/admin/users/${encodeURIComponent(userId)}/suspend`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await bearerToken()}` },
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new Error("Unable to suspend user: service unavailable");
+  }
+  if (!response.ok) {
+    throw new AdminReportsApiError(
+      response.status,
+      "suspend user",
+      await errorDetail(response),
+    );
+  }
+
+  const payload: unknown = await response.json();
+  if (
+    !isRecord(payload) ||
+    typeof payload.user_id !== "string" ||
+    payload.is_suspended !== true
+  ) {
+    throw new Error("Unable to suspend user: invalid data");
+  }
+  return {
+    user_id: payload.user_id,
+    is_suspended: true,
+  };
 }
 
 export async function getAdminMessageAttachment(

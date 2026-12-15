@@ -23,6 +23,7 @@ import {
   removeAdminMessageRequest,
   removeAdminRequest,
   submitReport,
+  suspendAdminUser,
 } from "@/lib/reports-api";
 
 const ANIMAL_ID = "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e";
@@ -750,5 +751,31 @@ describe("admin request and message report actions", () => {
     await expect(removeAdminRequest(ANIMAL_ID, "Reason")).rejects.toThrow(
       "invalid data",
     );
+  });
+
+  it("suspends a reported user and validates errors and payload", async () => {
+    const userId = "22222222-2222-4222-8222-222222222222";
+    const suspension = { user_id: userId, is_suspended: true as const };
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(suspension), { status: 200 }),
+    );
+    await expect(suspendAdminUser(userId)).resolves.toEqual(suspension);
+    expect(fetchMock.mock.calls[0][0]).toContain(`/admin/users/${userId}/suspend`);
+
+    await expect(suspendAdminUser("not-a-uuid")).rejects.toThrow("invalid user ID");
+
+    fetchMock.mockRejectedValueOnce(new Error("down"));
+    await expect(suspendAdminUser(userId)).rejects.toThrow("service unavailable");
+
+    answer(409, { detail: "This user is already suspended" });
+    await expect(suspendAdminUser(userId)).rejects.toMatchObject({
+      name: "AdminReportsApiError",
+      status: 409,
+      detail: "This user is already suspended",
+    });
+
+    answer(200, { user_id: userId, is_suspended: false });
+    await expect(suspendAdminUser(userId)).rejects.toThrow("invalid data");
   });
 });

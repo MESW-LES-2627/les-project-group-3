@@ -11,6 +11,7 @@ import {
   removeAdminListing,
   removeAdminMessageRequest,
   removeAdminRequest,
+  suspendAdminUser,
 } from "@/lib/reports-api";
 
 export async function removeAdminListingAction(
@@ -134,6 +135,40 @@ export async function removeAdminRequestAction(
         error instanceof Error
           ? error.message
           : "Unable to remove request. Please try again.",
+    };
+  }
+}
+
+export async function suspendAdminUserAction(userId: unknown) {
+  if (typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
+    return { ok: false as const, message: "This user is invalid." };
+  }
+
+  try {
+    await suspendAdminUser(userId);
+    revalidatePath("/admin/reports");
+    revalidatePath("/animals");
+    revalidatePath("/animals/mine");
+    revalidatePath("/matchmaker");
+    revalidatePath("/requests");
+    revalidatePath("/conversations");
+    return { ok: true as const };
+  } catch (error) {
+    if (error instanceof AdminReportsApiError && error.status === 404) {
+      return {
+        ok: false as const,
+        message: "This user could not be found.",
+      };
+    }
+    if (error instanceof AdminReportsApiError && error.detail) {
+      return { ok: false as const, message: error.detail };
+    }
+    return {
+      ok: false as const,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Unable to suspend user. Please try again.",
     };
   }
 }

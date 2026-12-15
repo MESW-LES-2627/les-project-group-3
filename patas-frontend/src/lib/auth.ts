@@ -1,4 +1,5 @@
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 import { Pool } from "pg";
@@ -20,6 +21,7 @@ export type CreateAuthOptions = {
   readonly emailSender: EmailSender;
   readonly resetPasswordTokenExpiresIn?: number;
   readonly extraPlugins?: BetterAuthPlugin[];
+  readonly isUserSuspended?: (userId: string) => Promise<boolean>;
 };
 
 export function createAuth({
@@ -29,11 +31,27 @@ export function createAuth({
   emailSender,
   resetPasswordTokenExpiresIn = RESET_TOKEN_TTL_SECONDS,
   extraPlugins = [],
+  isUserSuspended,
 }: CreateAuthOptions) {
   return betterAuth({
     baseURL,
     secret,
     database,
+    databaseHooks: isUserSuspended
+      ? {
+          session: {
+            create: {
+              before: async (session) => {
+                if (await isUserSuspended(session.userId)) {
+                  throw new APIError("FORBIDDEN", {
+                    message: "This account has been suspended.",
+                  });
+                }
+              },
+            },
+          },
+        }
+      : undefined,
     emailAndPassword: {
       enabled: true,
       revokeSessionsOnPasswordReset: true,
@@ -73,6 +91,14 @@ const backendUrl =
   process.env.NEXT_PUBLIC_API_URL ??
   "http://localhost:8000";
 
+async function isDomainUserSuspended(userId: string): Promise<boolean> {
+  const result = await pool.query<{ is_suspended: boolean }>(
+    "SELECT is_suspended FROM patas.users WHERE id = $1",
+    [userId],
+  );
+  return result.rows[0]?.is_suspended === true;
+}
+
 export const auth = createAuth({
   database: pool,
   baseURL: process.env.BETTER_AUTH_URL,
@@ -81,5 +107,6 @@ export const auth = createAuth({
     backendUrl,
     secret: process.env.INTERNAL_EMAIL_SECRET ?? "",
   }),
+  isUserSuspended: isDomainUserSuspended,
   extraPlugins: [nextCookies()], // must stay the last plugin
 });
