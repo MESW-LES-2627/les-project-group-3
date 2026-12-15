@@ -2,18 +2,30 @@
 
 import { useState, useTransition } from "react";
 
-import { dismissAdminListingReportAction } from "@/app/admin/reports/actions";
+import {
+  dismissAdminListingReportAction,
+  dismissAdminMessageReportAction,
+  dismissAdminRequestReportAction,
+} from "@/app/admin/reports/actions";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { dismissReportConfirmation } from "@/lib/confirmation";
 
-// Dismissing leaves the listing as it is (ADR 0038 decision 6); once the page
+const DISMISS_ACTIONS = {
+  listing: dismissAdminListingReportAction,
+  request: dismissAdminRequestReportAction,
+  conversation: dismissAdminMessageReportAction,
+} as const;
+
+// Dismissing leaves the target as it is (ADR 0038 decision 6); once the page
 // revalidates, the report is no longer in the queue and this panel goes away.
 export function DismissReport({
   reportId,
   animalName,
+  targetType = "listing",
 }: {
   reportId: string;
   animalName: string;
+  targetType?: "listing" | "request" | "conversation";
 }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -22,7 +34,7 @@ export function DismissReport({
   function handleConfirm() {
     setError(null);
     startTransition(async () => {
-      const outcome = await dismissAdminListingReportAction(reportId);
+      const outcome = await DISMISS_ACTIONS[targetType](reportId);
       if (outcome.ok) {
         setOpen(false);
       } else {
@@ -43,7 +55,7 @@ export function DismissReport({
       </button>
       <ConfirmDialog
         open={open}
-        confirmation={dismissReportConfirmation(animalName)}
+        confirmation={dismissReportConfirmation(animalName, targetType)}
         confirmLabel="Dismiss report"
         pendingLabel="Dismissing…"
         pending={pending}

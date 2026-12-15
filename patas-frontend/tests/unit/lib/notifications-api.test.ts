@@ -7,7 +7,10 @@ vi.mock("@/lib/matchmaker-api", () => ({
 }));
 
 import {
+  deleteNotification,
   getNotifications,
+  markAllNotificationsRead,
+  markConversationRead,
   markNotificationRead,
 } from "@/lib/notifications-api";
 
@@ -115,5 +118,88 @@ describe("markNotificationRead", () => {
 
     fetchMock.mockRejectedValueOnce(new Error("down"));
     expect(await markNotificationRead(ID)).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("US-42: markAllNotificationsRead", () => {
+  it("marks all of mine read and returns the count the backend has now", async () => {
+    answer(200, { unread_count: 0 });
+
+    const result = await markAllNotificationsRead();
+
+    expect(result).toEqual({ kind: "ok", unreadCount: 0 });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/me\/notifications\/read$/);
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("Authorization")).toBe(
+      "Bearer test-token",
+    );
+  });
+
+  it("is unavailable when the backend fails or answers something unexpected", async () => {
+    answer(500);
+    expect(await markAllNotificationsRead()).toEqual({ kind: "unavailable" });
+    answer(200, { unread_count: -1 });
+    expect(await markAllNotificationsRead()).toEqual({ kind: "unavailable" });
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+    expect(await markAllNotificationsRead()).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("US-42: deleteNotification", () => {
+  it("deletes one of mine", async () => {
+    answer(204);
+
+    expect(await deleteNotification(ID)).toBe("deleted");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(new RegExp(`/me/notifications/${ID}$`));
+    expect(init?.method).toBe("DELETE");
+  });
+
+  it("says there is none when the backend answers 404", async () => {
+    answer(404);
+    expect(await deleteNotification(ID)).toBe("not-found");
+  });
+
+  it("does not call the backend for something that is not a notification id", async () => {
+    expect(await deleteNotification("../me")).toBe("not-found");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("is unavailable when the backend fails", async () => {
+    answer(500);
+    expect(await deleteNotification(ID)).toBe("unavailable");
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+    expect(await deleteNotification(ID)).toBe("unavailable");
+  });
+});
+
+describe("US-42: markConversationRead", () => {
+  const REQUEST = notification.application_id;
+
+  it("reads the conversation's message notification and returns the count", async () => {
+    answer(200, { unread_count: 2 });
+
+    expect(await markConversationRead(REQUEST)).toEqual({
+      kind: "ok",
+      unreadCount: 2,
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(
+      new RegExp(`/applications/${REQUEST}/notifications/read$`),
+    );
+    expect(init?.method).toBe("POST");
+  });
+
+  it("does not call the backend for something that is not a request id", async () => {
+    expect(await markConversationRead("x/../y")).toEqual({ kind: "unavailable" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("is unavailable when the backend fails or answers something unexpected", async () => {
+    answer(500);
+    expect(await markConversationRead(REQUEST)).toEqual({ kind: "unavailable" });
+    answer(200, {});
+    expect(await markConversationRead(REQUEST)).toEqual({ kind: "unavailable" });
   });
 });

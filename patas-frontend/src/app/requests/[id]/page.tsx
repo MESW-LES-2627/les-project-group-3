@@ -9,6 +9,7 @@ import {
   deleteLogEntryAction,
   editLogEntryAction,
   loadMessagesAction,
+  markConversationReadAction,
   sendFileAction,
   sendMessageAction,
   setHandoverItemAction,
@@ -17,6 +18,7 @@ import { AdoptionGuidelines } from "@/components/adoption/adoption-guidelines";
 import { ChatThread } from "@/components/adoption/chat-thread";
 import { ConversationLog } from "@/components/adoption/conversation-log";
 import { HandoverChecklist } from "@/components/adoption/handover-checklist";
+import { MarkConversationRead } from "@/components/notifications/mark-conversation-read";
 import { ReportButton } from "@/components/report-button";
 import { SidePanel } from "@/components/adoption/side-panel";
 import { submitReportAction } from "@/app/reports/actions";
@@ -118,6 +120,14 @@ async function ConversationContent({ params }: Props) {
         {showsGuidelines(request.status) ? <AdoptionGuidelines /> : null}
       </div>
 
+      {/* US-42: entering the conversation reads its message notification. Outside the
+          chat, whose key changes with the status, so it runs once per request. */}
+      {messages !== null ? (
+        <MarkConversationRead
+          applicationId={request.id}
+          action={markConversationReadAction}
+        />
+      ) : null}
       {messages === null ? null : messages.kind === "ok" ? (
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-0">
           <ChatThread

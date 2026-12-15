@@ -1,3 +1,4 @@
+from collections.abc import Awaitable
 from datetime import datetime
 from typing import Annotated, Literal
 from urllib.parse import quote
@@ -7,6 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from patas_backend.auth.dependencies import get_current_user, require_platform_admin
+from patas_backend.models.adoption import (
+    AdoptionApplication,
+    InvalidApplication,
+    InvalidTransition,
+)
 from patas_backend.models.animal import Animal, InvalidAnimal
 from patas_backend.models.report import (
     ActiveReportExists,
@@ -104,6 +110,26 @@ class RemoveListingBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: str
+
+
+class RequestRemovalResponse(BaseModel):
+    application_id: UUID
+    is_removed_by_admin: bool
+    admin_removal_reason: str
+    status: str
+
+    @classmethod
+    def from_application(
+        cls, application: AdoptionApplication
+    ) -> "RequestRemovalResponse":
+        if application.admin_removal_reason is None:
+            raise ValueError("A removed request must have a removal reason")
+        return cls(
+            application_id=application.id,
+            is_removed_by_admin=application.is_removed_by_admin,
+            admin_removal_reason=application.admin_removal_reason,
+            status=application.status.value,
+        )
 
 
 class ListingRemovalResponse(BaseModel):
@@ -333,6 +359,52 @@ async def get_pending_request_report(
     return RequestReportResponse(**report)
 
 
+async def _remove_request_response(
+    action: Awaitable[AdoptionApplication | None],
+    not_found_detail: str,
+) -> RequestRemovalResponse:
+    try:
+        application = await action
+    except (InvalidApplication, InvalidTransition) as error:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)
+        ) from error
+    if application is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, not_found_detail)
+    return RequestRemovalResponse.from_application(application)
+
+
+@router.post(
+    "/admin/reports/requests/{report_id}/remove",
+    response_model=RequestRemovalResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def remove_reported_request(
+    report_id: UUID,
+    body: RemoveListingBody,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> RequestRemovalResponse:
+    return await _remove_request_response(
+        service.remove_reported_request(report_id, body.reason),
+        "Pending request report not found",
+    )
+
+
+@router.post(
+    "/admin/reports/requests/{report_id}/dismiss",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def dismiss_request_report(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> None:
+    if not await service.dismiss_request_report(report_id):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending request report not found"
+        )
+
+
 @router.get(
     "/admin/reports/messages",
     response_model=list[MessageReportSummaryResponse],
@@ -362,6 +434,37 @@ async def get_pending_message_report(
             status.HTTP_404_NOT_FOUND, "Pending message report not found"
         )
     return MessageReportDetailResponse(**report)
+
+
+@router.post(
+    "/admin/reports/messages/{report_id}/remove",
+    response_model=RequestRemovalResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def remove_reported_message_request(
+    report_id: UUID,
+    body: RemoveListingBody,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> RequestRemovalResponse:
+    return await _remove_request_response(
+        service.remove_reported_message_request(report_id, body.reason),
+        "Pending message report not found",
+    )
+
+
+@router.post(
+    "/admin/reports/messages/{report_id}/dismiss",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def dismiss_message_report(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> None:
+    if not await service.dismiss_message_report(report_id):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending message report not found"
+        )
 
 
 @router.get(

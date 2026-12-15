@@ -40,3 +40,9 @@ class ApplicationAdopted(ApplicationEvent):
 @dataclass(frozen=True)
 class ApplicationClosed(ApplicationEvent):
     pass
+
+
+@dataclass(frozen=True)
+class ApplicationRemovedByAdmin(ApplicationEvent):
+    # An accepted application had reserved the animal, so removing it frees it.
+    was_accepted: bool

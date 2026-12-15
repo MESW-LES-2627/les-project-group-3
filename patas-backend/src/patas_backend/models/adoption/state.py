@@ -8,6 +8,7 @@ from patas_backend.models.adoption.events import (
     ApplicationAdopted,
     ApplicationClosed,
     ApplicationDeclined,
+    ApplicationRemovedByAdmin,
     ApplicationWithdrawn,
 )
 from patas_backend.models.adoption.handover_item import HandoverItem
@@ -62,6 +63,17 @@ class ApplicationState:
 
     def close(self, app: "AdoptionApplication") -> None:
         self._refuse("closed")
+
+    def remove_by_admin(self, app: "AdoptionApplication", reason: str) -> None:
+        app.is_removed_by_admin = True
+        app.admin_removal_reason = reason
+        app._record(
+            ApplicationRemovedByAdmin(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                was_accepted=False,
+            )
+        )
 
     def post_message(
         self, app: "AdoptionApplication", sender_id: UUID, body: str, at: datetime
@@ -124,6 +136,18 @@ class _ActiveState(ApplicationState):
         app._become(
             S.WITHDRAWN,
             ApplicationWithdrawn(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                was_accepted=self.status is S.ACCEPTED,
+            ),
+        )
+
+    def remove_by_admin(self, app: "AdoptionApplication", reason: str) -> None:
+        app.is_removed_by_admin = True
+        app.admin_removal_reason = reason
+        app._become(
+            S.CLOSED,
+            ApplicationRemovedByAdmin(
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=self.status is S.ACCEPTED,
@@ -259,6 +283,9 @@ class AdoptedState(ApplicationState):
     status = S.ADOPTED
     # The new owner keeps the vaccination record and the rest of what was sent.
     files_open = True
+
+    def remove_by_admin(self, app: "AdoptionApplication", reason: str) -> None:
+        self._refuse("removed by an administrator")
 
 
 STATES: dict[ApplicationStatus, ApplicationState] = {
