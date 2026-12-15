@@ -52,10 +52,14 @@ async def get_current_user(
         # Its own short transaction: provisioning commits immediately and does not
         # depend on whatever the endpoint does afterwards.
         async with request.app.state.session_factory.begin() as session:
-            return await UserRepository(session).ensure_exists(user)
+            stored = await UserRepository(session).ensure_exists(user)
     except EmailAlreadyRegistered as error:
         logger.warning("email already registered to another user: %s", user.email)
         raise _unauthorized() from error
+
+    if stored.is_suspended:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Account suspended")
+    return stored
 
 
 async def require_platform_admin(

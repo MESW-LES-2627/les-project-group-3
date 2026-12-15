@@ -1,7 +1,11 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from patas_backend.models.user.errors import InvalidUser
+from patas_backend.models.user.errors import (
+    CannotSuspendAdmin,
+    InvalidUser,
+    UserAlreadySuspended,
+)
 from patas_backend.models.user.username import derive_username, validate_username
 
 MAX_BIO_LENGTH = 500
@@ -47,6 +51,7 @@ class User:
     email: str
     username: str
     is_platform_admin: bool = False
+    is_suspended: bool = False
     photo_url: str | None = None
     bio: str | None = None
 
@@ -73,6 +78,14 @@ class User:
     def revoke_platform_admin(self) -> None:
         """Make the user a regular user again. Only an operator does this."""
         self.is_platform_admin = False
+
+    def suspend(self) -> None:
+        """Suspend the user so they can no longer use the platform."""
+        if self.is_platform_admin:
+            raise CannotSuspendAdmin("Platform administrators cannot be suspended")
+        if self.is_suspended:
+            raise UserAlreadySuspended("This user is already suspended")
+        self.is_suspended = True
 
     def change_name(self, name: str) -> None:
         """Change the user's name, enforcing domain invariants."""

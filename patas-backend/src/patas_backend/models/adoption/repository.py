@@ -78,6 +78,16 @@ _SELECT_OPEN_FOR_ANIMAL_FOR_UPDATE = text(
     FOR UPDATE
     """
 )
+_SELECT_OPEN_INVOLVING_USER_FOR_UPDATE = text(
+    f"""
+    SELECT {_COLUMNS}
+    FROM patas.adoption_applications
+    WHERE status = 'open'
+      AND (applicant_id = :user_id OR owner_id = :user_id)
+    ORDER BY created_at, id
+    FOR UPDATE
+    """
+)
 # The applicant's list (US-17). It joins the animal for its name and photos and
 # leaves out the profile snapshot, which is for the owner. The foreign key restricts
 # deleting an animal with applications, so the inner join never drops a row.
@@ -266,6 +276,16 @@ class AdoptionApplicationRepository:
         the transaction."""
         result = await self._session.execute(
             _SELECT_OPEN_FOR_ANIMAL_FOR_UPDATE, {"animal_id": animal_id}
+        )
+        return [_from_row(row) for row in result]
+
+    async def list_open_involving_user_for_update(
+        self, user_id: UUID
+    ) -> list[AdoptionApplication]:
+        """Every open application where user_id is either applicant or owner,
+        oldest first, locked until the end of the transaction."""
+        result = await self._session.execute(
+            _SELECT_OPEN_INVOLVING_USER_FOR_UPDATE, {"user_id": user_id}
         )
         return [_from_row(row) for row in result]
 

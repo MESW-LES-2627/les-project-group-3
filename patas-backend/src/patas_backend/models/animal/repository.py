@@ -62,6 +62,7 @@ _SELECT_ALL_PUBLISHED = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -76,6 +77,7 @@ _SELECT_ALL_PUBLISHED = text(
     JOIN patas.users u ON u.id = a.owner_id
     WHERE a.adoption_status != 'unavailable'
       AND NOT a.is_removed_by_admin
+      AND NOT u.is_suspended
     ORDER BY a.created_at DESC, a.id
     """
 )
@@ -84,6 +86,7 @@ _SELECT_RANDOM_MATCHMAKER_CANDIDATES = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -98,6 +101,7 @@ _SELECT_RANDOM_MATCHMAKER_CANDIDATES = text(
     JOIN patas.users u ON u.id = a.owner_id
     WHERE a.adoption_status = 'available'
       AND NOT a.is_removed_by_admin
+      AND NOT u.is_suspended
       AND a.owner_id <> :owner_id
       AND NOT EXISTS (
           SELECT 1
@@ -116,6 +120,7 @@ _SELECT_SAVED_BY = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -140,6 +145,7 @@ _SELECT_SAVED_BY = text(
       AND s.disposition = 'saved'
       AND a.adoption_status = 'available'
       AND NOT a.is_removed_by_admin
+      AND NOT u.is_suspended
       AND a.owner_id <> :user_id
     ORDER BY s.created_at DESC, a.id
     """
@@ -149,6 +155,7 @@ _SELECT_BY_OWNER = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -170,6 +177,7 @@ _SELECT_BY_ID = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -305,6 +313,7 @@ def _from_row(row: Row[Any]) -> Animal:
         owner_id=row.owner_id,
         owner_name=getattr(row, "owner_name", ""),
         owner_username=getattr(row, "owner_username", ""),
+        owner_is_suspended=bool(getattr(row, "owner_is_suspended", False)),
         name=row.name,
         species=Species(row.species),
         age_in_months=row.age_in_months,

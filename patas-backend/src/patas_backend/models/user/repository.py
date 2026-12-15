@@ -11,7 +11,7 @@ from patas_backend.models.user.username import username_candidates
 EMAIL_UNIQUE_INDEX = "idx_users_email_lower"
 USERNAME_UNIQUE_INDEX = "idx_users_username_lower"
 
-_COLUMNS = "id, name, email, username, is_platform_admin, photo_url, bio"
+_COLUMNS = "id, name, email, username, is_platform_admin, is_suspended, photo_url, bio"
 
 _INSERT = text(
     """
@@ -33,6 +33,7 @@ _UPDATE = text(
     SET name = :name,
         username = :username,
         is_platform_admin = :is_platform_admin,
+        is_suspended = :is_suspended,
         photo_url = :photo_url,
         bio = :bio
     WHERE id = :id
@@ -104,6 +105,13 @@ class UserRepository:
         row = (await self._session.execute(_SELECT_FOR_UPDATE, {"id": user_id})).one()
         return _from_row(row)
 
+    async def find_for_update(self, user_id: UUID) -> User | None:
+        """Load a user and lock the row, or None if no user has this id."""
+        row = (
+            await self._session.execute(_SELECT_FOR_UPDATE, {"id": user_id})
+        ).one_or_none()
+        return _from_row(row) if row is not None else None
+
     async def find_by_email_for_update(self, email: str) -> User | None:
         """Load the user with this email, ignoring case, and lock the row."""
         row = (
@@ -122,6 +130,7 @@ class UserRepository:
                         "name": user.name,
                         "username": user.username,
                         "is_platform_admin": user.is_platform_admin,
+                        "is_suspended": user.is_suspended,
                         "photo_url": user.photo_url,
                         "bio": user.bio,
                     },
@@ -146,6 +155,7 @@ def _from_row(row: Row[Any]) -> User:
         email=row.email,
         username=row.username,
         is_platform_admin=row.is_platform_admin,
+        is_suspended=row.is_suspended,
         photo_url=row.photo_url,
         bio=row.bio,
     )
