@@ -1,14 +1,16 @@
 /**
- * AT-32 (#138), covers US-36 (#128): a suspended user cannot log in.
+ * AT-32 (#138), covers US-36 (#128): a suspended user cannot log in or use an
+ * existing session.
  *
- * Drives Better Auth's real HTTP handler against a real PostgreSQL `patas_auth`
- * schema and verifies that sign-in is refused once `isUserSuspended` returns true.
+ * Drives Better Auth's real HTTP handler against a real PostgreSQL database with
+ * both `patas_auth` and `patas.users`, exercising the production SQL suspension
+ * check (`createDomainUserSuspensionChecker`).
  */
 import { getMigrations } from "better-auth/db/migration";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createAuth } from "@/lib/auth";
+import { createAuth, createDomainUserSuspensionChecker } from "@/lib/auth";
 import { InMemoryEmailSender } from "@/lib/email-sender";
 
 const BASE_URL = "http://localhost:3000";
@@ -42,9 +44,8 @@ async function ensureTestDatabase(adminUrl: string): Promise<void> {
 
 const TEST_SCHEMA = "patas_auth_at_32";
 
-describe("AT-32: A suspended user cannot log in", () => {
+describe("AT-32: A suspended user cannot log in or keep using an existing session", () => {
   let pool: Pool;
-  let suspendedIds: Set<string>;
   let auth: ReturnType<typeof createAuth>;
 
   async function postJson(path: string, body: Record<string, unknown>) {
@@ -60,7 +61,21 @@ describe("AT-32: A suspended user cannot log in", () => {
     );
     return {
       status: response.status,
+      headers: response.headers,
       json: (await response.json()) as Record<string, unknown>,
+    };
+  }
+
+  async function getSession(cookie: string) {
+    const response = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/get-session`, {
+        method: "GET",
+        headers: { cookie, origin: BASE_URL },
+      }),
+    );
+    return {
+      status: response.status,
+      json: (await response.json()) as Record<string, unknown> | null,
     };
   }
 
@@ -74,14 +89,20 @@ describe("AT-32: A suspended user cannot log in", () => {
     });
     await pool.query(`DROP SCHEMA IF EXISTS ${TEST_SCHEMA} CASCADE`);
     await pool.query(`CREATE SCHEMA ${TEST_SCHEMA}`);
+    await pool.query("CREATE SCHEMA IF NOT EXISTS patas");
+    await pool.query(
+      `CREATE TABLE IF NOT EXISTS patas.users (
+        id UUID PRIMARY KEY,
+        is_suspended BOOLEAN NOT NULL DEFAULT FALSE
+      )`,
+    );
 
-    suspendedIds = new Set();
     auth = createAuth({
       database: pool,
       baseURL: BASE_URL,
       secret: "test-secret-at-least-32-characters-long",
       emailSender: new InMemoryEmailSender(),
-      isUserSuspended: async (userId) => suspendedIds.has(userId),
+      isUserSuspended: createDomainUserSuspensionChecker(pool),
     });
 
     const { runMigrations } = await getMigrations(auth.options);
@@ -89,9 +110,8 @@ describe("AT-32: A suspended user cannot log in", () => {
   }, 30_000);
 
   beforeEach(async () => {
-    suspendedIds.clear();
     await pool.query(
-      `TRUNCATE ${TEST_SCHEMA}."session", ${TEST_SCHEMA}."account", ${TEST_SCHEMA}."verification", ${TEST_SCHEMA}."user" CASCADE`,
+      `TRUNCATE ${TEST_SCHEMA}."session", ${TEST_SCHEMA}."account", ${TEST_SCHEMA}."verification", ${TEST_SCHEMA}."user", patas.users CASCADE`,
     );
   });
 
@@ -102,7 +122,7 @@ describe("AT-32: A suspended user cannot log in", () => {
     }
   });
 
-  it("blocks sign-in for a suspended user while allowing non-suspended users", async () => {
+  it("rejects existing sessions and blocks new logins once patas.users.is_suspended is true", async () => {
     const signUp = await postJson("/api/auth/sign-up/email", {
       name: "Bruno",
       email: "bruno@example.com",
@@ -110,21 +130,42 @@ describe("AT-32: A suspended user cannot log in", () => {
     });
     expect(signUp.status).toBe(200);
     const brunoId = (signUp.json.user as { id: string }).id;
+    const cookie = signUp.headers
+      .getSetCookie()
+      .map((entry) => entry.split(";")[0])
+      .join("; ");
 
-    // Before suspension, Bruno can log in.
-    const beforeSuspend = await postJson("/api/auth/sign-in/email", {
+    await pool.query(
+      "INSERT INTO patas.users (id, is_suspended) VALUES ($1, FALSE)",
+      [brunoId],
+    );
+
+    // Before suspension, Bruno's existing session is valid and he can log in.
+    const sessionBefore = await getSession(cookie);
+    expect(sessionBefore.status).toBe(200);
+    expect(sessionBefore.json).not.toBeNull();
+
+    const loginBefore = await postJson("/api/auth/sign-in/email", {
       email: "bruno@example.com",
       password: "bruno-password-123",
     });
-    expect(beforeSuspend.status).toBe(200);
+    expect(loginBefore.status).toBe(200);
 
-    // Once suspended, Bruno is refused at login.
-    suspendedIds.add(brunoId);
-    const afterSuspend = await postJson("/api/auth/sign-in/email", {
+    // Once suspended in patas.users, both his existing session and new logins are rejected.
+    await pool.query(
+      "UPDATE patas.users SET is_suspended = TRUE WHERE id = $1",
+      [brunoId],
+    );
+
+    const sessionAfter = await getSession(cookie);
+    expect(sessionAfter.status).toBe(200);
+    expect(sessionAfter.json).toBeNull();
+
+    const loginAfter = await postJson("/api/auth/sign-in/email", {
       email: "bruno@example.com",
       password: "bruno-password-123",
     });
-    expect(afterSuspend.status).toBe(403);
-    expect(String(afterSuspend.json.message ?? "")).toMatch(/suspended/i);
+    expect(loginAfter.status).toBe(403);
+    expect(String(loginAfter.json.message ?? "")).toMatch(/suspended/i);
   });
 });

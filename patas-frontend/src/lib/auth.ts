@@ -1,5 +1,5 @@
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 import { Pool } from "pg";
@@ -68,6 +68,28 @@ export function createAuth({
     },
     // Real UUID ids, so the JWT `sub` can be the primary key of patas.users.
     advanced: { database: { generateId: "uuid" } },
+    hooks: isUserSuspended
+      ? {
+          after: createAuthMiddleware(async (ctx) => {
+            if (ctx.path !== "/get-session") {
+              return;
+            }
+            const returned = ctx.context.returned;
+            if (
+              typeof returned === "object" &&
+              returned !== null &&
+              "user" in returned &&
+              typeof returned.user === "object" &&
+              returned.user !== null &&
+              "id" in returned.user &&
+              typeof returned.user.id === "string" &&
+              (await isUserSuspended(returned.user.id))
+            ) {
+              return ctx.json(null);
+            }
+          }),
+        }
+      : undefined,
     plugins: [
       jwt({
         jwt: {
@@ -91,12 +113,16 @@ const backendUrl =
   process.env.NEXT_PUBLIC_API_URL ??
   "http://localhost:8000";
 
-async function isDomainUserSuspended(userId: string): Promise<boolean> {
-  const result = await pool.query<{ is_suspended: boolean }>(
-    "SELECT is_suspended FROM patas.users WHERE id = $1",
-    [userId],
-  );
-  return result.rows[0]?.is_suspended === true;
+export function createDomainUserSuspensionChecker(
+  database: Pool,
+): (userId: string) => Promise<boolean> {
+  return async (userId: string): Promise<boolean> => {
+    const result = await database.query<{ is_suspended: boolean }>(
+      "SELECT is_suspended FROM patas.users WHERE id = $1",
+      [userId],
+    );
+    return result.rows[0]?.is_suspended === true;
+  };
 }
 
 export const auth = createAuth({
@@ -107,6 +133,6 @@ export const auth = createAuth({
     backendUrl,
     secret: process.env.INTERNAL_EMAIL_SECRET ?? "",
   }),
-  isUserSuspended: isDomainUserSuspended,
+  isUserSuspended: createDomainUserSuspensionChecker(pool),
   extraPlugins: [nextCookies()], // must stay the last plugin
 });
