@@ -53,7 +53,7 @@ Rules:
 * An applicant has at most one active application (`Open`, `Accepted`) per animal.
 * An owner cannot apply to their own animal.
 * New requests are accepted only while the animal is `Available`.
-* Every transition creates a `StatusChange` entry (the Adoption Tracker timeline), a system message in the conversation and a notification.
+* Every transition creates a `StatusChange` entry (the Adoption Tracker timeline) and a system message in the conversation. Who gets a notification for each one is in section 5.
 
 ## 4. Animal Adoption Status (MVP)
 
@@ -87,8 +87,17 @@ stateDiagram-v2
 | Accepted application `Declined` / `Withdrawn` | Animal `Reserved → Available`; the other `Open` applications can be accepted again |
 | Adoption confirmed | Animal `→ Adopted`; all other `Open` applications `→ Closed` |
 | Animal unpublished (only while `Available`) | All `Open` applications `→ Closed` |
-| Any application transition | `StatusChange` entry, system message in the chat, notification (in-app and email) |
+| Any application transition | `StatusChange` entry, system message in the chat |
+| Application submitted | Notification to the owner ([ADR 0035](../architecture/adr/0035-notifications.md)) |
+| Application `Accepted` / `Declined` | Notification to the applicant ([ADR 0035](../architecture/adr/0035-notifications.md)) |
+| Application `Withdrawn` | Notification to the owner ([ADR 0045](../architecture/adr/0045-notifications-when-a-request-ends.md)) |
+| Open application `Closed` (adopted by someone else, unpublished, or listing removed by an administrator) | Notification to the applicant ([ADR 0045](../architecture/adr/0045-notifications-when-a-request-ends.md)) |
+| First handover confirmation | Notification to the other side ([ADR 0045](../architecture/adr/0045-notifications-when-a-request-ends.md)) |
+| Adoption confirmed | Notification to both sides ([ADR 0045](../architecture/adr/0045-notifications-when-a-request-ends.md)) |
+| Application removed by an administrator | No notification ([ADR 0045](../architecture/adr/0045-notifications-when-a-request-ends.md)) |
 | Message posted | Notification to the other participant |
+
+The notifications above are in-app; which of them also send an email is US-33's to decide.
 
 ## 6. The Conversation
 

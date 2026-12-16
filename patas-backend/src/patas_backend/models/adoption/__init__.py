@@ -16,6 +16,7 @@ from patas_backend.models.adoption.events import (
     ApplicationRemovedByAdmin,
     ApplicationSubmitted,
     ApplicationWithdrawn,
+    HandoverConfirmed,
 )
 from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.profile_snapshot import ProfileSnapshot
@@ -38,6 +39,7 @@ __all__ = [
     "ApplicationSubmitted",
     "ApplicationUnauthorized",
     "ApplicationWithdrawn",
+    "HandoverConfirmed",
     "HandoverItem",
     "InvalidApplication",
     "InvalidTransition",

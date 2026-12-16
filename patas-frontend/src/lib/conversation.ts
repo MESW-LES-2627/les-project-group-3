@@ -30,6 +30,34 @@ export function isConversationRequest(
   return role === "applicant" && isSentRequest(request);
 }
 
+// US-18, US-41: what the caller can still do about the handover, on the Requests lists
+// and on the request page. Only an accepted request is handed over, and each side
+// confirms once.
+export type HandoverStep =
+  | { kind: "none" }
+  | { kind: "waiting"; waitingFor: "owner" | "adopter" }
+  | { kind: "confirm"; otherSideConfirmed: boolean };
+
+export function handoverStep({
+  role,
+  request,
+}: ConversationRequest): HandoverStep {
+  if (request.status !== "accepted") {
+    return { kind: "none" };
+  }
+  const [mine, theirs] =
+    role === "owner"
+      ? [request.owner_confirmed_at, request.applicant_confirmed_at]
+      : [request.applicant_confirmed_at, request.owner_confirmed_at];
+  if (mine !== null) {
+    return {
+      kind: "waiting",
+      waitingFor: role === "owner" ? "adopter" : "owner",
+    };
+  }
+  return { kind: "confirm", otherSideConfirmed: theirs !== null };
+}
+
 // US-21: the messages of a conversation.
 
 export const MESSAGE_MAX = 2000;

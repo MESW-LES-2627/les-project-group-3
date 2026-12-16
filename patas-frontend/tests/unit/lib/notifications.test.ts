@@ -39,12 +39,21 @@ describe("isNotificationItem", () => {
     ).toBe(true);
   });
 
+  it.each([
+    "request_withdrawn",
+    "request_closed",
+    "request_adopted",
+    "handover_confirmed",
+  ] as const)("accepts the US-40/US-41 kind %s", (kind) => {
+    expect(isNotificationItem(item(kind))).toBe(true);
+  });
+
   it("rejects anything else", () => {
     expect(isNotificationItem(null)).toBe(false);
     expect(isNotificationItem("request_received")).toBe(false);
     const base = item("request_received");
     expect(isNotificationItem({ ...base, animal_name: 3 })).toBe(false);
-    expect(isNotificationItem({ ...base, kind: "request_withdrawn" })).toBe(false);
+    expect(isNotificationItem({ ...base, kind: "report_closed" })).toBe(false);
     expect(isNotificationItem({ ...base, read_at: 0 })).toBe(false);
     const withoutReadAt: Partial<NotificationItem> = item("request_received");
     delete withoutReadAt.read_at;
@@ -68,7 +77,7 @@ describe("parseInbox", () => {
     expect(
       parseInbox({
         unread_count: 2,
-        notifications: [{ ...known, kind: "request_withdrawn" }, known],
+        notifications: [{ ...known, kind: "report_closed" }, known],
       }),
     ).toEqual({ unread_count: 2, notifications: [known] });
   });
@@ -97,6 +106,19 @@ describe("notificationText", () => {
     ["request_accepted", "Bruno (@bruno) accepted your request for Rex."],
     ["request_declined", "Bruno (@bruno) declined your request for Rex."],
     ["message_posted", "New message from Bruno (@bruno) about Rex."],
+    ["request_withdrawn", "Bruno (@bruno) withdrew their request for Rex."],
+    [
+      "request_closed",
+      "Your request for Rex was closed: Rex is no longer available.",
+    ],
+    [
+      "request_adopted",
+      "Rex was adopted: the handover with Bruno (@bruno) is complete.",
+    ],
+    [
+      "handover_confirmed",
+      "Bruno (@bruno) confirmed the handover of Rex. Confirm it too to complete the adoption.",
+    ],
   ] as const)("says what a %s notification is about", (kind, text) => {
     expect(notificationText(item(kind))).toBe(text);
   });
@@ -111,6 +133,18 @@ describe("notificationHref", () => {
 
   it.each(["request_accepted", "message_posted"] as const)(
     "takes a %s notification to the conversation",
+    (kind) => {
+      expect(notificationHref(item(kind))).toBe(`/requests/${REQUEST}`);
+    },
+  );
+
+  it.each([
+    "request_withdrawn",
+    "request_closed",
+    "request_adopted",
+    "handover_confirmed",
+  ] as const)(
+    "takes a %s notification to the request page, where it can be seen or confirmed",
     (kind) => {
       expect(notificationHref(item(kind))).toBe(`/requests/${REQUEST}`);
     },
