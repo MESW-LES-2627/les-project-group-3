@@ -797,5 +797,22 @@
       "diff_pct": 100.0
     },
     "mutation_pct": 70.9
+  },
+  {
+    "date": "2026-12-16T22:35:41Z",
+    "branch": "staging",
+    "commit": "1da3057",
+    "title": "Merge pull request #190 from MESW-LES-2627/feat/us-36-suspend-user",
+    "backend": {
+      "tests": 1346,
+      "branch_pct": 94.6,
+      "diff_pct": 98.0
+    },
+    "frontend": {
+      "tests": 596,
+      "branch_pct": 97.5,
+      "diff_pct": 100.0
+    },
+    "mutation_pct": 70.6
   }
 ]
