@@ -8,3 +8,7 @@ class CannotSuspendAdmin(Exception):
 
 class UserAlreadySuspended(Exception):
     """The user is already suspended."""
+
+
+class AccountSuspended(PermissionError):
+    """The acting user's account has been suspended."""

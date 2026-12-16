@@ -7,6 +7,7 @@ from patas_backend.models.user import (
     InvalidUser,
     User,
     UserAlreadySuspended,
+    UserSuspended,
 )
 
 USER_ID = UUID("0b1f2a3c-4d5e-4f60-8a7b-9c0d1e2f3a4b")
@@ -148,6 +149,8 @@ def test_suspend_marks_regular_user_as_suspended() -> None:
     user.suspend()
 
     assert user.is_suspended is True
+    assert user.pull_events() == [UserSuspended(user_id=USER_ID)]
+    assert user.pull_events() == []
 
 
 def test_suspend_refuses_platform_admin() -> None:
@@ -158,13 +161,16 @@ def test_suspend_refuses_platform_admin() -> None:
         admin.suspend()
 
     assert admin.is_suspended is False
+    assert admin.pull_events() == []
 
 
 def test_suspend_refuses_already_suspended_user() -> None:
     user = User.provision(id=USER_ID, name="Bruno", email="bruno@example.com")
     user.suspend()
+    user.pull_events()
 
     with pytest.raises(UserAlreadySuspended):
         user.suspend()
 
     assert user.is_suspended is True
+    assert user.pull_events() == []
