@@ -8,6 +8,11 @@ const KINDS = [
   "request_accepted",
   "request_declined",
   "message_posted",
+  // US-40 and US-41 (ADR 0045)
+  "request_withdrawn",
+  "request_closed",
+  "request_adopted",
+  "handover_confirmed",
 ] as const;
 
 export type NotificationKind = (typeof KINDS)[number];
@@ -85,18 +90,33 @@ export function notificationText(item: NotificationItem): string {
       return `${other} declined your request for ${animal}.`;
     case "message_posted":
       return `New message from ${other} about ${animal}.`;
+    case "request_withdrawn":
+      return `${other} withdrew their request for ${animal}.`;
+    // Adopted by someone else, unpublished or removed: the same for the applicant.
+    case "request_closed":
+      return `Your request for ${animal} was closed: ${animal} is no longer available.`;
+    // Told to both sides, so it reads the same for the owner and the adopter.
+    case "request_adopted":
+      return `${animal} was adopted: the handover with ${other} is complete.`;
+    case "handover_confirmed":
+      return `${other} confirmed the handover of ${animal}. Confirm it too to complete the adoption.`;
   }
 }
 
 // Where each kind is acted on: the owner answers on the Received tab, the
 // conversation lives on the request page, and the owner's note on a declined request
-// is shown in the Sent list.
+// is shown in the Sent list. A request that ended, and a handover to confirm (US-41),
+// are shown on the request page, which either side can open in any status.
 export function notificationHref(item: NotificationItem): string {
   switch (item.kind) {
     case "request_received":
       return "/requests?view=received";
     case "request_accepted":
     case "message_posted":
+    case "request_withdrawn":
+    case "request_closed":
+    case "request_adopted":
+    case "handover_confirmed":
       return `/requests/${encodeURIComponent(item.application_id)}`;
     case "request_declined":
       return "/requests";

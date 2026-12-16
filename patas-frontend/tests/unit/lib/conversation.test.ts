@@ -8,6 +8,7 @@ import {
   canSend,
   fileProblem,
   formatFileSize,
+  handoverStep,
   isPhotoType,
   hasConversation,
   isChatMessage,
@@ -93,6 +94,61 @@ describe("isConversationRequest", () => {
     expect(isConversationRequest(null)).toBe(false);
     expect(isConversationRequest("r1")).toBe(false);
   });
+});
+
+describe("handoverStep (US-41: confirm from the request page)", () => {
+  const AT = "2026-12-01T10:00:00Z";
+
+  it("offers to confirm an accepted request nobody confirmed yet", () => {
+    expect(handoverStep({ role: "owner", request: received("r2") })).toEqual({
+      kind: "confirm",
+      otherSideConfirmed: false,
+    });
+    expect(handoverStep({ role: "applicant", request: sent("r1") })).toEqual({
+      kind: "confirm",
+      otherSideConfirmed: false,
+    });
+  });
+
+  it("says the other side confirmed, so mine completes the adoption", () => {
+    const owner = { ...received("r2"), applicant_confirmed_at: AT };
+    const applicant = { ...sent("r1"), owner_confirmed_at: AT };
+
+    expect(handoverStep({ role: "owner", request: owner })).toEqual({
+      kind: "confirm",
+      otherSideConfirmed: true,
+    });
+    expect(handoverStep({ role: "applicant", request: applicant })).toEqual({
+      kind: "confirm",
+      otherSideConfirmed: true,
+    });
+  });
+
+  it("waits for the other side once I confirmed", () => {
+    const owner = { ...received("r2"), owner_confirmed_at: AT };
+    const applicant = { ...sent("r1"), applicant_confirmed_at: AT };
+
+    expect(handoverStep({ role: "owner", request: owner })).toEqual({
+      kind: "waiting",
+      waitingFor: "adopter",
+    });
+    expect(handoverStep({ role: "applicant", request: applicant })).toEqual({
+      kind: "waiting",
+      waitingFor: "owner",
+    });
+  });
+
+  it.each(["open", "declined", "withdrawn", "closed", "adopted"])(
+    "has nothing to confirm on a request that is %s",
+    (status) => {
+      expect(
+        handoverStep({ role: "owner", request: { ...received("r2"), status } }),
+      ).toEqual({ kind: "none" });
+      expect(
+        handoverStep({ role: "applicant", request: { ...sent("r1"), status } }),
+      ).toEqual({ kind: "none" });
+    },
+  );
 });
 
 function message(id: string, sent_at: string, body = "Hi"): ChatMessage {

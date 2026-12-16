@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import {
   addLogEntryAction,
+  confirmHandoverAction,
   deleteLogEntryAction,
   editLogEntryAction,
   loadMessagesAction,
@@ -18,6 +19,7 @@ import { AdoptionGuidelines } from "@/components/adoption/adoption-guidelines";
 import { ChatThread } from "@/components/adoption/chat-thread";
 import { ConversationLog } from "@/components/adoption/conversation-log";
 import { HandoverChecklist } from "@/components/adoption/handover-checklist";
+import { HandoverConfirmation } from "@/components/adoption/handover-confirmation";
 import { MarkConversationRead } from "@/components/notifications/mark-conversation-read";
 import { ReportButton } from "@/components/report-button";
 import { SidePanel } from "@/components/adoption/side-panel";
@@ -118,6 +120,12 @@ async function ConversationContent({ params }: Props) {
           </div>
         </div>
         {showsGuidelines(request.status) ? <AdoptionGuidelines /> : null}
+        {/* US-41: the "other side confirmed" notification leads here, so the
+            handover can be confirmed here as on the Requests page. */}
+        <HandoverConfirmation
+          conversation={conversation}
+          action={confirmHandoverAction}
+        />
       </div>
 
       {/* US-42: entering the conversation reads its message notification. Outside the

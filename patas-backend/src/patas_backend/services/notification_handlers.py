@@ -1,8 +1,9 @@
-"""Who is told what (US-32), as in-transaction observers of the domain events: the
-notification commits or rolls back with the change that caused it, and the adoption
-and conversation code do not know notifications exist.
+"""Who is told what (US-32, US-40, US-41), as in-transaction observers of the domain
+events: the notification commits or rolls back with the change that caused it, and
+the adoption and conversation code do not know notifications exist.
 
 The actor is never told about their own action: each handler picks the other side.
+The one exception is an adoption, which both sides are told about (ADR 0045).
 """
 
 from datetime import UTC, datetime
@@ -14,8 +15,12 @@ from patas_backend.models.adoption import (
     AdoptionApplication,
     AdoptionApplicationRepository,
     ApplicationAccepted,
+    ApplicationAdopted,
+    ApplicationClosed,
     ApplicationDeclined,
     ApplicationSubmitted,
+    ApplicationWithdrawn,
+    HandoverConfirmed,
 )
 from patas_backend.models.conversation import MessagePosted
 from patas_backend.models.events import DomainEvent
@@ -107,8 +112,70 @@ async def notify_message_posted(
     )
 
 
+async def notify_request_withdrawn(
+    event: ApplicationWithdrawn, session: AsyncSession
+) -> list[DomainEvent]:
+    # US-40: whether it was still open or already accepted. Only the applicant
+    # withdraws, so the owner is told.
+    application = await _application(session, event.application_id)
+    return await _notify(
+        session,
+        NotificationKind.REQUEST_WITHDRAWN,
+        application.owner_id,
+        application.id,
+    )
+
+
+async def notify_request_closed(
+    event: ApplicationClosed, session: AsyncSession
+) -> list[DomainEvent]:
+    # US-40: the system closes an open request when its animal is adopted by someone
+    # else, unpublished, or removed by an administrator. The applicant never did it.
+    application = await _application(session, event.application_id)
+    return await _notify(
+        session,
+        NotificationKind.REQUEST_CLOSED,
+        application.applicant_id,
+        application.id,
+    )
+
+
+async def notify_request_adopted(
+    event: ApplicationAdopted, session: AsyncSession
+) -> list[DomainEvent]:
+    # US-40: both sides, the one who confirmed last included (ADR 0045, decision 2).
+    application = await _application(session, event.application_id)
+    told: list[DomainEvent] = []
+    for recipient_id in (application.owner_id, application.applicant_id):
+        told += await _notify(
+            session, NotificationKind.REQUEST_ADOPTED, recipient_id, application.id
+        )
+    return told
+
+
+async def notify_handover_confirmed(
+    event: HandoverConfirmed, session: AsyncSession
+) -> list[DomainEvent]:
+    # US-41: only the first confirmation has this event, so the other side is asked
+    # to confirm too.
+    application = await _application(session, event.application_id)
+    return await _notify(
+        session,
+        NotificationKind.HANDOVER_CONFIRMED,
+        application.other_side(event.confirmed_by),
+        application.id,
+    )
+
+
 def register_notification_handlers(dispatcher: EventDispatcher) -> None:
     dispatcher.register(ApplicationSubmitted, notify_request_received)
     dispatcher.register(ApplicationAccepted, notify_request_accepted)
     dispatcher.register(ApplicationDeclined, notify_request_declined)
     dispatcher.register(MessagePosted, notify_message_posted)
+    # US-40. An administrator's removal of one request (ApplicationRemovedByAdmin)
+    # tells nobody here: the outcome of moderation is US-44's.
+    dispatcher.register(ApplicationWithdrawn, notify_request_withdrawn)
+    dispatcher.register(ApplicationClosed, notify_request_closed)
+    dispatcher.register(ApplicationAdopted, notify_request_adopted)
+    # US-41
+    dispatcher.register(HandoverConfirmed, notify_handover_confirmed)

@@ -10,6 +10,7 @@ from patas_backend.models.adoption.events import (
     ApplicationDeclined,
     ApplicationRemovedByAdmin,
     ApplicationWithdrawn,
+    HandoverConfirmed,
 )
 from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.status import ApplicationStatus
@@ -263,6 +264,15 @@ class AcceptedState(_ActiveState):
             app._become(
                 S.ADOPTED,
                 ApplicationAdopted(application_id=app.id, animal_id=app.animal_id),
+            )
+        else:
+            # US-41: only the first confirmation; the second one adopts instead.
+            app._record(
+                HandoverConfirmed(
+                    application_id=app.id,
+                    animal_id=app.animal_id,
+                    confirmed_by=app.owner_id if by_owner else app.applicant_id,
+                )
             )
 
 
