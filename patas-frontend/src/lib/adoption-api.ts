@@ -34,6 +34,7 @@ import {
   type ConversationRequestResult,
 } from "@/lib/conversation";
 import { bearerToken } from "@/lib/matchmaker-api";
+import { isTimelineEntry, type TimelineResult } from "@/lib/timeline";
 
 export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -417,4 +418,37 @@ export async function answerRequest(
     return answerProblem("invalid-note");
   }
   return answerProblem("unavailable");
+}
+
+// US-26: chronological timeline of one request. Someone else's request answers
+// 404 like one that does not exist.
+export async function getApplicationTimeline(
+  applicationId: string,
+): Promise<TimelineResult> {
+  if (!UUID_PATTERN.test(applicationId)) {
+    return { kind: "not-found" };
+  }
+  const token = await bearerToken();
+
+  try {
+    const response = await fetch(
+      `${backendUrl()}/applications/${encodeURIComponent(applicationId)}/timeline`,
+      {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    if (response.status === 404) {
+      return { kind: "not-found" };
+    }
+    if (!response.ok) {
+      return { kind: "unavailable" };
+    }
+    const payload: unknown = await response.json();
+    return Array.isArray(payload) && payload.every(isTimelineEntry)
+      ? { kind: "ok", entries: payload }
+      : { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
 }
