@@ -14,6 +14,7 @@ import { getActiveReportTargets } from "@/lib/reports-api";
 import {
   answerRequestAction,
   confirmHandoverAction,
+  loadTimelineAction,
   withdrawRequestAction,
 } from "./actions";
 
@@ -59,6 +60,7 @@ async function RequestsContent({ searchParams }: Props) {
             requests={mine.requests}
             answer={answerRequestAction}
             confirmHandover={confirmHandoverAction}
+            loadTimeline={loadTimelineAction}
             report={submitReportAction}
             activeReportTargets={activeReportTargets}
           />
@@ -90,6 +92,7 @@ async function RequestsContent({ searchParams }: Props) {
           requests={mine.requests}
           withdraw={withdrawRequestAction}
           confirmHandover={confirmHandoverAction}
+          loadTimeline={loadTimelineAction}
         />
       </section>
     </>

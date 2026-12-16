@@ -18,8 +18,10 @@ import {
 } from "@/lib/adoption-status";
 
 import { AnimalPhoto } from "@/components/animal/animal-photo";
+import type { LoadTimelineAction } from "@/lib/timeline";
 import { HandoverConfirmation } from "./handover-confirmation";
 import { OpenConversationLink } from "./open-conversation-link";
+import { RequestTimeline } from "./request-timeline";
 import { WithdrawButton } from "./withdraw-button";
 
 const FILTERS: (ApplicationStatus | null)[] = [null, ...APPLICATION_STATUS];
@@ -33,12 +35,14 @@ type SentRequestListProps = {
   requests: SentRequest[];
   withdraw: WithdrawAction;
   confirmHandover: ConfirmHandoverAction;
+  loadTimeline: LoadTimelineAction;
 };
 
 export function SentRequestList({
   requests,
   withdraw,
   confirmHandover,
+  loadTimeline,
 }: SentRequestListProps) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -191,6 +195,12 @@ export function SentRequestList({
                   />
                 </div>
               ) : null}
+
+              <RequestTimeline
+                applicationId={request.id}
+                refreshKey={`${request.status}:${request.owner_confirmed_at ?? ""}:${request.applicant_confirmed_at ?? ""}`}
+                loadTimeline={loadTimeline}
+              />
             </li>
           ))}
         </ul>

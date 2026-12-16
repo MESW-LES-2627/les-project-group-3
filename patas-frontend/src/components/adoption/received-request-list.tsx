@@ -7,6 +7,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { AnswerPanel } from "@/components/adoption/answer-panel";
 import { HandoverConfirmation } from "@/components/adoption/handover-confirmation";
 import { OpenConversationLink } from "@/components/adoption/open-conversation-link";
+import { RequestTimeline } from "@/components/adoption/request-timeline";
 import { ReportButton } from "@/components/report-button";
 import { AnimalPhoto } from "@/components/animal/animal-photo";
 import {
@@ -33,6 +34,7 @@ import {
   TIME_AWAY_OPTIONS,
 } from "@/lib/matchmaker-profile";
 import { personInitials } from "@/lib/profile";
+import type { LoadTimelineAction } from "@/lib/timeline";
 import { personLabel } from "@/lib/username";
 
 const FILTERS: (ApplicationStatus | null)[] = [null, ...APPLICATION_STATUS];
@@ -45,6 +47,7 @@ type ReceivedRequestListProps = {
   requests: ReceivedRequest[];
   answer: AnswerAction;
   confirmHandover: ConfirmHandoverAction;
+  loadTimeline: LoadTimelineAction;
   report: ReportAction;
   activeReportTargets: ReportTarget[];
 };
@@ -73,6 +76,7 @@ export function ReceivedRequestList({
   requests,
   answer,
   confirmHandover,
+  loadTimeline,
   report,
   activeReportTargets,
 }: ReceivedRequestListProps) {
@@ -311,6 +315,12 @@ export function ReceivedRequestList({
                   />
                 </div>
               ) : null}
+
+              <RequestTimeline
+                applicationId={request.id}
+                refreshKey={`${request.status}:${request.owner_confirmed_at ?? ""}:${request.applicant_confirmed_at ?? ""}`}
+                loadTimeline={loadTimeline}
+              />
             </li>
           ))}
         </ul>
