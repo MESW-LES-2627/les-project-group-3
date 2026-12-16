@@ -29,6 +29,7 @@ from patas_backend.models.adoption.timeline import (
     TimelineEntry,
     TimelineEntryKind,
 )
+from patas_backend.models.adoption.timeline_repository import TimelineRepository
 
 __all__ = [
     "AdoptionApplication",
@@ -56,4 +57,5 @@ __all__ = [
     "TimelineActorRole",
     "TimelineEntry",
     "TimelineEntryKind",
+    "TimelineRepository",
 ]

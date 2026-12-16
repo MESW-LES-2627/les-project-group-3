@@ -8,7 +8,7 @@ Running it again is safe: a row is identified by its animal, applicant and statu
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -18,6 +18,10 @@ from patas_backend.models.adoption import (
     AdoptionApplicationRepository,
     ApplicationStatus,
     ProfileSnapshot,
+    TimelineActorRole,
+    TimelineEntry,
+    TimelineEntryKind,
+    TimelineRepository,
 )
 from patas_backend.models.animal import Animal, AnimalRepository
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
@@ -129,6 +133,7 @@ async def seed_applications(session_factory: async_sessionmaker[AsyncSession]) -
         ]
         profiles = await _ensure_profiles(session, people)
         applications = AdoptionApplicationRepository(session)
+        timeline = TimelineRepository(session)
 
         created = 0
         for request, animal, applicant_id in resolved:
@@ -137,9 +142,10 @@ async def seed_applications(session_factory: async_sessionmaker[AsyncSession]) -
             )
             if await applications.get_by_id(application_id) is not None:
                 continue
-            await applications.add(
-                _build(application_id, request, animal, applicant_id, profiles)
-            )
+            app = _build(application_id, request, animal, applicant_id, profiles)
+            await applications.add(app)
+            for entry in _build_timeline(app, request):
+                await timeline.add(entry)
             await _settle_animal(session, animal.id, request.status)
             created += 1
         return created
@@ -217,3 +223,83 @@ async def _settle_animal(
     if status is S.ADOPTED:
         animal.mark_adopted()
     await repository.update(animal)
+
+
+def _build_timeline(
+    app: AdoptionApplication, request: _Request
+) -> list[TimelineEntry]:
+    """Build chronological timeline entries matching a seeded request's history."""
+    base = datetime.now(UTC) - timedelta(days=3)
+    entries = [
+        TimelineEntry.record(
+            application_id=app.id,
+            kind=TimelineEntryKind.REQUEST_SENT,
+            actor_role=TimelineActorRole.APPLICANT,
+            note=request.note,
+            at=base,
+        )
+    ]
+    if request.status is S.ACCEPTED:
+        entries.append(
+            TimelineEntry.record(
+                application_id=app.id,
+                kind=TimelineEntryKind.REQUEST_ACCEPTED,
+                actor_role=TimelineActorRole.OWNER,
+                note=request.owner_note,
+                at=base + timedelta(hours=6),
+            )
+        )
+    elif request.status is S.DECLINED:
+        entries.append(
+            TimelineEntry.record(
+                application_id=app.id,
+                kind=TimelineEntryKind.REQUEST_DECLINED,
+                actor_role=TimelineActorRole.OWNER,
+                note=request.owner_note,
+                at=base + timedelta(hours=6),
+            )
+        )
+    elif request.status is S.WITHDRAWN:
+        entries.append(
+            TimelineEntry.record(
+                application_id=app.id,
+                kind=TimelineEntryKind.REQUEST_WITHDRAWN,
+                actor_role=TimelineActorRole.APPLICANT,
+                at=base + timedelta(hours=6),
+            )
+        )
+    elif request.status is S.CLOSED:
+        entries.append(
+            TimelineEntry.record(
+                application_id=app.id,
+                kind=TimelineEntryKind.REQUEST_CLOSED,
+                actor_role=TimelineActorRole.SYSTEM,
+                note="Listing was unpublished by the owner",
+                at=base + timedelta(hours=6),
+            )
+        )
+    elif request.status is S.ADOPTED:
+        entries.extend(
+            [
+                TimelineEntry.record(
+                    application_id=app.id,
+                    kind=TimelineEntryKind.REQUEST_ACCEPTED,
+                    actor_role=TimelineActorRole.OWNER,
+                    note=request.owner_note,
+                    at=base + timedelta(hours=6),
+                ),
+                TimelineEntry.record(
+                    application_id=app.id,
+                    kind=TimelineEntryKind.HANDOVER_CONFIRMED,
+                    actor_role=TimelineActorRole.APPLICANT,
+                    at=base + timedelta(days=1),
+                ),
+                TimelineEntry.record(
+                    application_id=app.id,
+                    kind=TimelineEntryKind.REQUEST_ADOPTED,
+                    actor_role=TimelineActorRole.OWNER,
+                    at=base + timedelta(days=1, hours=2),
+                ),
+            ]
+        )
+    return entries
