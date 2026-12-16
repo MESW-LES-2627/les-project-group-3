@@ -578,3 +578,12 @@ def test_an_unpublished_animal_is_not_open_to_requests() -> None:
 
     with pytest.raises(AnimalNotAvailable):
         animal.ensure_open_to_requests()
+
+
+def test_an_animal_of_a_suspended_owner_is_hidden_and_not_open_to_requests() -> None:
+    animal = _publish()
+    animal.owner_is_suspended = True
+
+    assert animal.is_published is False
+    with pytest.raises(AnimalNotAvailable):
+        animal.ensure_open_to_requests()

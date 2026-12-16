@@ -20,7 +20,7 @@ from patas_backend.models.report import (
     Report,
     UserReportCounts,
 )
-from patas_backend.models.user import User
+from patas_backend.models.user import CannotSuspendAdmin, User, UserAlreadySuspended
 from patas_backend.services.file_store import FilesUnavailable
 from patas_backend.services.reports import ReportService
 
@@ -201,6 +201,11 @@ class UserReportCountsResponse(BaseModel):
             resolved=counts.resolved,
             dismissed=counts.dismissed,
         )
+
+
+class UserSuspensionResponse(BaseModel):
+    user_id: UUID
+    is_suspended: bool
 
 
 def get_report_service(request: Request) -> ReportService:
@@ -509,6 +514,24 @@ async def get_user_report_counts(
     if counts is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     return UserReportCountsResponse.from_counts(user_id, counts)
+
+
+@router.post(
+    "/admin/users/{user_id}/suspend",
+    response_model=UserSuspensionResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def suspend_user(
+    user_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> UserSuspensionResponse:
+    try:
+        user = await service.suspend_user(user_id)
+    except (CannotSuspendAdmin, UserAlreadySuspended) as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    return UserSuspensionResponse(user_id=user.id, is_suspended=user.is_suspended)
 
 
 def _admin_inline(name: str) -> str:

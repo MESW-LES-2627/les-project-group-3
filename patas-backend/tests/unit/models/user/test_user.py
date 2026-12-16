@@ -2,7 +2,13 @@ from uuid import UUID
 
 import pytest
 
-from patas_backend.models.user import InvalidUser, User
+from patas_backend.models.user import (
+    CannotSuspendAdmin,
+    InvalidUser,
+    User,
+    UserAlreadySuspended,
+    UserSuspended,
+)
 
 USER_ID = UUID("0b1f2a3c-4d5e-4f60-8a7b-9c0d1e2f3a4b")
 
@@ -129,3 +135,42 @@ def test_change_photo_url_trims_and_clears_when_blank_or_none() -> None:
     user.change_photo_url("https://pub.r2.dev/users/1/b.png")
     user.change_photo_url(None)
     assert user.photo_url is None
+
+
+def test_provisioned_user_is_not_suspended() -> None:
+    user = User.provision(id=USER_ID, name="Bruno", email="bruno@example.com")
+
+    assert user.is_suspended is False
+
+
+def test_suspend_marks_regular_user_as_suspended() -> None:
+    user = User.provision(id=USER_ID, name="Bruno", email="bruno@example.com")
+
+    user.suspend()
+
+    assert user.is_suspended is True
+    assert user.pull_events() == [UserSuspended(user_id=USER_ID)]
+    assert user.pull_events() == []
+
+
+def test_suspend_refuses_platform_admin() -> None:
+    admin = User.provision(id=USER_ID, name="Admin", email="admin@example.com")
+    admin.grant_platform_admin()
+
+    with pytest.raises(CannotSuspendAdmin):
+        admin.suspend()
+
+    assert admin.is_suspended is False
+    assert admin.pull_events() == []
+
+
+def test_suspend_refuses_already_suspended_user() -> None:
+    user = User.provision(id=USER_ID, name="Bruno", email="bruno@example.com")
+    user.suspend()
+    user.pull_events()
+
+    with pytest.raises(UserAlreadySuspended):
+        user.suspend()
+
+    assert user.is_suspended is True
+    assert user.pull_events() == []

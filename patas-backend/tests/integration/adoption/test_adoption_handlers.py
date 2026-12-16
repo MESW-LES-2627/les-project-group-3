@@ -44,9 +44,12 @@ async def test_accepting_reserves_the_animal(
     assert (await load(session_factory, application.id)).status is S.ACCEPTED
 
 
-@pytest.mark.parametrize(("action", "who"), [("decline", "ana"), ("withdraw", "bruno")])
+@pytest.mark.parametrize(
+    ("action", "who"),
+    [("decline", "ana"), ("withdraw", "bruno"), ("close", None)],
+)
 async def test_ending_an_accepted_application_releases_the_animal(
-    session_factory: Factory, world: World, action: str, who: str
+    session_factory: Factory, world: World, action: str, who: str | None
 ) -> None:
     application = new_application(world, applicant=world.bruno, status=S.ACCEPTED)
     await save(session_factory, application)
@@ -56,16 +59,23 @@ async def test_ending_an_accepted_application_releases_the_animal(
         session_factory,
         adoption_dispatcher(),
         application.id,
-        lambda a: getattr(a, action)(getattr(world, who)),
+        lambda a: (
+            getattr(a, action)()
+            if who is None
+            else getattr(a, action)(getattr(world, who))
+        ),
     )
 
     animal = await load_animal(session_factory, world.rex)
     assert animal.adoption_status is AdoptionStatus.AVAILABLE
 
 
-@pytest.mark.parametrize(("action", "who"), [("decline", "ana"), ("withdraw", "bruno")])
+@pytest.mark.parametrize(
+    ("action", "who"),
+    [("decline", "ana"), ("withdraw", "bruno"), ("close", None)],
+)
 async def test_ending_an_open_application_leaves_the_animal_alone(
-    session_factory: Factory, world: World, action: str, who: str
+    session_factory: Factory, world: World, action: str, who: str | None
 ) -> None:
     application = new_application(world, applicant=world.bruno)
     await save(session_factory, application)
@@ -74,7 +84,11 @@ async def test_ending_an_open_application_leaves_the_animal_alone(
         session_factory,
         adoption_dispatcher(),
         application.id,
-        lambda a: getattr(a, action)(getattr(world, who)),
+        lambda a: (
+            getattr(a, action)()
+            if who is None
+            else getattr(a, action)(getattr(world, who))
+        ),
     )
 
     animal = await load_animal(session_factory, world.rex)

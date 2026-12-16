@@ -21,7 +21,7 @@ from patas_backend.models.notification import (
     NotificationRepository,
     NotificationView,
 )
-from patas_backend.models.user import UserRepository
+from patas_backend.models.user import UserRepository, UserSuspended
 from patas_backend.services.email import EmailMessage
 from patas_backend.services.email_queue import EmailQueue
 from patas_backend.services.events import EventDispatcher
@@ -175,6 +175,32 @@ def email_for(
     return email_class(view, to=to, site_url=site_url)
 
 
+class AccountSuspendedEmail:
+    """Email informing a user that their Patas account has been suspended (US-36)."""
+
+    def __init__(self, *, to: str, name: str) -> None:
+        self._to = to
+        self._name = name
+
+    def message(self) -> EmailMessage:
+        subject = "Your Patas account has been suspended"
+        greeting = f"Hi {self._name},"
+        body = (
+            "Your Patas account has been suspended by a platform administrator "
+            "because it violated the platform rules. You can no longer sign in or "
+            "use the platform, your listings have been hidden, and your active "
+            "adoption requests have been closed."
+        )
+        footer = "You're getting this because you have an account on Patas."
+        text = f"{greeting}\n\n{body}\n\n{footer}\n"
+        html = (
+            f"<p>{escape(greeting)}</p>"
+            f"<p>{escape(body)}</p>"
+            f'<p style="color:#6b7280;font-size:12px">{escape(footer)}</p>'
+        )
+        return EmailMessage(to=self._to, subject=subject, text=text, html=html)
+
+
 class NotificationEmailer:
     """Emails the recipient of each new notification (US-33).
 
@@ -208,8 +234,18 @@ class NotificationEmailer:
         if email is not None:
             await self._queue.put(email.message())
 
+    async def user_suspended(self, event: UserSuspended) -> None:
+        async with self._session_factory() as session:
+            user = await UserRepository(session).get(event.user_id)
+        if user is None:
+            return
+        await self._queue.put(
+            AccountSuspendedEmail(to=user.email, name=user.name).message()
+        )
+
 
 def register_email_handlers(
     dispatcher: EventDispatcher, emailer: NotificationEmailer
 ) -> None:
     dispatcher.register_after_commit(NotificationAdded, emailer.notification_added)
+    dispatcher.register_after_commit(UserSuspended, emailer.user_suspended)

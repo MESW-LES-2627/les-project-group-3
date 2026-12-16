@@ -401,4 +401,51 @@ describe("ReportReview list and detail", () => {
       ),
     ).toContain("No messages in this conversation.");
   });
+
+  it("renders a Suspend user action across all three tabs and a status tooltip", () => {
+    const listingMarkup = markup(
+      createElement(ReportReview, {
+        tab: "listings",
+        listings: [listing],
+        selectedListing: {
+          ...listing,
+          reported_user: reportedUser,
+          special_care_notes: null,
+          other_details: null,
+          photo_urls: [],
+        },
+        reportedUserCounts,
+      }),
+    );
+    expect(listingMarkup).toContain("Suspend user");
+    expect(listingMarkup).toContain('role="tooltip"');
+    expect(listingMarkup).toContain("Resolved");
+    expect(listingMarkup).toContain("Dismissed");
+
+    const requestMarkup = markup(
+      createElement(ReportReview, {
+        tab: "requests",
+        requests: [request],
+        selectedRequest: request,
+        reportedUserCounts,
+      }),
+    );
+    expect(requestMarkup).toContain("Suspend user");
+    expect(requestMarkup).toContain('role="tooltip"');
+
+    const messageMarkup = markup(
+      createElement(ReportReview, {
+        tab: "messages",
+        messages: [messageReport],
+        selectedMessage: {
+          ...messageReport,
+          reported_user: reportedUser,
+          messages,
+        },
+        reportedUserCounts,
+      }),
+    );
+    expect(messageMarkup).toContain("Suspend user");
+    expect(messageMarkup).toContain('role="tooltip"');
+  });
 });
