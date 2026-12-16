@@ -225,9 +225,7 @@ async def _settle_animal(
     await repository.update(animal)
 
 
-def _build_timeline(
-    app: AdoptionApplication, request: _Request
-) -> list[TimelineEntry]:
+def _build_timeline(app: AdoptionApplication, request: _Request) -> list[TimelineEntry]:
     """Build chronological timeline entries matching a seeded request's history."""
     base = datetime.now(UTC) - timedelta(days=3)
     entries = [

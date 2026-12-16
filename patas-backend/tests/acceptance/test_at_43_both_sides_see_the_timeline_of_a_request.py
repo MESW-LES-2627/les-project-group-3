@@ -200,12 +200,16 @@ async def test_at_43_open_request_closed_by_other_adoption_shows_reason(
 
     bruno_app = (
         await client.post(
-            f"/animals/{rex.id}/applications", json={"note": "Bruno asks"}, headers=bruno
+            f"/animals/{rex.id}/applications",
+            json={"note": "Bruno asks"},
+            headers=bruno,
         )
     ).json()["id"]
     carla_app = (
         await client.post(
-            f"/animals/{rex.id}/applications", json={"note": "Carla asks"}, headers=carla
+            f"/animals/{rex.id}/applications",
+            json={"note": "Carla asks"},
+            headers=carla,
         )
     ).json()["id"]
 
@@ -231,7 +235,9 @@ async def test_at_43_open_request_closed_by_unpublish_shows_reason(
 
     carla_app = (
         await client.post(
-            f"/animals/{rex.id}/applications", json={"note": "Carla asks"}, headers=carla
+            f"/animals/{rex.id}/applications",
+            json={"note": "Carla asks"},
+            headers=carla,
         )
     ).json()["id"]
 
