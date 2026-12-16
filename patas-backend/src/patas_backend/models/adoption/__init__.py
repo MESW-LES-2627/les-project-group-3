@@ -25,6 +25,9 @@ from patas_backend.models.adoption.repository import AdoptionApplicationReposito
 from patas_backend.models.adoption.sent_request import SentRequest
 from patas_backend.models.adoption.status import ApplicationStatus
 from patas_backend.models.adoption.timeline import (
+    CLOSE_REASON_ADMIN_REMOVED,
+    CLOSE_REASON_ADOPTED,
+    CLOSE_REASON_UNPUBLISHED,
     TimelineActorRole,
     TimelineEntry,
     TimelineEntryKind,
@@ -54,6 +57,9 @@ __all__ = [
     "ProfileSnapshot",
     "ReceivedRequest",
     "SentRequest",
+    "CLOSE_REASON_ADMIN_REMOVED",
+    "CLOSE_REASON_ADOPTED",
+    "CLOSE_REASON_UNPUBLISHED",
     "TimelineActorRole",
     "TimelineEntry",
     "TimelineEntryKind",

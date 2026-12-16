@@ -73,6 +73,7 @@ do_not_mutate = [
     "src/patas_backend/demo_catalog.py",
     "*/__init__.py",
     "*/repository.py",
+    "*/*_repository.py",
 ]
 pytest_add_cli_args_test_selection = ["tests/unit/"]
 also_copy = ["tests", "alembic.ini", "alembic"]

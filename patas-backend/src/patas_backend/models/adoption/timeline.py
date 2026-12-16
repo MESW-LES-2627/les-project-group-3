@@ -22,6 +22,11 @@ class TimelineActorRole(StrEnum):
     ADMIN = "admin"
 
 
+CLOSE_REASON_ADOPTED = "Animal was adopted by someone else"
+CLOSE_REASON_UNPUBLISHED = "Listing was unpublished by the owner"
+CLOSE_REASON_ADMIN_REMOVED = "Listing was removed by an administrator"
+
+
 @dataclass(frozen=True)
 class TimelineEntry:
     """One append-only event in the history of an adoption request (US-26)."""

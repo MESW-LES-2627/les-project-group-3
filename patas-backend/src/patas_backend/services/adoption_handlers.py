@@ -10,6 +10,9 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from patas_backend.models.adoption import (
+    CLOSE_REASON_ADMIN_REMOVED,
+    CLOSE_REASON_ADOPTED,
+    CLOSE_REASON_UNPUBLISHED,
     AdoptionApplicationRepository,
     ApplicationAccepted,
     ApplicationAdopted,
@@ -76,7 +79,7 @@ async def adopt_animal(
     animal.mark_adopted()
     await AnimalRepository(session).update(animal)
     return await _close_open_applications(
-        session, event.animal_id, reason="Animal was adopted by someone else"
+        session, event.animal_id, reason=CLOSE_REASON_ADOPTED
     )
 
 
@@ -84,9 +87,9 @@ async def close_open_applications(
     event: AnimalUnpublished | AnimalRemovedByAdmin, session: AsyncSession
 ) -> list[DomainEvent]:
     reason = (
-        "Listing was removed by an administrator"
+        CLOSE_REASON_ADMIN_REMOVED
         if isinstance(event, AnimalRemovedByAdmin)
-        else "Listing was unpublished by the owner"
+        else CLOSE_REASON_UNPUBLISHED
     )
     return await _close_open_applications(session, event.animal_id, reason=reason)
 

@@ -125,15 +125,14 @@ async def record_handover_confirmed(
 async def record_request_adopted(
     event: ApplicationAdopted, session: AsyncSession
 ) -> list[DomainEvent]:
-    # The use case dispatches before saving, so whichever side had not yet
-    # confirmed in the database is the side completing the adoption now.
-    application = await _application(session, event.application_id)
-    if application.owner_confirmed_at is None:
-        actor_role: TimelineActorRole | None = TimelineActorRole.OWNER
-    elif application.applicant_confirmed_at is None:
-        actor_role = TimelineActorRole.APPLICANT
-    else:
-        actor_role = None
+    actor_role: TimelineActorRole | None = None
+    if event.confirmed_by is not None:
+        application = await _application(session, event.application_id)
+        actor_role = (
+            TimelineActorRole.OWNER
+            if event.confirmed_by == application.owner_id
+            else TimelineActorRole.APPLICANT
+        )
     return await _record(
         session,
         application_id=event.application_id,

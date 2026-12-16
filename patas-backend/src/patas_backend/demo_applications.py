@@ -14,6 +14,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from patas_backend.models.adoption import (
+    CLOSE_REASON_UNPUBLISHED,
     AdoptionApplication,
     AdoptionApplicationRepository,
     ApplicationStatus,
@@ -272,7 +273,7 @@ def _build_timeline(app: AdoptionApplication, request: _Request) -> list[Timelin
                 application_id=app.id,
                 kind=TimelineEntryKind.REQUEST_CLOSED,
                 actor_role=TimelineActorRole.SYSTEM,
-                note="Listing was unpublished by the owner",
+                note=CLOSE_REASON_UNPUBLISHED,
                 at=base + timedelta(hours=6),
             )
         )

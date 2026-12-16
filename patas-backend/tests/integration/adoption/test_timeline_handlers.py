@@ -173,7 +173,7 @@ async def test_closing_on_unpublish_records_reason(
     ]
 
 
-async def test_admin_listing_and_request_removal_record_timeline_reasons(
+async def test_admin_request_removal_records_timeline_reason(
     session_factory: Factory, world: World
 ) -> None:
     carla_app = await persist_application(
@@ -194,4 +194,28 @@ async def test_admin_listing_and_request_removal_record_timeline_reasons(
     entries = await _entries(session_factory, carla_app.id)
     assert [(e.kind, e.actor_role, e.note) for e in entries] == [
         (K.REQUEST_CLOSED, R.ADMIN, "Violates community guidelines")
+    ]
+
+
+async def test_admin_listing_removal_closes_open_requests_with_reason(
+    session_factory: Factory, world: World
+) -> None:
+    carla_app = await persist_application(
+        session_factory, world, applicant=world.carla, status=S.OPEN
+    )
+    reports = ReportService(session_factory, _dispatcher())
+    report = await reports.submit(
+        Report.file(
+            reporter_id=world.carla,
+            reason="Fake listing",
+            reported_animal_id=world.rex,
+        )
+    )
+    assert report is not None
+
+    await reports.remove_reported_listing(report.id, "Not a real listing")
+
+    entries = await _entries(session_factory, carla_app.id)
+    assert [(e.kind, e.actor_role, e.note) for e in entries] == [
+        (K.REQUEST_CLOSED, R.SYSTEM, "Listing was removed by an administrator")
     ]

@@ -42,7 +42,7 @@ class HandoverConfirmed(ApplicationEvent):
 
 @dataclass(frozen=True)
 class ApplicationAdopted(ApplicationEvent):
-    pass
+    confirmed_by: UUID | None = None
 
 
 @dataclass(frozen=True)

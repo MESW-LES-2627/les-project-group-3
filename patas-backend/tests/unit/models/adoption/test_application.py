@@ -438,7 +438,9 @@ def test_the_second_confirmation_adopts_in_either_order(
     assert application.owner_confirmed_at is not None
     assert application.applicant_confirmed_at is not None
     # The second one only adopts: no "the other side confirmed" for the first side
-    expected = ApplicationAdopted(application_id=application.id, animal_id=ANIMAL)
+    expected = ApplicationAdopted(
+        application_id=application.id, animal_id=ANIMAL, confirmed_by=second
+    )
     assert application.pull_events() == [expected]
 
 
