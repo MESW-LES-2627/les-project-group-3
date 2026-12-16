@@ -13,18 +13,19 @@ class ApplicationEvent(DomainEvent):
 # A new request, for the owner to answer.
 @dataclass(frozen=True)
 class ApplicationSubmitted(ApplicationEvent):
-    pass
+    note: str | None = None
 
 
 @dataclass(frozen=True)
 class ApplicationAccepted(ApplicationEvent):
-    pass
+    note: str | None = None
 
 
 @dataclass(frozen=True)
 class ApplicationDeclined(ApplicationEvent):
     # An accepted application had reserved the animal, so declining it frees it.
     was_accepted: bool
+    note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -41,16 +42,18 @@ class HandoverConfirmed(ApplicationEvent):
 
 @dataclass(frozen=True)
 class ApplicationAdopted(ApplicationEvent):
-    pass
+    confirmed_by: UUID | None = None
 
 
 @dataclass(frozen=True)
 class ApplicationClosed(ApplicationEvent):
     # An accepted application had reserved the animal, so closing it frees it.
     was_accepted: bool = False
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
 class ApplicationRemovedByAdmin(ApplicationEvent):
     # An accepted application had reserved the animal, so removing it frees it.
     was_accepted: bool
+    reason: str | None = None

@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from patas_backend.models.adoption import (
+    CLOSE_REASON_SUSPENDED,
     AdoptionApplication,
     AdoptionApplicationRepository,
 )
@@ -247,7 +248,7 @@ class ReportService:
             for application in await applications.list_active_involving_user_for_update(
                 user.id
             ):
-                application.close()
+                application.close(reason=CLOSE_REASON_SUSPENDED)
                 await applications.update(application)
                 pending_events.extend(application.pull_events())
 

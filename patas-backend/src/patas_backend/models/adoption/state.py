@@ -62,7 +62,7 @@ class ApplicationState:
     ) -> None:
         self._refuse("changed in its handover checklist")
 
-    def close(self, app: "AdoptionApplication") -> None:
+    def close(self, app: "AdoptionApplication", reason: str | None = None) -> None:
         self._refuse("closed")
 
     def remove_by_admin(self, app: "AdoptionApplication", reason: str) -> None:
@@ -73,6 +73,7 @@ class ApplicationState:
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=False,
+                reason=reason,
             )
         )
 
@@ -130,6 +131,7 @@ class _ActiveState(ApplicationState):
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=self.status is S.ACCEPTED,
+                note=note,
             ),
         )
 
@@ -143,13 +145,14 @@ class _ActiveState(ApplicationState):
             ),
         )
 
-    def close(self, app: "AdoptionApplication") -> None:
+    def close(self, app: "AdoptionApplication", reason: str | None = None) -> None:
         app._become(
             S.CLOSED,
             ApplicationClosed(
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=self.status is S.ACCEPTED,
+                reason=reason,
             ),
         )
 
@@ -162,6 +165,7 @@ class _ActiveState(ApplicationState):
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=self.status is S.ACCEPTED,
+                reason=reason,
             ),
         )
 
@@ -176,7 +180,11 @@ class OpenState(_ActiveState):
         app.accepted_at = at
         app._become(
             S.ACCEPTED,
-            ApplicationAccepted(application_id=app.id, animal_id=app.animal_id),
+            ApplicationAccepted(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                note=note,
+            ),
         )
 
 
@@ -267,7 +275,11 @@ class AcceptedState(_ActiveState):
         ):
             app._become(
                 S.ADOPTED,
-                ApplicationAdopted(application_id=app.id, animal_id=app.animal_id),
+                ApplicationAdopted(
+                    application_id=app.id,
+                    animal_id=app.animal_id,
+                    confirmed_by=app.owner_id if by_owner else app.applicant_id,
+                ),
             )
         else:
             # US-41: only the first confirmation; the second one adopts instead.

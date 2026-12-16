@@ -5,7 +5,7 @@
 | **Status** | Accepted |
 | **Date** | 2026-12-16 |
 | **Scope** | Admin user suspension (US-36, AT-32) |
-| **Related** | [0001-authentication](0001-authentication.md), [0031-granting-platform-admin](0031-granting-platform-admin.md), [0038-admin-listing-removal](0038-admin-listing-removal.md), [0042-admin-request-and-conversation-moderation](0042-admin-request-and-conversation-moderation.md), [0042-admin-user-report-counts](0042-admin-user-report-counts.md), [0045-notifications-when-a-request-ends](0045-notifications-when-a-request-ends.md) |
+| **Related** | [0001-authentication](0001-authentication.md), [0031-granting-platform-admin](0031-granting-platform-admin.md), [0038-admin-listing-removal](0038-admin-listing-removal.md), [0042-admin-request-and-conversation-moderation](0042-admin-request-and-conversation-moderation.md), [0042-admin-user-report-counts](0042-admin-user-report-counts.md), [0045-notifications-when-a-request-ends](0045-notifications-when-a-request-ends.md), [0047-request-timeline](0047-request-timeline.md) |
 
 ## Context
 
@@ -29,6 +29,7 @@ Platform administrators reviewing pending listing, request, and conversation rep
      - If the suspended user is the **applicant** of an accepted request, the request becomes `closed` and the owner's animal is automatically released back to `available` instead of staying stuck as `reserved`.
      - If the suspended user is the **owner** of an accepted request, the request becomes `closed` (ending the conversation so the applicant is not left messaging a suspended account, and closing shared files), while the suspended owner's animal stays hidden from the catalog because `users.is_suspended` is `true`.
      - In both cases, closed requests and prior conversation messages stay visible (read-only) to the other participant.
+     - Each request is closed with the reason `"A participant's account was suspended"`, which the request timeline shows (ADR 0047).
    - All active (`pending` or `under_review`) reports targeting the suspended user across listings, requests, and conversations are resolved in the same transaction.
    - **Deadlock-free lock order (`users -> animals -> adoption_applications`):** `suspend_user` locks the target user (`FOR UPDATE`), locks all affected animals in deterministic `ORDER BY id` (`FOR UPDATE`), and then locks active applications (`FOR UPDATE`). `AdoptionService.request_to_adopt` locks the animal's owner and the applicant (`ORDER BY id FOR SHARE`) before locking the animal (`FOR UPDATE OF a`), closing the concurrency race where an in-flight request could slip in as `open` beside a concurrent suspension without risking AB-BA deadlocks with `suspend_user`.
 5. **Account suspension email notification:**

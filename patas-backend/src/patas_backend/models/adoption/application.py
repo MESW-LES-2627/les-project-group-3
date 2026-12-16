@@ -98,7 +98,11 @@ class AdoptionApplication:
             applicant_profile=applicant_profile,
         )
         application._record(
-            ApplicationSubmitted(application_id=application.id, animal_id=animal_id)
+            ApplicationSubmitted(
+                application_id=application.id,
+                animal_id=animal_id,
+                note=application.applicant_note,
+            )
         )
         return application
 
@@ -214,9 +218,9 @@ class AdoptionApplication:
         """The conversation opens when the request is accepted and stays readable."""
         return self.accepted_at is not None
 
-    def close(self) -> None:
+    def close(self, *, reason: str | None = None) -> None:
         """The system closes an open or accepted request: no person does this."""
-        self._state.close(self)
+        self._state.close(self, _clean_note(reason))
 
     def remove_by_admin(self, reason: str) -> None:
         """An administrator removes a reported request with a required reason."""

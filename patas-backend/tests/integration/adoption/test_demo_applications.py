@@ -5,7 +5,12 @@ from adoption_factory import Factory
 from sqlalchemy import text
 
 from patas_backend.demo_applications import DemoDataMissing, seed_applications
-from patas_backend.models.adoption import ApplicationStatus, ProfileSnapshot
+from patas_backend.models.adoption import (
+    ApplicationStatus,
+    ProfileSnapshot,
+    TimelineEntryKind,
+    TimelineRepository,
+)
 from patas_backend.models.animal import Animal, AnimalRepository, Species
 from patas_backend.models.matching import EnergyLevel, ExperienceLevel, TimeAway
 from patas_backend.models.matchmaker_profile import (
@@ -183,3 +188,41 @@ async def test_a_partial_demo_world_writes_nothing(
     async with session_factory() as session:
         saved = await MatchmakerProfileRepository(session).get(ids["Ana Demo"])
     assert saved is None
+
+
+async def test_seeded_requests_populate_timeline_entries_once(
+    session_factory: Factory,
+) -> None:
+    await _publish_demo_animals(session_factory)
+
+    await seed_applications(session_factory)
+    await seed_applications(session_factory)
+
+    async with session_factory() as session:
+        rows = await session.execute(
+            text("SELECT id, status::text FROM patas.adoption_applications")
+        )
+        apps = list(rows)
+        repo = TimelineRepository(session)
+        by_status: dict[str, list[tuple[TimelineEntryKind, str | None]]] = {}
+        for app_id, status in apps:
+            entries = await repo.list_for_application(app_id)
+            by_status[status] = [(entry.kind, entry.note) for entry in entries]
+
+    K = TimelineEntryKind
+    assert [k for k, _ in by_status["open"]] == [K.REQUEST_SENT]
+    assert [k for k, _ in by_status["accepted"]] == [K.REQUEST_SENT, K.REQUEST_ACCEPTED]
+    assert by_status["accepted"][1][1] is not None
+    assert [k for k, _ in by_status["declined"]] == [K.REQUEST_SENT, K.REQUEST_DECLINED]
+    assert by_status["declined"][1][1] is not None
+    assert [k for k, _ in by_status["withdrawn"]] == [
+        K.REQUEST_SENT,
+        K.REQUEST_WITHDRAWN,
+    ]
+    assert [k for k, _ in by_status["closed"]] == [K.REQUEST_SENT, K.REQUEST_CLOSED]
+    assert [k for k, _ in by_status["adopted"]] == [
+        K.REQUEST_SENT,
+        K.REQUEST_ACCEPTED,
+        K.HANDOVER_CONFIRMED,
+        K.REQUEST_ADOPTED,
+    ]

@@ -44,6 +44,7 @@ from patas_backend.services.notification_emails import (
 from patas_backend.services.notification_handlers import (
     register_notification_handlers,
 )
+from patas_backend.services.timeline_handlers import register_timeline_handlers
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,8 @@ def create_app(
     dispatcher = EventDispatcher()
     register_adoption_handlers(dispatcher)
     # After the consistency handlers only to save work: a refused change rolls back
-    # its notification anyway.
+    # its timeline entry and notification anyway.
+    register_timeline_handlers(dispatcher)
     register_notification_handlers(dispatcher)
     register_live_handlers(dispatcher, LiveAnnouncer(live, app.state.session_factory))
     register_email_handlers(
