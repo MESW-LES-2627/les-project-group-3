@@ -14,6 +14,8 @@ from patas_backend.models.adoption import (
     ProfileSnapshot,
     ReceivedRequest,
     SentRequest,
+    TimelineEntry,
+    TimelineRepository,
 )
 from patas_backend.models.animal import Animal, AnimalRepository
 from patas_backend.models.compatibility import (
@@ -135,6 +137,20 @@ class AdoptionService:
             # A request keeps its animal: animals are never deleted.
             raise RuntimeError(f"request {application_id} has no animal")
         return _with_concerns(received, animal)
+
+    async def get_timeline(
+        self, actor: User, application_id: UUID
+    ) -> list[TimelineEntry] | None:
+        """US-26: chronological timeline of one request. None to anyone else."""
+        async with self._session_factory() as session:
+            application = await AdoptionApplicationRepository(session).get_by_id(
+                application_id
+            )
+            if application is None or not application.is_participant(actor.id):
+                return None
+            return await TimelineRepository(session).list_for_application(
+                application_id
+            )
 
     async def accept(
         self, owner: User, application_id: UUID, note: str | None
