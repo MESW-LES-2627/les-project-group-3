@@ -98,3 +98,11 @@ const TIMESTAMP = new Intl.DateTimeFormat("en-GB", {
 export function formatTimelineTimestamp(iso: string): string {
   return TIMESTAMP.format(new Date(iso));
 }
+
+export function timelineRefreshKey(request: {
+  status: string;
+  owner_confirmed_at: string | null;
+  applicant_confirmed_at: string | null;
+}): string {
+  return `${request.status}:${request.owner_confirmed_at ?? ""}:${request.applicant_confirmed_at ?? ""}`;
+}

@@ -18,7 +18,10 @@ import {
 } from "@/lib/adoption-status";
 
 import { AnimalPhoto } from "@/components/animal/animal-photo";
-import type { LoadTimelineAction } from "@/lib/timeline";
+import {
+  timelineRefreshKey,
+  type LoadTimelineAction,
+} from "@/lib/timeline";
 import { HandoverConfirmation } from "./handover-confirmation";
 import { OpenConversationLink } from "./open-conversation-link";
 import { RequestTimeline } from "./request-timeline";
@@ -198,7 +201,7 @@ export function SentRequestList({
 
               <RequestTimeline
                 applicationId={request.id}
-                refreshKey={`${request.status}:${request.owner_confirmed_at ?? ""}:${request.applicant_confirmed_at ?? ""}`}
+                refreshKey={timelineRefreshKey(request)}
                 loadTimeline={loadTimeline}
               />
             </li>

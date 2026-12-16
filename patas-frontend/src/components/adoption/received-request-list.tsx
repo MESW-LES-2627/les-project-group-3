@@ -34,7 +34,10 @@ import {
   TIME_AWAY_OPTIONS,
 } from "@/lib/matchmaker-profile";
 import { personInitials } from "@/lib/profile";
-import type { LoadTimelineAction } from "@/lib/timeline";
+import {
+  timelineRefreshKey,
+  type LoadTimelineAction,
+} from "@/lib/timeline";
 import { personLabel } from "@/lib/username";
 
 const FILTERS: (ApplicationStatus | null)[] = [null, ...APPLICATION_STATUS];
@@ -318,7 +321,7 @@ export function ReceivedRequestList({
 
               <RequestTimeline
                 applicationId={request.id}
-                refreshKey={`${request.status}:${request.owner_confirmed_at ?? ""}:${request.applicant_confirmed_at ?? ""}`}
+                refreshKey={timelineRefreshKey(request)}
                 loadTimeline={loadTimeline}
               />
             </li>
