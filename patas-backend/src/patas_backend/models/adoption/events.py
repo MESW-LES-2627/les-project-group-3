@@ -47,6 +47,8 @@ class ApplicationAdopted(ApplicationEvent):
 
 @dataclass(frozen=True)
 class ApplicationClosed(ApplicationEvent):
+    # An accepted application had reserved the animal, so closing it frees it.
+    was_accepted: bool = False
     reason: str | None = None
 
 

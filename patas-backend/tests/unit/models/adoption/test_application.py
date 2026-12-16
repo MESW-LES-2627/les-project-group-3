@@ -77,7 +77,10 @@ ACTIONS = {
     "accept": (OWNER, {S.OPEN: S.ACCEPTED}),
     "decline": (OWNER, {S.OPEN: S.DECLINED, S.ACCEPTED: S.DECLINED}),
     "withdraw": (APPLICANT, {S.OPEN: S.WITHDRAWN, S.ACCEPTED: S.WITHDRAWN}),
-    "close": (None, {S.OPEN: S.CLOSED}),  # the system, not a person
+    "close": (
+        None,
+        {S.OPEN: S.CLOSED, S.ACCEPTED: S.CLOSED},
+    ),  # the system, not a person
 }
 ALLOWED = [
     (action, source, target)
@@ -391,12 +394,39 @@ def test_withdrawing_says_whether_the_request_had_been_accepted(
     assert application.pull_events() == [expected]
 
 
-def test_closing_records_one_event() -> None:
-    application = _application()
+@pytest.mark.parametrize(
+    ("source", "was_accepted"), [(S.OPEN, False), (S.ACCEPTED, True)]
+)
+def test_closing_says_whether_the_request_had_been_accepted(
+    source: S, was_accepted: bool
+) -> None:
+    application = _application(source)
 
     application.close()
 
-    expected = ApplicationClosed(application_id=application.id, animal_id=ANIMAL)
+    expected = ApplicationClosed(
+        application_id=application.id, animal_id=ANIMAL, was_accepted=was_accepted
+    )
+    assert application.pull_events() == [expected]
+
+
+@pytest.mark.parametrize(
+    ("source", "was_accepted"), [(S.OPEN, False), (S.ACCEPTED, True)]
+)
+def test_closing_carries_its_reason_for_the_timeline(
+    source: S, was_accepted: bool
+) -> None:
+    # US-26 + US-36: a suspension closes open and accepted requests with a reason.
+    application = _application(source)
+
+    application.close(reason="  A participant's account was suspended  ")
+
+    expected = ApplicationClosed(
+        application_id=application.id,
+        animal_id=ANIMAL,
+        was_accepted=was_accepted,
+        reason="A participant's account was suspended",
+    )
     assert application.pull_events() == [expected]
 
 

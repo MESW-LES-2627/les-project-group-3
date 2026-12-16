@@ -5,7 +5,7 @@
 | **Status** | Proposed |
 | **Date** | 2026-12-16 |
 | **Scope** | US-26 (#118); AT-43 (#191) |
-| **Related** | [0017-adoption-base](0017-adoption-base.md), [0020-seeing-and-withdrawing-my-requests](0020-seeing-and-withdrawing-my-requests.md), [0035-notifications](0035-notifications.md), [0045-notifications-when-a-request-ends](0045-notifications-when-a-request-ends.md), [AdoptionPipeline](../../domain/AdoptionPipeline.md) |
+| **Related** | [0017-adoption-base](0017-adoption-base.md), [0020-seeing-and-withdrawing-my-requests](0020-seeing-and-withdrawing-my-requests.md), [0035-notifications](0035-notifications.md), [0045-notifications-when-a-request-ends](0045-notifications-when-a-request-ends.md), [0046-admin-user-suspension](0046-admin-user-suspension.md), [AdoptionPipeline](../../domain/AdoptionPipeline.md) |
 
 ## Context
 
@@ -20,15 +20,15 @@ Owners and applicants need to see everything that happened to an adoption reques
 2. **Carry associated text on domain events.**
    - `AdoptionService` dispatches events before saving `update(application)`, so reading `owner_note` from the database inside a handler would observe stale text.
    - `ApplicationSubmitted`, `ApplicationAccepted`, and `ApplicationDeclined` carry an optional `note`; `ApplicationClosed` and `ApplicationRemovedByAdmin` carry an optional `reason`.
-   - `adoption_handlers.py` passes the close reason when closing open requests on adoption (`"Animal was adopted by someone else"`), owner unpublish (`"Listing was unpublished by the owner"`), or admin listing removal (`"Listing was removed by an administrator"`).
+   - `adoption_handlers.py` passes the close reason when closing open requests on adoption (`"Animal was adopted by someone else"`), owner unpublish (`"Listing was unpublished by the owner"`), or admin listing removal (`"Listing was removed by an administrator"`). `ReportService.suspend_user` (ADR 0046) passes `"A participant's account was suspended"` when it closes the open and accepted requests of a suspended user. `ApplicationClosed` also keeps `was_accepted` from ADR 0046, so an accepted request closed by a suspension still releases its animal.
 
 3. **Dedicated lazy-loaded endpoint: `GET /applications/{application_id}/timeline`.**
    - Returns chronological `list[TimelineEntryResponse]` (`id`, `kind`, `actor_role`, `note`, `created_at`).
    - Authorization mirrors `GET /applications/{id}` (ADR 0020): only the owner or applicant receives `200`; any other authenticated user receives `404`; unauthenticated visitors receive `401`.
    - Keeping the timeline on its own endpoint avoids inflating `/me/applications` and `/me/received-applications` for cards the user never expands.
 
-4. **Migration `0025` backfill and demo seeder.**
-   - Migration `0025_application_timeline.py` creates the enum, table, and index, and backfills timeline rows from existing `patas.adoption_applications` rows.
+4. **Migration `0026` backfill and demo seeder.**
+   - Migration `0026_application_timeline.py` (after `0025_user_suspension.py`) creates the enum, table, and index, and backfills timeline rows from existing `patas.adoption_applications` rows.
    - `demo_applications.py` populates realistic chronological timeline entries for all seeded demo requests.
 
 5. **Collapsible timeline inside every request card on `/requests`.**

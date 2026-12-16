@@ -24,7 +24,7 @@ from patas_backend.models.adoption import (
 )
 from patas_backend.models.animal import AnimalNotAvailable
 from patas_backend.models.conversation import ConversationRole
-from patas_backend.models.user import User
+from patas_backend.models.user import AccountSuspended, User
 from patas_backend.services.adoption import AdoptionService
 
 router = APIRouter()
@@ -234,7 +234,7 @@ async def request_to_adopt(
     try:
         application = await service.request_to_adopt(applicant, animal_id, body.note)
     # OwnerCannotApply is an InvalidApplication, so it has to be caught first.
-    except OwnerCannotApply as error:
+    except (AccountSuspended, OwnerCannotApply) as error:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(error)) from error
     except InvalidApplication as error:
         raise HTTPException(

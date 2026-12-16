@@ -219,7 +219,7 @@ class AdoptionApplication:
         return self.accepted_at is not None
 
     def close(self, *, reason: str | None = None) -> None:
-        """The system closes an open request: no person does this."""
+        """The system closes an open or accepted request: no person does this."""
         self._state.close(self, _clean_note(reason))
 
     def remove_by_admin(self, reason: str) -> None:

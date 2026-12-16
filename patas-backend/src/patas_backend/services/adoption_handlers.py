@@ -16,6 +16,7 @@ from patas_backend.models.adoption import (
     AdoptionApplicationRepository,
     ApplicationAccepted,
     ApplicationAdopted,
+    ApplicationClosed,
     ApplicationDeclined,
     ApplicationRemovedByAdmin,
     ApplicationWithdrawn,
@@ -61,7 +62,12 @@ async def reserve_animal(
 
 
 async def release_animal(
-    event: ApplicationDeclined | ApplicationWithdrawn | ApplicationRemovedByAdmin,
+    event: (
+        ApplicationDeclined
+        | ApplicationWithdrawn
+        | ApplicationClosed
+        | ApplicationRemovedByAdmin
+    ),
     session: AsyncSession,
 ) -> list[DomainEvent]:
     # Only an accepted application had reserved the animal.
@@ -98,6 +104,7 @@ def register_adoption_handlers(dispatcher: EventDispatcher) -> None:
     dispatcher.register(ApplicationAccepted, reserve_animal)
     dispatcher.register(ApplicationDeclined, release_animal)
     dispatcher.register(ApplicationWithdrawn, release_animal)
+    dispatcher.register(ApplicationClosed, release_animal)
     dispatcher.register(ApplicationRemovedByAdmin, release_animal)
     dispatcher.register(ApplicationAdopted, adopt_animal)
     dispatcher.register(AnimalUnpublished, close_open_applications)

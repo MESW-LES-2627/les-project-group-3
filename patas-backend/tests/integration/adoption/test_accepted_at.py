@@ -82,12 +82,25 @@ async def test_the_database_refuses_an_accepted_request_without_the_time(
         await save(session_factory, request)
 
 
-@pytest.mark.parametrize("status", [S.OPEN, S.CLOSED])
-async def test_the_database_refuses_the_time_on_a_never_accepted_request(
-    session_factory: Factory, world: World, status: S
+async def test_the_database_refuses_the_time_on_an_open_request(
+    session_factory: Factory, world: World
 ) -> None:
     request = new_application(
-        world, applicant=world.bruno, status=status, accepted_at=NOW
+        world, applicant=world.bruno, status=S.OPEN, accepted_at=NOW
     )
     with pytest.raises(IntegrityError):
         await save(session_factory, request)
+
+
+async def test_a_closed_request_keeps_accepted_at_when_closed_after_acceptance(
+    session_factory: Factory, world: World
+) -> None:
+    request = new_application(
+        world, applicant=world.bruno, status=S.CLOSED, accepted_at=NOW
+    )
+    await save(session_factory, request)
+
+    stored = await load(session_factory, request.id)
+    assert stored.status is S.CLOSED
+    assert stored.accepted_at == NOW
+    assert stored.has_conversation

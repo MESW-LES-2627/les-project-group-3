@@ -25,10 +25,13 @@ _INSERT = text(
 )
 _ANIMAL_CAN_BE_REPORTED = text(
     """
-    SELECT id
-    FROM patas.animals
-    WHERE id = :id AND NOT is_removed_by_admin
-    FOR KEY SHARE
+    SELECT a.id
+    FROM patas.animals a
+    JOIN patas.users u ON u.id = a.owner_id
+    WHERE a.id = :id
+      AND NOT a.is_removed_by_admin
+      AND NOT u.is_suspended
+    FOR KEY SHARE OF a
     """
 )
 _PENDING_LISTING_ANIMAL_ID = text(
@@ -84,6 +87,29 @@ _RESOLVE_ACTIVE_APPLICATION_REPORTS = text(
       AND (
           reported_request_id = :application_id
           OR reported_conversation_id = :application_id
+      )
+    """
+)
+_RESOLVE_ACTIVE_REPORTS_AGAINST_USER = text(
+    """
+    UPDATE patas.reports AS r
+    SET status = 'resolved'
+    WHERE r.status IN ('pending', 'under_review')
+      AND (
+          r.reported_animal_id IN (
+              SELECT id FROM patas.animals WHERE owner_id = :user_id
+          )
+          OR EXISTS (
+              SELECT 1
+              FROM patas.adoption_applications AS app
+              WHERE app.id = COALESCE(
+                  r.reported_request_id, r.reported_conversation_id
+              )
+                AND (
+                    (r.reporter_id = app.owner_id AND app.applicant_id = :user_id)
+                    OR (r.reporter_id = app.applicant_id AND app.owner_id = :user_id)
+                )
+          )
       )
     """
 )
@@ -406,6 +432,12 @@ class ReportRepository:
     async def resolve_active_application_reports(self, application_id: UUID) -> None:
         await self._session.execute(
             _RESOLVE_ACTIVE_APPLICATION_REPORTS, {"application_id": application_id}
+        )
+
+    async def resolve_active_reports_against_user(self, user_id: UUID) -> None:
+        """Resolve all active reports targeting user_id across all report types."""
+        await self._session.execute(
+            _RESOLVE_ACTIVE_REPORTS_AGAINST_USER, {"user_id": user_id}
         )
 
     async def dismiss_pending_request_report(self, report_id: UUID) -> bool:

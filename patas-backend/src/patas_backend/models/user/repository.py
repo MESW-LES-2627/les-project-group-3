@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -11,7 +12,7 @@ from patas_backend.models.user.username import username_candidates
 EMAIL_UNIQUE_INDEX = "idx_users_email_lower"
 USERNAME_UNIQUE_INDEX = "idx_users_username_lower"
 
-_COLUMNS = "id, name, email, username, is_platform_admin, photo_url, bio"
+_COLUMNS = "id, name, email, username, is_platform_admin, is_suspended, photo_url, bio"
 
 _INSERT = text(
     """
@@ -24,6 +25,9 @@ _SELECT = text(f"SELECT {_COLUMNS} FROM patas.users WHERE id = :id")
 _SELECT_FOR_UPDATE = text(
     f"SELECT {_COLUMNS} FROM patas.users WHERE id = :id FOR UPDATE"
 )
+_SELECT_MANY_FOR_SHARE = text(
+    f"SELECT {_COLUMNS} FROM patas.users WHERE id = ANY(:ids) ORDER BY id FOR SHARE"
+)
 _SELECT_BY_EMAIL_FOR_UPDATE = text(
     f"SELECT {_COLUMNS} FROM patas.users WHERE lower(email) = lower(:email) FOR UPDATE"
 )
@@ -33,6 +37,7 @@ _UPDATE = text(
     SET name = :name,
         username = :username,
         is_platform_admin = :is_platform_admin,
+        is_suspended = :is_suspended,
         photo_url = :photo_url,
         bio = :bio
     WHERE id = :id
@@ -104,6 +109,22 @@ class UserRepository:
         row = (await self._session.execute(_SELECT_FOR_UPDATE, {"id": user_id})).one()
         return _from_row(row)
 
+    async def find_for_update(self, user_id: UUID) -> User | None:
+        """Load a user and lock the row, or None if no user has this id."""
+        row = (
+            await self._session.execute(_SELECT_FOR_UPDATE, {"id": user_id})
+        ).one_or_none()
+        return _from_row(row) if row is not None else None
+
+    async def lock_many_for_share(self, user_ids: Sequence[UUID]) -> dict[UUID, User]:
+        """Lock every listed user row in deterministic id order (FOR SHARE)."""
+        ids = sorted(set(user_ids))
+        if not ids:
+            return {}
+        result = await self._session.execute(_SELECT_MANY_FOR_SHARE, {"ids": ids})
+        users = [_from_row(row) for row in result]
+        return {user.id: user for user in users}
+
     async def find_by_email_for_update(self, email: str) -> User | None:
         """Load the user with this email, ignoring case, and lock the row."""
         row = (
@@ -122,6 +143,7 @@ class UserRepository:
                         "name": user.name,
                         "username": user.username,
                         "is_platform_admin": user.is_platform_admin,
+                        "is_suspended": user.is_suspended,
                         "photo_url": user.photo_url,
                         "bio": user.bio,
                     },
@@ -146,6 +168,7 @@ def _from_row(row: Row[Any]) -> User:
         email=row.email,
         username=row.username,
         is_platform_admin=row.is_platform_admin,
+        is_suspended=row.is_suspended,
         photo_url=row.photo_url,
         bio=row.bio,
     )

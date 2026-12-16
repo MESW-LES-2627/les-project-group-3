@@ -19,11 +19,11 @@ _LABELS = text(
 )
 
 
-async def test_upgrading_0025_creates_table_and_backfills_existing_requests(
+async def test_upgrading_0026_creates_table_and_backfills_existing_requests(
     scratch_database: tuple[Config, str],
 ) -> None:
     config, url = scratch_database
-    await asyncio.to_thread(command.upgrade, config, "0024")
+    await asyncio.to_thread(command.upgrade, config, "0025")
     engine = create_async_engine(url)
 
     owner = uuid4()
@@ -210,7 +210,7 @@ async def test_upgrading_0025_creates_table_and_backfills_existing_requests(
     ]
 
 
-async def test_downgrading_0025_drops_the_table_index_and_enum(
+async def test_downgrading_0026_drops_the_table_index_and_enum(
     scratch_database: tuple[Config, str],
 ) -> None:
     config, url = scratch_database
@@ -220,7 +220,7 @@ async def test_downgrading_0025_drops_the_table_index_and_enum(
         assert await conn.scalar(_TABLE) is not None
     await engine.dispose()
 
-    await asyncio.to_thread(command.downgrade, config, "0024")
+    await asyncio.to_thread(command.downgrade, config, "0025")
     engine = create_async_engine(url)
     async with engine.connect() as conn:
         assert await conn.scalar(_TABLE) is None

@@ -11,6 +11,7 @@ import {
   removeAdminListing,
   removeAdminMessageRequest,
   removeAdminRequest,
+  suspendAdminUser,
 } from "@/lib/reports-api";
 
 export async function removeAdminListingAction(
@@ -93,6 +94,32 @@ async function runDismissAction(
   }
 }
 
+function revalidateModerationPaths() {
+  revalidatePath("/admin/reports");
+  revalidatePath("/requests");
+  revalidatePath("/conversations");
+  revalidatePath("/animals");
+  revalidatePath("/animals/mine");
+  revalidatePath("/matchmaker");
+}
+
+function adminActionError(
+  error: unknown,
+  notFoundMessage: string,
+  fallbackMessage: string,
+) {
+  if (error instanceof AdminReportsApiError && error.status === 404) {
+    return { ok: false as const, message: notFoundMessage };
+  }
+  if (error instanceof AdminReportsApiError && error.detail) {
+    return { ok: false as const, message: error.detail };
+  }
+  return {
+    ok: false as const,
+    message: error instanceof Error ? error.message : fallbackMessage,
+  };
+}
+
 export async function removeAdminRequestAction(
   reportId: unknown,
   reason: unknown,
@@ -111,29 +138,31 @@ export async function removeAdminRequestAction(
     } else {
       await removeAdminRequest(reportId, reason);
     }
-    revalidatePath("/admin/reports");
-    revalidatePath("/requests");
-    revalidatePath("/conversations");
-    revalidatePath("/animals");
-    revalidatePath("/animals/mine");
-    revalidatePath("/matchmaker");
+    revalidateModerationPaths();
     return { ok: true as const };
   } catch (error) {
-    if (error instanceof AdminReportsApiError && error.status === 404) {
-      return {
-        ok: false as const,
-        message: "This report is no longer pending.",
-      };
-    }
-    if (error instanceof AdminReportsApiError && error.detail) {
-      return { ok: false as const, message: error.detail };
-    }
-    return {
-      ok: false as const,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Unable to remove request. Please try again.",
-    };
+    return adminActionError(
+      error,
+      "This report is no longer pending.",
+      "Unable to remove request. Please try again.",
+    );
+  }
+}
+
+export async function suspendAdminUserAction(userId: unknown) {
+  if (typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
+    return { ok: false as const, message: "This user is invalid." };
+  }
+
+  try {
+    await suspendAdminUser(userId);
+    revalidateModerationPaths();
+    return { ok: true as const };
+  } catch (error) {
+    return adminActionError(
+      error,
+      "This user could not be found.",
+      "Unable to suspend user. Please try again.",
+    );
   }
 }

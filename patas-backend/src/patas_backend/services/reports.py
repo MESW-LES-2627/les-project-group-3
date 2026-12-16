@@ -5,17 +5,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from patas_backend.models.adoption import (
+    CLOSE_REASON_SUSPENDED,
     AdoptionApplication,
     AdoptionApplicationRepository,
 )
 from patas_backend.models.animal import Animal, AnimalRepository
 from patas_backend.models.conversation import MessageView
+from patas_backend.models.events import DomainEvent
 from patas_backend.models.report import (
     ActiveReportExists,
     Report,
     ReportRepository,
     UserReportCounts,
 )
+from patas_backend.models.user import User, UserRepository
 from patas_backend.services.conversation import FileDownload
 from patas_backend.services.events import EventDispatcher
 from patas_backend.services.file_store import FileStore, FilesUnavailable
@@ -220,6 +223,40 @@ class ReportService:
     async def user_report_counts(self, user_id: UUID) -> UserReportCounts | None:
         async with self._session_factory.begin() as session:
             return await ReportRepository(session).user_report_counts(user_id)
+
+    async def suspend_user(self, user_id: UUID) -> User | None:
+        """Suspend user_id, close their active requests, and resolve active reports."""
+        async with self._session_factory.begin() as session:
+            users = UserRepository(session)
+            user = await users.find_for_update(user_id)
+            if user is None:
+                return None
+
+            user.suspend()
+            saved = await users.update(user)
+
+            applications = AdoptionApplicationRepository(session)
+            # Lock order: users -> animals -> adoption_applications. Holding the
+            # user row prevents new requests involving this user from slipping in
+            # while we lock the affected animals and close active applications.
+            animal_ids = await applications.list_active_animal_ids_involving_user(
+                user.id
+            )
+            await AnimalRepository(session).lock_many_for_update(animal_ids)
+
+            pending_events: list[DomainEvent] = user.pull_events()
+            for application in await applications.list_active_involving_user_for_update(
+                user.id
+            ):
+                application.close(reason=CLOSE_REASON_SUSPENDED)
+                await applications.update(application)
+                pending_events.extend(application.pull_events())
+
+            await ReportRepository(session).resolve_active_reports_against_user(user.id)
+            events = await self._dispatcher.dispatch(pending_events, session)
+
+        await self._dispatcher.publish(events)
+        return saved
 
     @staticmethod
     def _message_response(report_id: UUID, message: MessageView) -> dict[str, object]:

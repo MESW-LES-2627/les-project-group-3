@@ -9,6 +9,7 @@ import pytest
 from patas_backend.models.notification import NotificationKind, NotificationView
 from patas_backend.services.notification_emails import (
     NOTIFICATION_EMAILS,
+    AccountSuspendedEmail,
     RequestReceivedEmail,
     email_for,
 )
@@ -137,3 +138,18 @@ def test_no_email_carries_an_address_or_a_username(kind: NotificationKind) -> No
     for body in (message.subject, message.text, message.html):
         assert "@" not in body
         assert "bruno_42" not in body
+
+
+def test_account_suspended_email_explains_the_suspension_and_escapes_html() -> None:
+    message = AccountSuspendedEmail(
+        to="bruno@example.com",
+        name="Bruno <Admin>",
+    ).message()
+
+    assert message.to == "bruno@example.com"
+    assert message.subject == "Your Patas account has been suspended"
+    assert "Hi Bruno <Admin>," in message.text
+    assert "suspended" in message.text.lower()
+    assert message.html is not None
+    assert "Hi Bruno &lt;Admin&gt;," in message.html
+    assert "<Admin>" not in message.html

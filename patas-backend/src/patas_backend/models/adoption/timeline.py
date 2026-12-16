@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 
 class TimelineEntryKind(StrEnum):
-    # US-26 (migration 0025). The database enum keeps this order.
+    # US-26 (migration 0026). The database enum keeps this order.
     REQUEST_SENT = "request_sent"
     REQUEST_ACCEPTED = "request_accepted"
     REQUEST_DECLINED = "request_declined"
@@ -25,6 +25,7 @@ class TimelineActorRole(StrEnum):
 CLOSE_REASON_ADOPTED = "Animal was adopted by someone else"
 CLOSE_REASON_UNPUBLISHED = "Listing was unpublished by the owner"
 CLOSE_REASON_ADMIN_REMOVED = "Listing was removed by an administrator"
+CLOSE_REASON_SUSPENDED = "A participant's account was suspended"
 
 
 @dataclass(frozen=True)
