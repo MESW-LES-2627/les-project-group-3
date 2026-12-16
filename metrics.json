@@ -814,5 +814,22 @@
       "diff_pct": 100.0
     },
     "mutation_pct": 70.6
+  },
+  {
+    "date": "2026-12-16T22:42:11Z",
+    "branch": "staging",
+    "commit": "2d579a8",
+    "title": "Merge pull request #192 from MESW-LES-2627/feat/us-26-request-timeline",
+    "backend": {
+      "tests": 1370,
+      "branch_pct": 94.5,
+      "diff_pct": 99.0
+    },
+    "frontend": {
+      "tests": 604,
+      "branch_pct": 97.2,
+      "diff_pct": 97.0
+    },
+    "mutation_pct": 76.0
   }
 ]
