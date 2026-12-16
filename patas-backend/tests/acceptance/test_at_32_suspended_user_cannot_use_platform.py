@@ -24,8 +24,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from token_issuer import TokenIssuer
 
-from patas_backend.models.animal import Animal, AnimalRepository, Species
+from patas_backend.models.animal import (
+    AdoptionStatus,
+    Animal,
+    AnimalRepository,
+    Species,
+)
 from patas_backend.models.user import User, UserRepository
+from patas_backend.services.email import InMemoryEmailSender
 
 DINA = {
     "sub": "44444444-4444-4444-4444-444444444444",
@@ -77,7 +83,10 @@ async def _report_status(engine: AsyncEngine, report_id: str) -> str:
 
 
 async def test_at_32_suspending_bruno_blocks_account_hides_animals_and_closes_requests(
-    client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+    email_sender: InMemoryEmailSender,
 ) -> None:
     # Seed Ana's animal (Rex), Bruno's animal (Bolt), and Dina (admin).
     rex = await _seed_rex(engine)
@@ -219,9 +228,20 @@ async def test_at_32_suspending_bruno_blocks_account_hides_animals_and_closes_re
         await client.get("/admin/reports/requests", headers=dina_headers)
     ).json() == []
 
+    # 6. Bruno receives an email informing him that his account was suspended.
+    bruno_emails = email_sender.sent_to(BRUNO["email"])
+    assert len(bruno_emails) == 1
+    assert bruno_emails[0].subject == "Your Patas account has been suspended"
+    assert "suspended" in bruno_emails[0].text.lower()
+    assert bruno_emails[0].html is not None
+    assert "suspended" in bruno_emails[0].html.lower()
+
 
 async def test_at_32_non_admin_cannot_suspend_anyone(
-    client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+    email_sender: InMemoryEmailSender,
 ) -> None:
     await _seed_user(engine, ANA)
     await _seed_user(engine, BRUNO)
@@ -232,6 +252,7 @@ async def test_at_32_non_admin_cannot_suspend_anyone(
         headers=ana_headers,
     )
     assert resp.status_code == 403
+    assert email_sender.sent_to(BRUNO["email"]) == ()
 
     # Bruno can still use his account.
     bruno_headers = _bearer(issuer.token(**BRUNO))
@@ -239,7 +260,10 @@ async def test_at_32_non_admin_cannot_suspend_anyone(
 
 
 async def test_at_32_admin_cannot_suspend_platform_admin_or_suspend_twice(
-    client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
+    client: httpx.AsyncClient,
+    issuer: TokenIssuer,
+    engine: AsyncEngine,
+    email_sender: InMemoryEmailSender,
 ) -> None:
     await _seed_user(engine, BRUNO)
     await _make_dina_admin(engine)
@@ -251,18 +275,23 @@ async def test_at_32_admin_cannot_suspend_platform_admin_or_suspend_twice(
         headers=dina_headers,
     )
     assert self_resp.status_code == 409
+    assert email_sender.sent_to(DINA["email"]) == ()
 
-    # First suspension of Bruno succeeds; second returns 409.
+    # First suspension of Bruno succeeds and sends one email; second returns 409
+    # without sending another email.
     first = await client.post(
         f"/admin/users/{BRUNO['sub']}/suspend",
         headers=dina_headers,
     )
     assert first.status_code == 200
+    assert len(email_sender.sent_to(BRUNO["email"])) == 1
+
     second = await client.post(
         f"/admin/users/{BRUNO['sub']}/suspend",
         headers=dina_headers,
     )
     assert second.status_code == 409
+    assert len(email_sender.sent_to(BRUNO["email"])) == 1
 
     # Suspending an unknown user returns 404.
     unknown = await client.post(
@@ -272,14 +301,19 @@ async def test_at_32_admin_cannot_suspend_platform_admin_or_suspend_twice(
     assert unknown.status_code == 404
 
 
-async def test_at_32_suspending_bruno_preserves_accepted_requests_for_other_participant(
+async def test_at_32_suspending_applicant_closes_accepted_request_and_releases_animal(
     client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
 ) -> None:
     rex = await _seed_rex(engine)
     await _make_dina_admin(engine)
+
+    # Ana accepts Bruno's request, reserving Rex.
     accepted_app = _request(rex, BRUNO)
     accepted_app.accept(UUID(ANA["sub"]), "Welcome!", at=datetime.now(UTC))
     await _save(engine, accepted_app)
+    async with async_sessionmaker(engine).begin() as session:
+        rex.reserve()
+        await AnimalRepository(session).update(rex)
 
     dina_headers = _bearer(issuer.token(**DINA))
     ana_headers = _bearer(issuer.token(**ANA))
@@ -290,8 +324,63 @@ async def test_at_32_suspending_bruno_preserves_accepted_requests_for_other_part
     )
     assert resp.status_code == 200
 
-    # Accepted request is preserved and still visible to Ana.
-    assert await _status(engine, accepted_app) == S.ACCEPTED
+    # The accepted request is closed, Ana's animal is released back to available,
+    # and the historical request remains visible to Ana.
+    assert await _status(engine, accepted_app) == S.CLOSED
+    async with async_sessionmaker(engine)() as session:
+        refreshed_rex = await AnimalRepository(session).get_by_id(rex.id)
+    assert refreshed_rex is not None
+    assert refreshed_rex.adoption_status is AdoptionStatus.AVAILABLE
+
     ana_received = await client.get("/me/received-applications", headers=ana_headers)
     assert ana_received.status_code == 200
-    assert any(item["id"] == str(accepted_app.id) for item in ana_received.json())
+    matched = [
+        item for item in ana_received.json() if item["id"] == str(accepted_app.id)
+    ]
+    assert len(matched) == 1
+    assert matched[0]["status"] == "closed"
+
+
+async def test_at_32_suspending_owner_closes_accepted_request_and_keeps_animal_hidden(
+    client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
+) -> None:
+    bolt = await _seed_bruno_animal(engine, "Bolt")
+    await _seed_user(engine, CARLA)
+    await _make_dina_admin(engine)
+
+    # Bruno accepts Carla's request, reserving Bolt.
+    accepted_app = _request(bolt, CARLA)
+    accepted_app.accept(UUID(BRUNO["sub"]), "Let's talk!", at=datetime.now(UTC))
+    await _save(engine, accepted_app)
+    async with async_sessionmaker(engine).begin() as session:
+        bolt.reserve()
+        await AnimalRepository(session).update(bolt)
+
+    dina_headers = _bearer(issuer.token(**DINA))
+    carla_headers = _bearer(issuer.token(**CARLA))
+
+    resp = await client.post(
+        f"/admin/users/{BRUNO['sub']}/suspend",
+        headers=dina_headers,
+    )
+    assert resp.status_code == 200
+
+    # The accepted request is closed (so Carla cannot keep messaging), Bolt stays
+    # hidden from the catalog, and the historical request stays visible to Carla.
+    assert await _status(engine, accepted_app) == S.CLOSED
+    catalog_after = await client.get("/animals")
+    assert all(a["id"] != str(bolt.id) for a in catalog_after.json())
+
+    carla_sent = await client.get("/me/applications", headers=carla_headers)
+    assert carla_sent.status_code == 200
+    matched = [item for item in carla_sent.json() if item["id"] == str(accepted_app.id)]
+    assert len(matched) == 1
+    assert matched[0]["status"] == "closed"
+
+    # Carla can no longer send messages in the closed conversation.
+    msg_resp = await client.post(
+        f"/applications/{accepted_app.id}/messages",
+        json={"body": "Are you still there?"},
+        headers=carla_headers,
+    )
+    assert msg_resp.status_code == 409

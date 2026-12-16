@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -23,6 +24,9 @@ _INSERT = text(
 _SELECT = text(f"SELECT {_COLUMNS} FROM patas.users WHERE id = :id")
 _SELECT_FOR_UPDATE = text(
     f"SELECT {_COLUMNS} FROM patas.users WHERE id = :id FOR UPDATE"
+)
+_SELECT_MANY_FOR_SHARE = text(
+    f"SELECT {_COLUMNS} FROM patas.users WHERE id = ANY(:ids) ORDER BY id FOR SHARE"
 )
 _SELECT_BY_EMAIL_FOR_UPDATE = text(
     f"SELECT {_COLUMNS} FROM patas.users WHERE lower(email) = lower(:email) FOR UPDATE"
@@ -111,6 +115,15 @@ class UserRepository:
             await self._session.execute(_SELECT_FOR_UPDATE, {"id": user_id})
         ).one_or_none()
         return _from_row(row) if row is not None else None
+
+    async def lock_many_for_share(self, user_ids: Sequence[UUID]) -> dict[UUID, User]:
+        """Lock every listed user row in deterministic id order (FOR SHARE)."""
+        ids = sorted(set(user_ids))
+        if not ids:
+            return {}
+        result = await self._session.execute(_SELECT_MANY_FOR_SHARE, {"ids": ids})
+        users = [_from_row(row) for row in result]
+        return {user.id: user for user in users}
 
     async def find_by_email_for_update(self, email: str) -> User | None:
         """Load the user with this email, ignoring case, and lock the row."""

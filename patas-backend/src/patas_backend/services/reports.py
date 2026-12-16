@@ -224,7 +224,7 @@ class ReportService:
             return await ReportRepository(session).user_report_counts(user_id)
 
     async def suspend_user(self, user_id: UUID) -> User | None:
-        """Suspend user_id, close their open requests, and resolve active reports."""
+        """Suspend user_id, close their active requests, and resolve active reports."""
         async with self._session_factory.begin() as session:
             users = UserRepository(session)
             user = await users.find_for_update(user_id)
@@ -235,8 +235,16 @@ class ReportService:
             saved = await users.update(user)
 
             applications = AdoptionApplicationRepository(session)
-            pending_events: list[DomainEvent] = []
-            for application in await applications.list_open_involving_user_for_update(
+            # Lock order: users -> animals -> adoption_applications. Holding the
+            # user row prevents new requests involving this user from slipping in
+            # while we lock the affected animals and close active applications.
+            animal_ids = await applications.list_active_animal_ids_involving_user(
+                user.id
+            )
+            await AnimalRepository(session).lock_many_for_update(animal_ids)
+
+            pending_events: list[DomainEvent] = user.pull_events()
+            for application in await applications.list_active_involving_user_for_update(
                 user.id
             ):
                 application.close()

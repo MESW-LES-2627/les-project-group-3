@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -195,6 +196,10 @@ _SELECT_BY_ID = text(
 )
 # OF a: lock the animal's row, not its owner's.
 _SELECT_BY_ID_FOR_UPDATE = text(_SELECT_BY_ID.text + "FOR UPDATE OF a")
+_SELECT_OWNER_ID = text("SELECT owner_id FROM patas.animals WHERE id = :id")
+_LOCK_MANY_FOR_UPDATE = text(
+    "SELECT id FROM patas.animals WHERE id = ANY(:ids) ORDER BY id FOR UPDATE"
+)
 
 
 _UPDATE = text(
@@ -398,6 +403,18 @@ class AnimalRepository:
         result = await self._session.execute(_SELECT_BY_ID, {"id": animal_id})
         row = result.first()
         return _from_row(row) if row is not None else None
+
+    async def get_owner_id(self, animal_id: UUID) -> UUID | None:
+        """Which user owns this animal, without locking anything."""
+        result = await self._session.execute(_SELECT_OWNER_ID, {"id": animal_id})
+        return result.scalar_one_or_none()
+
+    async def lock_many_for_update(self, animal_ids: Sequence[UUID]) -> None:
+        """Lock every listed animal row in deterministic id order."""
+        ids = sorted(set(animal_ids))
+        if not ids:
+            return
+        await self._session.execute(_LOCK_MANY_FOR_UPDATE, {"ids": ids})
 
     async def get_for_update(self, animal_id: UUID) -> Animal | None:
         """Like get_by_id, but locks the row until the transaction ends (ADR 0014)."""
