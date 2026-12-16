@@ -84,6 +84,7 @@ def upgrade() -> None:
         """
     )
     # 2. Requests that were accepted (including those later adopted/declined/withdrawn).
+    # Only decline() overwrites owner_note; withdraw/admin removal preserve it.
     op.execute(
         """
         INSERT INTO patas.application_timeline_entries
@@ -93,7 +94,7 @@ def upgrade() -> None:
             id,
             'request_accepted'::patas.timeline_entry_kind,
             'owner',
-            CASE WHEN status IN ('accepted', 'adopted') THEN owner_note ELSE NULL END,
+            CASE WHEN status <> 'declined' THEN owner_note ELSE NULL END,
             accepted_at
         FROM patas.adoption_applications
         WHERE accepted_at IS NOT NULL
@@ -158,7 +159,9 @@ def upgrade() -> None:
             'request_declined'::patas.timeline_entry_kind,
             'owner',
             owner_note,
-            COALESCE(accepted_at, created_at) + interval '1 millisecond'
+            GREATEST(
+                created_at, accepted_at, owner_confirmed_at, applicant_confirmed_at
+            ) + interval '1 millisecond'
         FROM patas.adoption_applications
         WHERE status = 'declined'
         """
@@ -174,7 +177,9 @@ def upgrade() -> None:
             'request_withdrawn'::patas.timeline_entry_kind,
             'applicant',
             NULL,
-            COALESCE(accepted_at, created_at) + interval '1 millisecond'
+            GREATEST(
+                created_at, accepted_at, owner_confirmed_at, applicant_confirmed_at
+            ) + interval '1 millisecond'
         FROM patas.adoption_applications
         WHERE status = 'withdrawn'
         """
@@ -190,7 +195,9 @@ def upgrade() -> None:
             'request_closed'::patas.timeline_entry_kind,
             CASE WHEN is_removed_by_admin THEN 'admin' ELSE 'system' END,
             CASE WHEN is_removed_by_admin THEN admin_removal_reason ELSE NULL END,
-            COALESCE(accepted_at, created_at) + interval '1 millisecond'
+            GREATEST(
+                created_at, accepted_at, owner_confirmed_at, applicant_confirmed_at
+            ) + interval '1 millisecond'
         FROM patas.adoption_applications
         WHERE status = 'closed'
         """

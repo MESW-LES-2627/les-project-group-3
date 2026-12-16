@@ -34,6 +34,7 @@ async def test_upgrading_0025_creates_table_and_backfills_existing_requests(
     accepted_id = uuid4()
     declined_id = uuid4()
     adopted_id = uuid4()
+    withdrawn_after_confirm_id = uuid4()
     admin_closed_id = uuid4()
 
     t0 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
@@ -126,6 +127,19 @@ async def test_upgrading_0025_creates_table_and_backfills_existing_requests(
                 created_at=t0,
             ),
             dict(
+                id=withdrawn_after_confirm_id,
+                animal=rex,
+                status="withdrawn",
+                note="Withdrawn request note",
+                owner_note="Happy to meet you!",
+                accepted_at=t1,
+                owner_confirmed_at=t2,
+                applicant_confirmed_at=None,
+                removed=False,
+                removal_reason=None,
+                created_at=t0,
+            ),
+            dict(
                 id=admin_closed_id,
                 animal=rex,
                 status="closed",
@@ -183,6 +197,12 @@ async def test_upgrading_0025_creates_table_and_backfills_existing_requests(
         ("request_accepted", "owner", "She is yours!"),
         ("handover_confirmed", "applicant", None),
         ("request_adopted", "owner", None),
+    ]
+    assert by_app[withdrawn_after_confirm_id] == [
+        ("request_sent", "applicant", "Withdrawn request note"),
+        ("request_accepted", "owner", "Happy to meet you!"),
+        ("handover_confirmed", "owner", None),
+        ("request_withdrawn", "applicant", None),
     ]
     assert by_app[admin_closed_id] == [
         ("request_sent", "applicant", "Removed request note"),
