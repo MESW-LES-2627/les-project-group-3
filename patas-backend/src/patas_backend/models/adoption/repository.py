@@ -78,11 +78,20 @@ _SELECT_OPEN_FOR_ANIMAL_FOR_UPDATE = text(
     FOR UPDATE
     """
 )
-_SELECT_OPEN_INVOLVING_USER_FOR_UPDATE = text(
+_SELECT_ACTIVE_ANIMAL_IDS_INVOLVING_USER = text(
+    """
+    SELECT DISTINCT animal_id
+    FROM patas.adoption_applications
+    WHERE status IN ('open', 'accepted')
+      AND (applicant_id = :user_id OR owner_id = :user_id)
+    ORDER BY animal_id
+    """
+)
+_SELECT_ACTIVE_INVOLVING_USER_FOR_UPDATE = text(
     f"""
     SELECT {_COLUMNS}
     FROM patas.adoption_applications
-    WHERE status = 'open'
+    WHERE status IN ('open', 'accepted')
       AND (applicant_id = :user_id OR owner_id = :user_id)
     ORDER BY created_at, id
     FOR UPDATE
@@ -279,13 +288,21 @@ class AdoptionApplicationRepository:
         )
         return [_from_row(row) for row in result]
 
-    async def list_open_involving_user_for_update(
+    async def list_active_animal_ids_involving_user(self, user_id: UUID) -> list[UUID]:
+        """Distinct animal ids of open or accepted applications involving user_id,
+        ordered by id so callers can lock animals before applications."""
+        result = await self._session.execute(
+            _SELECT_ACTIVE_ANIMAL_IDS_INVOLVING_USER, {"user_id": user_id}
+        )
+        return list(result.scalars())
+
+    async def list_active_involving_user_for_update(
         self, user_id: UUID
     ) -> list[AdoptionApplication]:
-        """Every open application where user_id is either applicant or owner,
+        """Every open or accepted application where user_id is applicant or owner,
         oldest first, locked until the end of the transaction."""
         result = await self._session.execute(
-            _SELECT_OPEN_INVOLVING_USER_FOR_UPDATE, {"user_id": user_id}
+            _SELECT_ACTIVE_INVOLVING_USER_FOR_UPDATE, {"user_id": user_id}
         )
         return [_from_row(row) for row in result]
 

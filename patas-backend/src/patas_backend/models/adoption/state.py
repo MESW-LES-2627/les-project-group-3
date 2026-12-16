@@ -143,6 +143,16 @@ class _ActiveState(ApplicationState):
             ),
         )
 
+    def close(self, app: "AdoptionApplication") -> None:
+        app._become(
+            S.CLOSED,
+            ApplicationClosed(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                was_accepted=self.status is S.ACCEPTED,
+            ),
+        )
+
     def remove_by_admin(self, app: "AdoptionApplication", reason: str) -> None:
         app.is_removed_by_admin = True
         app.admin_removal_reason = reason
@@ -167,12 +177,6 @@ class OpenState(_ActiveState):
         app._become(
             S.ACCEPTED,
             ApplicationAccepted(application_id=app.id, animal_id=app.animal_id),
-        )
-
-    def close(self, app: "AdoptionApplication") -> None:
-        app._become(
-            S.CLOSED,
-            ApplicationClosed(application_id=app.id, animal_id=app.animal_id),
         )
 
 

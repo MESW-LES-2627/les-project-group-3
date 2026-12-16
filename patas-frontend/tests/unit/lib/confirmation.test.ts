@@ -30,6 +30,6 @@ describe("suspendUserConfirmation", () => {
     expect(confirmation.title).toBe("Suspend Bruno?");
     expect(confirmation.message).toContain("blocked from logging in");
     expect(confirmation.message).toContain("hidden from the catalog");
-    expect(confirmation.message).toContain("open requests will be closed");
+    expect(confirmation.message).toContain("open and accepted requests will be closed");
   });
 });
