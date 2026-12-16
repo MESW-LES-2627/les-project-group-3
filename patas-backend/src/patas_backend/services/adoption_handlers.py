@@ -37,12 +37,12 @@ async def _locked_animal(session: AsyncSession, animal_id: UUID) -> Animal:
 
 
 async def _close_open_applications(
-    session: AsyncSession, animal_id: UUID
+    session: AsyncSession, animal_id: UUID, *, reason: str | None = None
 ) -> list[DomainEvent]:
     repository = AdoptionApplicationRepository(session)
     events: list[DomainEvent] = []
     for application in await repository.list_open_for_animal_for_update(animal_id):
-        application.close()
+        application.close(reason=reason)
         await repository.update(application)
         events.extend(application.pull_events())
     return events
@@ -75,13 +75,20 @@ async def adopt_animal(
     animal = await _locked_animal(session, event.animal_id)
     animal.mark_adopted()
     await AnimalRepository(session).update(animal)
-    return await _close_open_applications(session, event.animal_id)
+    return await _close_open_applications(
+        session, event.animal_id, reason="Animal was adopted by someone else"
+    )
 
 
 async def close_open_applications(
     event: AnimalUnpublished | AnimalRemovedByAdmin, session: AsyncSession
 ) -> list[DomainEvent]:
-    return await _close_open_applications(session, event.animal_id)
+    reason = (
+        "Listing was removed by an administrator"
+        if isinstance(event, AnimalRemovedByAdmin)
+        else "Listing was unpublished by the owner"
+    )
+    return await _close_open_applications(session, event.animal_id, reason=reason)
 
 
 def register_adoption_handlers(dispatcher: EventDispatcher) -> None:
