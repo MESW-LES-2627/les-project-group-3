@@ -1,4 +1,4 @@
-# ADR 0046: Append-only timeline of an adoption request
+# ADR 0047: Append-only timeline of an adoption request
 
 | | |
 | :-- | :-- |
