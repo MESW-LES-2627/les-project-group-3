@@ -24,6 +24,11 @@ from patas_backend.models.adoption.received_request import ReceivedRequest
 from patas_backend.models.adoption.repository import AdoptionApplicationRepository
 from patas_backend.models.adoption.sent_request import SentRequest
 from patas_backend.models.adoption.status import ApplicationStatus
+from patas_backend.models.adoption.timeline import (
+    TimelineActorRole,
+    TimelineEntry,
+    TimelineEntryKind,
+)
 
 __all__ = [
     "AdoptionApplication",
@@ -48,4 +53,7 @@ __all__ = [
     "ProfileSnapshot",
     "ReceivedRequest",
     "SentRequest",
+    "TimelineActorRole",
+    "TimelineEntry",
+    "TimelineEntryKind",
 ]

@@ -123,7 +123,9 @@ def test_a_new_request_records_that_it_was_submitted() -> None:
     application = _new_request()
 
     assert application.pull_events() == [
-        ApplicationSubmitted(application_id=application.id, animal_id=ANIMAL)
+        ApplicationSubmitted(
+            application_id=application.id, animal_id=ANIMAL, note="Hello"
+        )
     ]
     assert application.pull_events() == []
 
@@ -795,6 +797,7 @@ def test_admin_removes_open_request_and_closes_it() -> None:
             application_id=application.id,
             animal_id=application.animal_id,
             was_accepted=False,
+            reason="Harassment in note",
         )
     ]
 
@@ -812,6 +815,7 @@ def test_admin_removes_accepted_request_and_signals_animal_release() -> None:
             application_id=application.id,
             animal_id=application.animal_id,
             was_accepted=True,
+            reason="Abusive messages",
         )
     ]
 
@@ -830,6 +834,7 @@ def test_admin_can_remove_already_ended_request(status: S) -> None:
             application_id=application.id,
             animal_id=application.animal_id,
             was_accepted=False,
+            reason="Abusive conversation",
         )
     ]
 

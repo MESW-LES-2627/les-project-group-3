@@ -62,7 +62,7 @@ class ApplicationState:
     ) -> None:
         self._refuse("changed in its handover checklist")
 
-    def close(self, app: "AdoptionApplication") -> None:
+    def close(self, app: "AdoptionApplication", reason: str | None = None) -> None:
         self._refuse("closed")
 
     def remove_by_admin(self, app: "AdoptionApplication", reason: str) -> None:
@@ -73,6 +73,7 @@ class ApplicationState:
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=False,
+                reason=reason,
             )
         )
 
@@ -130,6 +131,7 @@ class _ActiveState(ApplicationState):
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=self.status is S.ACCEPTED,
+                note=note,
             ),
         )
 
@@ -152,6 +154,7 @@ class _ActiveState(ApplicationState):
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=self.status is S.ACCEPTED,
+                reason=reason,
             ),
         )
 
@@ -166,13 +169,21 @@ class OpenState(_ActiveState):
         app.accepted_at = at
         app._become(
             S.ACCEPTED,
-            ApplicationAccepted(application_id=app.id, animal_id=app.animal_id),
+            ApplicationAccepted(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                note=note,
+            ),
         )
 
-    def close(self, app: "AdoptionApplication") -> None:
+    def close(self, app: "AdoptionApplication", reason: str | None = None) -> None:
         app._become(
             S.CLOSED,
-            ApplicationClosed(application_id=app.id, animal_id=app.animal_id),
+            ApplicationClosed(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                reason=reason,
+            ),
         )
 
 
