@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import UUID
 
 from sqlalchemy import Row, text
@@ -25,7 +25,8 @@ _INSERT = text(
     ON CONFLICT (recipient_id, application_id)
         WHERE kind = 'message_posted' AND read_at IS NULL
     DO UPDATE SET created_at = EXCLUDED.created_at
-    RETURNING id
+    -- xmax is 0 on a row this statement inserted, and set on one it updated
+    RETURNING id, (xmax = 0) AS is_new
     """
 )
 # Two opens at once keep the first time.
@@ -111,6 +112,14 @@ def _view(row: Row[Any]) -> NotificationView:
     )
 
 
+class StoredNotification(NamedTuple):
+    """The row a notification was stored in, and whether this insert created it
+    (False when a new message was merged into an unread one)."""
+
+    id: UUID
+    is_new: bool
+
+
 class NotificationRepository:
     """Persistence for Notification. The caller owns the transaction; this never
     commits."""
@@ -118,9 +127,9 @@ class NotificationRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def add(self, notification: Notification) -> UUID:
-        """The id of the stored notification: a new message merged into an unread
-        one keeps that row's id, not this notification's."""
+    async def add(self, notification: Notification) -> StoredNotification:
+        """Where the notification was stored: a new message merged into an unread
+        one keeps that row's id, not this notification's, and is not new."""
         result = await self._session.execute(
             _INSERT,
             {
@@ -131,8 +140,8 @@ class NotificationRepository:
                 "created_at": notification.created_at,
             },
         )
-        stored_id: UUID = result.scalar_one()
-        return stored_id
+        row = result.one()
+        return StoredNotification(id=row.id, is_new=row.is_new)
 
     async def update(self, notification: Notification) -> None:
         await self._session.execute(
