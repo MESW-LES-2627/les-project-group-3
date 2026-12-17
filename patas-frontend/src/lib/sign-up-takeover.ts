@@ -9,7 +9,7 @@ export interface Accounts {
 
 /**
  * US-45: a sign-up for an address that nobody has confirmed takes the address over
- * (ADR 0048).
+ * (ADR 0051).
  *
  * Otherwise whoever registered the address first keeps the password they chose, and
  * gets the account the moment its owner confirms it. An account that was never

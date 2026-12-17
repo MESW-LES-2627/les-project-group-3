@@ -1,4 +1,4 @@
-// US-45 (ADR 0048): an account gets a session only once its email address is
+// US-45 (ADR 0051): an account gets a session only once its email address is
 // confirmed. The scripts confirm their own users the way the emailed link does: they
 // sign the same token with the app's secret and open /api/auth/verify-email, which
 // confirms the address and answers with a session cookie.

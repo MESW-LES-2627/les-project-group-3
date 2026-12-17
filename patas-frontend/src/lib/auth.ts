@@ -69,7 +69,7 @@ export function createAuth({
       : undefined,
     emailAndPassword: {
       enabled: true,
-      // US-45 (ADR 0048): no session until the address is confirmed. Signing up with
+      // US-45 (ADR 0051): no session until the address is confirmed. Signing up with
       // an address that has a confirmed account answers like a new one and sends
       // nothing.
       requireEmailVerification: true,

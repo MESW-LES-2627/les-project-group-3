@@ -1,6 +1,6 @@
 import { parseUsername } from "./username";
 
-// US-45 (ADR 0048): there is no session at sign-up, so the username chosen there is
+// US-45 (ADR 0051): there is no session at sign-up, so the username chosen there is
 // kept with the address until the confirmed account is first used, by whichever link
 // or log-in that happens.
 
