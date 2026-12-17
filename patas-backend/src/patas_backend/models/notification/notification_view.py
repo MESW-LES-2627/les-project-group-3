@@ -7,21 +7,24 @@ from patas_backend.models.notification.notification import NotificationKind
 
 @dataclass(frozen=True)
 class NotificationView:
-    """A notification as the list shows it, with the animal and the other side.
+    """A notification as the list shows it, with its target names joined at read time.
 
-    A read model: the names are joined when it is read, so they stay current. It
-    holds no rules; a notification is marked read through Notification.mark_read.
+    A read model: names stay current, and moderation notifications never expose a
+    reporter's identity (other_name and other_username stay None).
     """
 
     id: UUID
     kind: NotificationKind
-    application_id: UUID
-    animal_name: str
-    # The other side of the request from the one who reads it.
-    other_name: str
-    other_username: str
+    application_id: UUID | None
+    animal_name: str | None
+    # The other side of the request from the one who reads it; None for moderation.
+    other_name: str | None
+    other_username: str | None
     created_at: datetime
     read_at: datetime | None
+    animal_id: UUID | None = None
+    report_id: UUID | None = None
+    report_target: str | None = None
 
 
 @dataclass(frozen=True)

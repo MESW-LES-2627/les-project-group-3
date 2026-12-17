@@ -35,11 +35,11 @@ class NotificationEmail(ABC):
 
     @property
     def other(self) -> str:
-        return self._view.other_name
+        return self._view.other_name or ""
 
     @property
     def animal(self) -> str:
-        return self._view.animal_name
+        return self._view.animal_name or ""
 
     @property
     def conversation_path(self) -> str:
