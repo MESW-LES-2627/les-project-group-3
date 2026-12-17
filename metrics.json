@@ -848,5 +848,22 @@
       "diff_pct": 91.0
     },
     "mutation_pct": 75.8
+  },
+  {
+    "date": "2026-12-17T20:57:37Z",
+    "branch": "staging",
+    "commit": "317a0ac",
+    "title": "Merge pull request #189 from MESW-LES-2627/feat/us-45-confirm-email",
+    "backend": {
+      "tests": 1384,
+      "branch_pct": 94.5,
+      "diff_pct": null
+    },
+    "frontend": {
+      "tests": 653,
+      "branch_pct": 95.9,
+      "diff_pct": 100.0
+    },
+    "mutation_pct": 75.8
   }
 ]
