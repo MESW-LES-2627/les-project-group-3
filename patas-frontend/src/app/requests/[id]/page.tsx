@@ -13,6 +13,7 @@ import {
   markConversationReadAction,
   sendFileAction,
   sendMessageAction,
+  sendQuickRequestAction,
   setHandoverItemAction,
 } from "@/app/requests/actions";
 import { AdoptionGuidelines } from "@/components/adoption/adoption-guidelines";
@@ -146,7 +147,9 @@ async function ConversationContent({ params }: Props) {
             myId={session.user.id}
             initialMessages={messages.messages}
             canSend={canSend(request.status)}
+            isOwner={conversation.role === "owner"}
             send={sendMessageAction}
+            sendQuickRequest={sendQuickRequestAction}
             sendFile={sendFileAction}
             loadAfter={loadMessagesAction}
           />
