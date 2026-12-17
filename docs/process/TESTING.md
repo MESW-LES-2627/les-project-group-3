@@ -25,6 +25,8 @@ not written, and is not counted.
 | Acceptance (frontend) | Board acceptance tests for Next.js/Better Auth flows, through HTTP | `patas-frontend/tests/acceptance` | PostgreSQL |
 
 How to run each one is in the [README](../../README.md#running-tests-and-checks).
+Which test automates each acceptance test of the board is in
+[ACCEPTANCE_TESTS.md](ACCEPTANCE_TESTS.md).
 
 ## What we deliberately do not test
 
