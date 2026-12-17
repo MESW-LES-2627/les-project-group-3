@@ -16,6 +16,7 @@ import {
 import {
   FILE_TYPES,
   MESSAGE_MAX,
+  QUICK_REQUEST_OPTIONS,
   SEND_MESSAGES,
   attachmentUrl,
   fileProblem,
@@ -28,8 +29,10 @@ import {
   type ChatState,
   type LoadMessagesAction,
   type SendAction,
+  type QuickRequestKind,
   type SendFileAction,
   type SendOutcome,
+  type SendQuickRequestAction,
 } from "@/lib/conversation";
 import { liveBus } from "@/lib/live-bus";
 import { shrinkPhoto } from "@/lib/shrink-photo";
@@ -47,8 +50,10 @@ type Props = {
   myId: string;
   initialMessages: ChatMessage[];
   canSend: boolean;
+  isOwner?: boolean;
   send: SendAction;
   sendFile: SendFileAction;
+  sendQuickRequest?: SendQuickRequestAction;
   loadAfter: LoadMessagesAction;
 };
 
@@ -60,8 +65,10 @@ export function ChatThread({
   myId,
   initialMessages,
   canSend,
+  isOwner = false,
   send,
   sendFile,
+  sendQuickRequest,
   loadAfter,
 }: Props) {
   const router = useRouter();
@@ -145,6 +152,17 @@ export function ChatThread({
     setError(null);
     startTransition(async () => {
       settle(await send(applicationId, draft), () => setDraft(""));
+    });
+  }
+
+  // US-23: owner sends a predefined quick request with one tap.
+  function submitQuickRequest(kind: QuickRequestKind) {
+    if (pending || !sendQuickRequest) {
+      return;
+    }
+    setError(null);
+    startTransition(async () => {
+      settle(await sendQuickRequest(applicationId, kind), () => {});
     });
   }
 
@@ -241,6 +259,25 @@ export function ChatThread({
           onSubmit={submit}
           className="grid gap-2 border-t border-line p-3"
         >
+          {isOwner && sendQuickRequest ? (
+            <div
+              role="group"
+              aria-label="Quick requests"
+              className="flex flex-wrap gap-2"
+            >
+              {QUICK_REQUEST_OPTIONS.map((option) => (
+                <button
+                  key={option.kind}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => submitQuickRequest(option.kind)}
+                  className="rounded-full bg-background px-3 py-1.5 text-xs font-medium text-forest ring-1 ring-line transition hover:bg-surface disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <label htmlFor="chat-message" className="sr-only">
             Write a message
           </label>

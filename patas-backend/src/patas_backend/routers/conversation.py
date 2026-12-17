@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 from patas_backend.auth.dependencies import get_current_user
 from patas_backend.models.adoption import ApplicationStatus, InvalidTransition
+from patas_backend.models.adoption.errors import ApplicationUnauthorized
 from patas_backend.models.conversation import (
     MAX_FILE_BYTES,
     ConversationRole,
@@ -18,6 +19,7 @@ from patas_backend.models.conversation import (
     MessageKind,
     MessageView,
 )
+from patas_backend.models.conversation.quick_request import QuickRequestKind
 from patas_backend.models.user import User
 from patas_backend.services.conversation import ConversationService
 from patas_backend.services.file_store import FilesUnavailable
@@ -31,6 +33,13 @@ class MessageBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     body: str
+
+
+class QuickRequestBody(BaseModel):
+    # Unknown fields are a 422: who sends is the caller, never sent.
+    model_config = ConfigDict(extra="forbid")
+
+    kind: QuickRequestKind
 
 
 class FileResponse(BaseModel):
@@ -190,6 +199,32 @@ async def post_message(
         # Also for someone who is neither side: to them the request does not exist.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
     # Sent only while the request is accepted, when files open.
+    return MessageResponse.from_view(view, files_open=True)
+
+
+@router.post(
+    "/applications/{application_id}/quick-requests",
+    response_model=MessageResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def send_quick_request(
+    application_id: UUID,
+    body: QuickRequestBody,
+    actor: Annotated[User, Depends(get_current_user)],
+    service: Annotated[ConversationService, Depends(get_conversation_service)],
+) -> MessageResponse:
+    """Owner sends a one-tap prompt while the request is accepted (US-23)."""
+    try:
+        view = await service.send_quick_request(actor, application_id, body.kind)
+    except ApplicationUnauthorized as error:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(error)) from error
+    except InvalidTransition as error:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {"code": "conversation_closed", "message": str(error)},
+        ) from error
+    if view is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
     return MessageResponse.from_view(view, files_open=True)
 
 

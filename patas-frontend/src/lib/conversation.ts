@@ -225,6 +225,7 @@ export type SendProblem =
   | "closed"
   | "file-type"
   | "file-too-big"
+  | "forbidden"
   | "unavailable";
 
 export const SEND_MESSAGES: Record<SendProblem, string> = {
@@ -234,6 +235,7 @@ export const SEND_MESSAGES: Record<SendProblem, string> = {
   closed: "This request has ended. Messages can no longer be sent.",
   "file-type": "Only photos (JPEG, PNG, WebP) or PDF files can be sent.",
   "file-too-big": "A file can have at most 4 MB.",
+  forbidden: "Only the owner can send quick requests.",
   unavailable: "We could not send that right now. Please try again.",
 };
 
@@ -260,3 +262,33 @@ export type LoadMessagesAction = (
   applicationId: string,
   after: string | null,
 ) => Promise<MessagesResult>;
+
+// US-23: owner one-tap quick requests in an accepted conversation.
+export const QUICK_REQUEST_KINDS = [
+  "home_photos",
+  "other_pets_photos",
+  "meeting",
+] as const;
+
+export type QuickRequestKind = (typeof QUICK_REQUEST_KINDS)[number];
+
+export const QUICK_REQUEST_OPTIONS: readonly {
+  kind: QuickRequestKind;
+  label: string;
+}[] = [
+  { kind: "home_photos", label: "Photos of your home" },
+  { kind: "other_pets_photos", label: "Photos of your other pets" },
+  { kind: "meeting", label: "Schedule a meeting" },
+];
+
+export function isQuickRequestKind(value: unknown): value is QuickRequestKind {
+  return (
+    typeof value === "string" &&
+    (QUICK_REQUEST_KINDS as readonly string[]).includes(value)
+  );
+}
+
+export type SendQuickRequestAction = (
+  applicationId: string,
+  kind: QuickRequestKind,
+) => Promise<SendOutcome>;

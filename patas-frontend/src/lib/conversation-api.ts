@@ -11,6 +11,7 @@ import {
   isChatMessage,
   messageProblem,
   type MessagesResult,
+  type QuickRequestKind,
   type SendOutcome,
   type SendProblem,
 } from "@/lib/conversation";
@@ -22,6 +23,10 @@ function messagesUrl(applicationId: string): string {
 
 function filesUrl(applicationId: string): string {
   return `${backendUrl()}/applications/${encodeURIComponent(applicationId)}/files`;
+}
+
+function quickRequestsUrl(applicationId: string): string {
+  return `${backendUrl()}/applications/${encodeURIComponent(applicationId)}/quick-requests`;
 }
 
 function sendProblem(kind: SendProblem): SendOutcome {
@@ -103,6 +108,49 @@ export async function postMessage(
   if (response.status === 422) {
     // The backend has the same rules as messageProblem, so this names the problem.
     return sendProblem(messageProblem(body) ?? "unavailable");
+  }
+  return sendProblem("unavailable");
+}
+
+// US-23: owner one-tap prompt; the backend enforces ownership and request state.
+export async function postQuickRequest(
+  applicationId: string,
+  kind: QuickRequestKind,
+): Promise<SendOutcome> {
+  if (!UUID_PATTERN.test(applicationId)) {
+    return sendProblem("not-found");
+  }
+  const token = await bearerToken();
+
+  let response: Response;
+  try {
+    response = await fetch(quickRequestsUrl(applicationId), {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ kind }),
+    });
+  } catch {
+    return sendProblem("unavailable");
+  }
+
+  if (response.status === 201) {
+    const payload: unknown = await response.json();
+    return isChatMessage(payload)
+      ? { ok: true, message: payload }
+      : sendProblem("unavailable");
+  }
+  if (response.status === 403) {
+    return sendProblem("forbidden");
+  }
+  if (response.status === 404) {
+    return sendProblem("not-found");
+  }
+  if (response.status === 409) {
+    return sendProblem("closed");
   }
   return sendProblem("unavailable");
 }

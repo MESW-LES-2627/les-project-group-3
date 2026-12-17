@@ -21,10 +21,16 @@ import {
 } from "@/lib/adoption";
 import {
   SEND_MESSAGES,
+  isQuickRequestKind,
   type MessagesResult,
   type SendOutcome,
 } from "@/lib/conversation";
-import { getMessages, postFile, postMessage } from "@/lib/conversation-api";
+import {
+  getMessages,
+  postFile,
+  postMessage,
+  postQuickRequest,
+} from "@/lib/conversation-api";
 import { LOG_MESSAGES, type LogOutcome } from "@/lib/conversation-log";
 import { markConversationRead } from "@/lib/notifications-api";
 import {
@@ -159,6 +165,22 @@ export async function sendMessageAction(
     };
   }
   return postMessage(applicationId, body);
+}
+
+// US-23: owner sends a one-tap quick request. A public endpoint like the others:
+// the arguments are checked here, and the backend enforces role and state.
+export async function sendQuickRequestAction(
+  applicationId: unknown,
+  kind: unknown,
+): Promise<SendOutcome> {
+  if (typeof applicationId !== "string" || !isQuickRequestKind(kind)) {
+    return {
+      ok: false,
+      problem: "unavailable",
+      message: SEND_MESSAGES.unavailable,
+    };
+  }
+  return postQuickRequest(applicationId, kind);
 }
 
 // US-21: the messages after the last one the page has, or all of them.
