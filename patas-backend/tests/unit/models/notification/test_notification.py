@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -89,7 +89,7 @@ def test_moderation_notifications_accept_only_their_target_id() -> None:
     ],
 )
 def test_notification_rejects_mismatched_target(
-    kind: NotificationKind, kwargs: dict[str, object]
+    kind: NotificationKind, kwargs: dict[str, UUID]
 ) -> None:
     with pytest.raises(ValueError):
-        Notification.about(kind, recipient_id=RECIPIENT, at=NOW, **kwargs)  # type: ignore[arg-type]
+        Notification.about(kind, recipient_id=RECIPIENT, at=NOW, **kwargs)

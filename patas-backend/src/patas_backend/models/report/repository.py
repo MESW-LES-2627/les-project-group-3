@@ -9,6 +9,7 @@ from patas_backend.models.conversation import (
     MessageRepository,
     MessageView,
 )
+from patas_backend.models.report.events import ReportResolved
 from patas_backend.models.report.report import Report, ReportStatus, UserReportCounts
 
 _INSERT = text(
@@ -412,11 +413,14 @@ class ReportRepository:
 
     async def resolve_active_listing_reports(
         self, animal_id: UUID
-    ) -> list[tuple[UUID, UUID]]:
+    ) -> list[ReportResolved]:
         rows = await self._session.execute(
             _RESOLVE_ACTIVE_LISTING_REPORTS, {"animal_id": animal_id}
         )
-        return [(row.id, row.reporter_id) for row in rows]
+        return [
+            ReportResolved(report_id=row.id, reporter_id=row.reporter_id)
+            for row in rows
+        ]
 
     async def dismiss_pending_listing_report(self, report_id: UUID) -> UUID | None:
         """Dismiss a pending listing report; return reporter_id or None."""
@@ -436,20 +440,26 @@ class ReportRepository:
 
     async def resolve_active_application_reports(
         self, application_id: UUID
-    ) -> list[tuple[UUID, UUID]]:
+    ) -> list[ReportResolved]:
         rows = await self._session.execute(
             _RESOLVE_ACTIVE_APPLICATION_REPORTS, {"application_id": application_id}
         )
-        return [(row.id, row.reporter_id) for row in rows]
+        return [
+            ReportResolved(report_id=row.id, reporter_id=row.reporter_id)
+            for row in rows
+        ]
 
     async def resolve_active_reports_against_user(
         self, user_id: UUID
-    ) -> list[tuple[UUID, UUID]]:
+    ) -> list[ReportResolved]:
         """Resolve all active reports targeting user_id across all report types."""
         rows = await self._session.execute(
             _RESOLVE_ACTIVE_REPORTS_AGAINST_USER, {"user_id": user_id}
         )
-        return [(row.id, row.reporter_id) for row in rows]
+        return [
+            ReportResolved(report_id=row.id, reporter_id=row.reporter_id)
+            for row in rows
+        ]
 
     async def dismiss_pending_request_report(self, report_id: UUID) -> UUID | None:
         """Dismiss a pending request report; return reporter_id or None."""

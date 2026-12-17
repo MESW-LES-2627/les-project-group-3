@@ -1,8 +1,11 @@
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from patas_backend.models.notification.notification import NotificationKind
+
+ReportTarget = Literal["listing", "request", "conversation"]
 
 
 @dataclass(frozen=True)
@@ -24,7 +27,7 @@ class NotificationView:
     read_at: datetime | None
     animal_id: UUID | None = None
     report_id: UUID | None = None
-    report_target: str | None = None
+    report_target: ReportTarget | None = None
 
 
 @dataclass(frozen=True)

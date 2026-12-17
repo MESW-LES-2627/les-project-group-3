@@ -6,7 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
 from patas_backend.auth.dependencies import get_current_user
-from patas_backend.models.notification import NotificationKind, NotificationView
+from patas_backend.models.notification import (
+    NotificationKind,
+    NotificationView,
+)
+from patas_backend.models.notification.notification_view import ReportTarget
 from patas_backend.models.user import User
 from patas_backend.services.notifications import NotificationService
 
@@ -19,7 +23,7 @@ class NotificationResponse(BaseModel):
     application_id: UUID | None
     animal_id: UUID | None = None
     report_id: UUID | None = None
-    report_target: str | None = None
+    report_target: ReportTarget | None = None
     animal_name: str | None
     # The other side of the request from the caller; None for moderation notices.
     other_name: str | None
