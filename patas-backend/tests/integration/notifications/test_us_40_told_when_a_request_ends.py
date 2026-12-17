@@ -188,17 +188,20 @@ async def test_an_admin_removing_the_listing_tells_each_open_applicant(
     removed = await reports.remove_reported_listing(report.id, "Fake listing")
 
     assert removed is not None
-    # The owner's "your listing was removed" is US-44's, not this story's
+    # US-40 tells each open applicant their request was closed (once each),
+    # and US-44 tells the owner (listing_removed) and reporter (report_resolved).
     assert await _told(session_factory) == Counter(
         {
             (world.bruno, "request_closed", from_bruno.id): 1,
             (world.carla, "request_closed", from_carla.id): 1,
+            (world.ana, "listing_removed", None): 1,
+            (world.carla, "report_resolved", None): 1,
         }
     )
 
 
 @pytest.mark.parametrize("status", [S.OPEN, S.ACCEPTED])
-async def test_an_admin_removing_one_request_tells_nobody(
+async def test_an_admin_removing_one_request_tells_reporter_and_applicant(
     session_factory: Factory, world: World, status: ApplicationStatus
 ) -> None:
     request = await persist_application(
@@ -216,4 +219,11 @@ async def test_an_admin_removing_one_request_tells_nobody(
 
     assert removed is not None
     assert removed.status is S.CLOSED
-    assert await _told(session_factory) == Counter()
+    # US-44: reporter (Ana) gets report_resolved; reported creator (Bruno) gets
+    # request_removed. Neither gets request_closed.
+    assert await _told(session_factory) == Counter(
+        {
+            (world.ana, "report_resolved", None): 1,
+            (world.bruno, "request_removed", request.id): 1,
+        }
+    )

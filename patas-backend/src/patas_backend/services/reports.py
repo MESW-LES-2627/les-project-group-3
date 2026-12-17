@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -8,6 +9,7 @@ from patas_backend.models.adoption import (
     CLOSE_REASON_SUSPENDED,
     AdoptionApplication,
     AdoptionApplicationRepository,
+    ApplicationRemovedByAdmin,
 )
 from patas_backend.models.animal import Animal, AnimalRepository
 from patas_backend.models.conversation import MessageView
@@ -15,7 +17,9 @@ from patas_backend.models.events import DomainEvent
 from patas_backend.models.report import (
     ActiveReportExists,
     Report,
+    ReportDismissed,
     ReportRepository,
+    ReportResolved,
     UserReportCounts,
 )
 from patas_backend.models.user import User, UserRepository
@@ -99,8 +103,15 @@ class ReportService:
 
             animal.remove_by_admin(reason)
             await animals.update(animal)
-            await reports.resolve_active_listing_reports(animal.id)
-            events = await self._dispatcher.dispatch(animal.pull_events(), session)
+            resolved = await reports.resolve_active_listing_reports(animal.id)
+            pending_events: list[DomainEvent] = [
+                *animal.pull_events(),
+                *(
+                    ReportResolved(report_id=rid, reporter_id=uid)
+                    for rid, uid in resolved
+                ),
+            ]
+            events = await self._dispatcher.dispatch(pending_events, session)
 
         await self._dispatcher.publish(events)
         return animal
@@ -108,23 +119,47 @@ class ReportService:
     async def dismiss_listing_report(self, report_id: UUID) -> bool:
         """The admin decides a listing report needs no action; the listing stays."""
         async with self._session_factory.begin() as session:
-            return await ReportRepository(session).dismiss_pending_listing_report(
-                report_id
+            reporter_id = await ReportRepository(
+                session
+            ).dismiss_pending_listing_report(report_id)
+            if reporter_id is None:
+                return False
+            events = await self._dispatcher.dispatch(
+                [ReportDismissed(report_id=report_id, reporter_id=reporter_id)],
+                session,
             )
+        await self._dispatcher.publish(events)
+        return True
 
     async def dismiss_request_report(self, report_id: UUID) -> bool:
         """The admin decides a request report needs no action; the request stays."""
         async with self._session_factory.begin() as session:
-            return await ReportRepository(session).dismiss_pending_request_report(
-                report_id
+            reporter_id = await ReportRepository(
+                session
+            ).dismiss_pending_request_report(report_id)
+            if reporter_id is None:
+                return False
+            events = await self._dispatcher.dispatch(
+                [ReportDismissed(report_id=report_id, reporter_id=reporter_id)],
+                session,
             )
+        await self._dispatcher.publish(events)
+        return True
 
     async def dismiss_message_report(self, report_id: UUID) -> bool:
         """The admin decides a message report needs no action; the request stays."""
         async with self._session_factory.begin() as session:
-            return await ReportRepository(session).dismiss_pending_message_report(
-                report_id
+            reporter_id = await ReportRepository(
+                session
+            ).dismiss_pending_message_report(report_id)
+            if reporter_id is None:
+                return False
+            events = await self._dispatcher.dispatch(
+                [ReportDismissed(report_id=report_id, reporter_id=reporter_id)],
+                session,
             )
+        await self._dispatcher.publish(events)
+        return True
 
     async def remove_reported_request(
         self, report_id: UUID, reason: str
@@ -165,8 +200,18 @@ class ReportService:
 
             application.remove_by_admin(reason)
             await applications.update(application)
-            await reports.resolve_active_application_reports(application.id)
-            events = await self._dispatcher.dispatch(application.pull_events(), session)
+            resolved = await reports.resolve_active_application_reports(application.id)
+            reporter_ids = frozenset(uid for _, uid in resolved)
+            pending_events: list[DomainEvent] = [
+                replace(event, exclude_recipient_ids=reporter_ids)
+                if isinstance(event, ApplicationRemovedByAdmin)
+                else event
+                for event in application.pull_events()
+            ]
+            pending_events.extend(
+                ReportResolved(report_id=rid, reporter_id=uid) for rid, uid in resolved
+            )
+            events = await self._dispatcher.dispatch(pending_events, session)
 
         await self._dispatcher.publish(events)
         return application
@@ -252,7 +297,12 @@ class ReportService:
                 await applications.update(application)
                 pending_events.extend(application.pull_events())
 
-            await ReportRepository(session).resolve_active_reports_against_user(user.id)
+            resolved = await ReportRepository(
+                session
+            ).resolve_active_reports_against_user(user.id)
+            pending_events.extend(
+                ReportResolved(report_id=rid, reporter_id=uid) for rid, uid in resolved
+            )
             events = await self._dispatcher.dispatch(pending_events, session)
 
         await self._dispatcher.publish(events)
