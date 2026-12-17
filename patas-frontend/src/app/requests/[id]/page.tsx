@@ -15,6 +15,7 @@ import {
   sendMessageAction,
   setHandoverItemAction,
 } from "@/app/requests/actions";
+import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
 import { AdoptionGuidelines } from "@/components/adoption/adoption-guidelines";
 import { ChatThread } from "@/components/adoption/chat-thread";
 import { ConversationLog } from "@/components/adoption/conversation-log";
@@ -119,6 +120,12 @@ async function ConversationContent({ params }: Props) {
             ) : null}
           </div>
         </div>
+        {request.is_removed_by_admin ? (
+          <AdminRemovalNotice
+            subject="request"
+            reason={request.admin_removal_reason ?? null}
+          />
+        ) : null}
         {showsGuidelines(request.status) ? <AdoptionGuidelines /> : null}
         {/* US-41: the "other side confirmed" notification leads here, so the
             handover can be confirmed here as on the Requests page. */}
