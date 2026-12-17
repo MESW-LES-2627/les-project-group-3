@@ -36,10 +36,25 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(mutation.score(stats(killed=8, survived=2, skipped=5)), (8, 10))
 
 
+class FloorTest(unittest.TestCase):
+    def test_exactly_the_floor_passes(self):
+        self.assertIsNone(mutation.below_floor(70, 100, 70))
+
+    def test_just_under_the_floor_fails_and_says_by_how_much(self):
+        message = mutation.below_floor(69, 100, 70)
+        self.assertIsNotNone(message)
+        self.assertIn("69.0%", message)
+        self.assertIn("70%", message)
+
+
 class MainTest(unittest.TestCase):
-    def test_reports_a_score(self):
+    def test_passes_when_the_score_is_above_the_floor(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(mutation.main(["m", report(tmp, stats(killed=8, survived=2))]), 0)
+            self.assertEqual(mutation.main(["m", report(tmp, stats(killed=99, survived=1))]), 0)
+
+    def test_fails_when_the_score_is_under_the_floor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(mutation.main(["m", report(tmp, stats(killed=1, survived=99))]), 1)
 
     def test_fails_when_no_mutant_was_tried(self):
         with tempfile.TemporaryDirectory() as tmp:

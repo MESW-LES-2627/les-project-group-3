@@ -31,8 +31,8 @@ said how much of the logic they reach, the frontend had no tests, and the deploy
    (`scripts/quality/gate.py`). A missing report fails the gate; it never reads as a
    pass.
 6. **Mutation testing (`mutmut`) on the domain.** Only unit tests run, and repositories
-   are left out because integration tests cover them. The score is reported and never
-   blocks, but a run that tried no mutants fails. `mutmut` does not run on Windows, so
+   are left out because integration tests cover them. The score has a floor in
+   `quality.json` (see the 2026-12-17 note below), and a run that tried no mutants fails. `mutmut` does not run on Windows, so
    it is installed by the CI job and is not a project dependency.
 7. **A dependency audit** of the production dependencies of both sides (`pip-audit`,
    `pnpm audit`).
@@ -43,6 +43,15 @@ said how much of the logic they reach, the frontend had no tests, and the deploy
    GitHub Pages from a `gh-pages` branch that CI writes, for `staging` and `main`,
    backend and frontend side by side. What could not be measured is `n/d`, never `0`.
 10. **Pull requests go to `staging`, then `staging` to `main`.** CI runs on both.
+
+**Note, 2026-12-17 (after the iteration 3 review).** The mutation score now has a floor,
+`mutation_score_min` in `quality.json` (70 %, proposed). `scripts/quality/mutation.py` fails
+the *Mutation Testing (domain)* job under it. The score was between 70.6 % and 76.0 % on
+`staging` in December (gh-pages metrics), and the job takes about a minute and a half, so it
+can gate a pull request without slowing it down. The step now runs with `pipefail`:
+before, the `tee` into the run summary hid the script's exit code, so not even a run with
+no mutants could fail the job. To block a merge, the job must also be added to the
+required checks of the `staging` and `main` rules, which only an administrator can do.
 
 ## Alternatives not taken
 
@@ -60,7 +69,8 @@ said how much of the logic they reach, the frontend had no tests, and the deploy
 `AGENTS.md` section 6 asks for decisions shared by the team to be agreed before they are
 implemented. These are proposals until the team accepts them:
 
-* the levels: 90 % of the changed lines and an 85 % branch floor;
+* the levels: 90 % of the changed lines, an 85 % branch floor and a 70 % mutation
+  floor;
 * the audit thresholds: any known vulnerability in the backend, high or above in the
   frontend;
 * the scope, which includes `routers/` and `auth/` on the backend;

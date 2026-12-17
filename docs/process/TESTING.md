@@ -69,7 +69,7 @@ as not noticed.
 | :-- | :-- | :-- |
 | Lines changed in a pull request | at least 90 % covered **(proposed)** | CI fails below it |
 | Whole project, branch coverage | at least 85 % **(proposed)** | CI fails below it |
-| Mutation score on `models/` | reported | does not block |
+| Mutation score on `models/` | at least 70 % **(proposed)** | CI fails below it |
 
 Both sides, backend and frontend, are held to the same levels.
 

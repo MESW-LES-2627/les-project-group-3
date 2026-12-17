@@ -206,7 +206,7 @@ jobs:
           uvx --from diff-cover==11.0.1 diff-cover coverage/coverage-frontend/cobertura-coverage.xml \
             --compare-branch="$BASE" --fail-under="$MIN"
 
-  # Reported, never blocking: nothing else waits for it (see docs/process/TESTING.md).
+  # Fails under the mutation floor in quality.json (see docs/process/TESTING.md).
   mutation:
     name: Mutation Testing (domain)
     runs-on: ubuntu-latest
@@ -235,6 +235,7 @@ jobs:
       - name: Mutation Score
         working-directory: ./patas-backend
         run: |
+          set -o pipefail
           uv run --no-sync --with mutmut==3.8.1 mutmut export-cicd-stats
           python3 ../scripts/quality/mutation.py mutants/mutmut-cicd-stats.json | tee -a "$GITHUB_STEP_SUMMARY"
 

@@ -1,4 +1,5 @@
 {
   "diff_coverage_min": 90,
-  "branch_coverage_min": 85
+  "branch_coverage_min": 85,
+  "mutation_score_min": 70
 }
