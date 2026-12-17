@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from patas_backend.auth.dependencies import get_current_user
 from patas_backend.config import Settings
 from patas_backend.models.user import InvalidUser, User, UsernameTaken
+from patas_backend.services.rate_limit import limit_username_check
 from patas_backend.services.storage import (
     MAX_PHOTO_BYTES,
     InvalidUploadUrl,
@@ -169,7 +170,11 @@ async def update_me(
 
 # Public: the register page asks before the account exists. It says no more than
 # trying to sign up with the username would (ADR 0024, decision 5).
-@router.get("/usernames/{username}", response_model=UsernameAvailabilityResponse)
+@router.get(
+    "/usernames/{username}",
+    response_model=UsernameAvailabilityResponse,
+    dependencies=[Depends(limit_username_check)],
+)
 async def username_availability(
     username: str, service: Annotated[UserService, Depends(get_user_service)]
 ) -> UsernameAvailabilityResponse:
