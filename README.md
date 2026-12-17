@@ -76,7 +76,7 @@ not need to install Python, `uv`, Node.js, or pnpm on your machine.
 ### Prerequisites
 
 - Docker Engine with the Docker Compose v2 plugin
-- Ports `3000`, `5433`, `8000`, and `9090` available on your machine
+- Ports `1025`, `3000`, `5433`, `8000`, `8025`, and `9090` available on your machine
 
 Run all commands below from the repository root, where `docker-compose.yml` is located.
 
@@ -160,8 +160,10 @@ production secrets.
 ### Demo: publish an animal and see it in the catalog
 
 1. Open <http://localhost:3000>. Visitors land on the public catalog (`/animals`).
-2. Create an account at `/register`; you are taken back to the catalog, which now
-   shows **Publish an animal**.
+2. Create an account at `/register`, then confirm your email address: the email is
+   caught by Mailpit at <http://localhost:8025>. Its link signs you in and opens a
+   confirmation page; continue from there to the catalog, which now shows
+   **Publish an animal**.
 3. Publish an animal (name, species, optional age). It appears in the catalog as
    `available`, owned by you. A blank name is rejected by the backend's domain and
    nothing is stored.
@@ -169,7 +171,11 @@ production secrets.
 
 Optional: `pnpm seed:demo` (in `patas-frontend`, with the stack running) fills the
 catalog with sample animals published by three demo users through the application.
-Their password is printed by the script and is for local use only.
+Their password is printed by the script and is for local use only. The script
+confirms the demo users' email addresses itself, signing the link with Docker
+Compose's default `BETTER_AUTH_SECRET`; if you set another one in `.env`, run it with
+the same `BETTER_AUTH_SECRET` (the same goes for `pnpm seed:animals` and
+`pnpm smoke:auth`).
 
 It also registers `admin.demo@example.com` (same password, no animals). It is a
 regular user until you make it an admin, see
@@ -194,8 +200,8 @@ with access to the database ([ADR 0031](docs/architecture/adr/0031-granting-plat
 The command does not create accounts, and it is safe to run again. Add `--revoke`
 before the email to make the person a regular user again.
 
-1. The person registers in the application and logs in once (for example, opens
-   their profile). That first visit creates their row in `patas.users`.
+1. The person registers in the application, confirms their email address and logs
+   in once (for example, opens their profile). That first visit creates their row in `patas.users`.
 2. Make them an admin:
 
    - **Local (Docker Compose):** from the repository root,

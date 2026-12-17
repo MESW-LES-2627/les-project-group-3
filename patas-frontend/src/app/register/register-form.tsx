@@ -1,53 +1,75 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ResendConfirmationForm } from "@/components/resend-confirmation-form";
 import { authClient } from "@/lib/auth-client";
+import {
+  checkYourEmailMessage,
+  confirmEmailCallback,
+  EXISTING_ACCOUNT_NOTE,
+} from "@/lib/email-verification";
 import { USERNAME_RULE } from "@/lib/username";
 
-import { checkUsername, claimUsername } from "./actions";
+import { checkUsername } from "./actions";
 
 export function RegisterForm() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [claimFailed, setClaimFailed] = useState(false);
   const [pending, setPending] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setPending(true);
     const form = new FormData(event.currentTarget);
-    const username = String(form.get("username"));
+    const username = String(form.get("username")).trim();
+    const email = String(form.get("email")).trim();
     const check = await checkUsername(username);
     if (!check.ok) {
       setPending(false);
       setError(check.error);
       return;
     }
+    // US-45: no session until the address is confirmed. The username waits on the
+    // server, and is claimed once the link in the email has signed the account in.
     const { error } = await authClient.signUp.email({
       name: String(form.get("name")),
-      email: String(form.get("email")),
+      email,
       password: String(form.get("password")),
+      callbackURL: confirmEmailCallback(username),
     });
+    setPending(false);
     if (error) {
-      setPending(false);
       setError(error.message ?? "Registration failed");
       return;
     }
-    // Someone may have taken it since the check: the account exists with a
-    // username made from the name, which can be changed on the profile.
-    const claim = await claimUsername(username);
-    setPending(false);
-    if (!claim.ok) {
-      setClaimFailed(true);
-      setError(`Your account was created, but: ${claim.error}`);
-      return;
-    }
-    router.replace("/animals");
-    router.refresh();
+    setSentTo(email);
+  }
+
+  if (sentTo) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+        >
+          <p className="font-semibold">Check your email</p>
+          <p>{checkYourEmailMessage(sentTo)}</p>
+        </div>
+        <p className="text-sm text-neutral-700">
+          {EXISTING_ACCOUNT_NOTE}{" "}
+          <Link href="/forgot-password" className="underline">
+            Reset your password
+          </Link>
+        </p>
+        <p className="text-sm text-neutral-700">
+          No email? Check your spam folder, or ask for a new link.
+        </p>
+        <ResendConfirmationForm email={sentTo} />
+      </div>
+    );
   }
 
   return (
@@ -102,14 +124,6 @@ export function RegisterForm() {
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}
-          {claimFailed && (
-            <>
-              {" "}
-              <Link href="/profile" className="underline">
-                Choose another one on your profile.
-              </Link>
-            </>
-          )}
         </p>
       )}
       <button

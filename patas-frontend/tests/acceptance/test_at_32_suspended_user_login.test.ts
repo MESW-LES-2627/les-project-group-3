@@ -13,6 +13,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createAuth, createDomainUserSuspensionChecker } from "@/lib/auth";
 import { InMemoryEmailSender } from "@/lib/email-sender";
 
+import { cookieOf, firstUrl } from "./support/auth-harness";
+
 const BASE_URL = "http://localhost:3000";
 const TEST_DATABASE = "patas_test_at_32";
 const DEFAULT_DB_URL =
@@ -47,6 +49,7 @@ const TEST_SCHEMA = "patas_auth_at_32";
 describe("AT-32: A suspended user cannot log in or keep using an existing session", () => {
   let pool: Pool;
   let auth: ReturnType<typeof createAuth>;
+  const emailSender = new InMemoryEmailSender();
 
   async function postJson(path: string, body: Record<string, unknown>) {
     const response = await auth.handler(
@@ -101,7 +104,7 @@ describe("AT-32: A suspended user cannot log in or keep using an existing sessio
       database: pool,
       baseURL: BASE_URL,
       secret: "test-secret-at-least-32-characters-long",
-      emailSender: new InMemoryEmailSender(),
+      emailSender,
       isUserSuspended: createDomainUserSuspensionChecker(pool),
     });
 
@@ -130,10 +133,12 @@ describe("AT-32: A suspended user cannot log in or keep using an existing sessio
     });
     expect(signUp.status).toBe(200);
     const brunoId = (signUp.json.user as { id: string }).id;
-    const cookie = signUp.headers
-      .getSetCookie()
-      .map((entry) => entry.split(";")[0])
-      .join("; ");
+    // US-45: the confirmation link, not the sign-up, gives Bruno his session.
+    const confirmed = await auth.handler(
+      new Request(firstUrl(emailSender.sent.at(-1)?.text ?? ""), { method: "GET" }),
+    );
+    const cookie = cookieOf(confirmed.headers);
+    expect(cookie).toContain("session_token");
 
     await pool.query(
       "INSERT INTO patas.users (id, is_suspended) VALUES ($1, FALSE)",

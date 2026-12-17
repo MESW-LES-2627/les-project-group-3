@@ -63,3 +63,17 @@ Staging sends real emails through an SMTP relay configured via environment varia
 Generate a strong random string and set `INTERNAL_EMAIL_SECRET` to the **same value** on both:
 * Render staging backend service (Step 3)
 * Vercel staging frontend project (Step 4)
+
+## 6. Confirm Existing Accounts (US-45)
+Since US-45 an account must confirm its email address before it can log in ([ADR 0051](architecture/adr/0051-confirm-email-at-sign-up.md)). Accounts created before that change are not confirmed, so run this **once per database, right after the deploy** that brings US-45 (staging first, then production when it reaches `main`). Alembic does not touch `patas_auth`, so this is not a migration.
+
+1. Note when the deploy that brings US-45 went live, in UTC (for example from the Vercel deployment). Only accounts created before it are confirmed: an account created after it has not proved it owns its address, so the statement can be run again at any time without confirming one.
+2. Open the Neon SQL Editor of that environment's project, or use `psql` with its connection string (the one from the Neon dashboard, without `+asyncpg`).
+3. Run, with that time in place of `2026-12-14 18:00:00+00`:
+   ```sql
+   UPDATE patas_auth."user" SET "emailVerified" = true
+   WHERE "emailVerified" = false AND "createdAt" < '2026-12-14 18:00:00+00';
+   ```
+4. Locally (Docker Compose), open `docker compose exec db psql -U patas_admin -d patas_db` and run the same statement, with the time you started the US-45 version.
+
+Until it runs, an older account is asked to confirm its address at its next login, and a new link is emailed to it. Run it soon after the deploy all the same: until then, an older account that has no session left (its owner logged out) can be taken over by a new sign-up with its address (ADR 0051, decision 7). The confirmation emails use the same SMTP settings and `INTERNAL_EMAIL_SECRET` as the password reset (Step 5); nothing new is needed.
