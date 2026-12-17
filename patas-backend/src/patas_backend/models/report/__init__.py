@@ -1,3 +1,4 @@
+from patas_backend.models.report.events import ReportDismissed, ReportResolved
 from patas_backend.models.report.report import (
     ActiveReportExists,
     InvalidReport,
@@ -11,7 +12,9 @@ __all__ = [
     "ActiveReportExists",
     "InvalidReport",
     "Report",
+    "ReportDismissed",
     "ReportRepository",
+    "ReportResolved",
     "ReportStatus",
     "UserReportCounts",
 ]

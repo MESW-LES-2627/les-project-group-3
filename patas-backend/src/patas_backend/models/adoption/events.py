@@ -57,3 +57,6 @@ class ApplicationRemovedByAdmin(ApplicationEvent):
     # An accepted application had reserved the animal, so removing it frees it.
     was_accepted: bool
     reason: str | None = None
+    # US-44: participants who reported this request/conversation already receive
+    # report_resolved and should not also receive request_removed.
+    exclude_recipient_ids: frozenset[UUID] = frozenset()

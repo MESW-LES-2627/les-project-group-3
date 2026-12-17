@@ -18,10 +18,12 @@ from patas_backend.models.adoption import (
     ApplicationAdopted,
     ApplicationClosed,
     ApplicationDeclined,
+    ApplicationRemovedByAdmin,
     ApplicationSubmitted,
     ApplicationWithdrawn,
     HandoverConfirmed,
 )
+from patas_backend.models.animal import AnimalRemovedByAdmin, AnimalRepository
 from patas_backend.models.conversation import MessagePosted
 from patas_backend.models.events import DomainEvent
 from patas_backend.models.notification import (
@@ -30,6 +32,7 @@ from patas_backend.models.notification import (
     NotificationKind,
     NotificationRepository,
 )
+from patas_backend.models.report import ReportDismissed, ReportResolved
 from patas_backend.services.events import EventDispatcher
 
 
@@ -49,12 +52,17 @@ async def _notify(
     session: AsyncSession,
     kind: NotificationKind,
     recipient_id: UUID,
-    application_id: UUID,
+    application_id: UUID | None = None,
+    *,
+    animal_id: UUID | None = None,
+    report_id: UUID | None = None,
 ) -> list[DomainEvent]:
     notification = Notification.about(
         kind,
         recipient_id=recipient_id,
         application_id=application_id,
+        animal_id=animal_id,
+        report_id=report_id,
         at=datetime.now(UTC),
     )
     stored = await NotificationRepository(session).add(notification)
@@ -167,15 +175,77 @@ async def notify_handover_confirmed(
     )
 
 
+async def notify_report_resolved(
+    event: ReportResolved, session: AsyncSession
+) -> list[DomainEvent]:
+    # US-44: inform the reporter that their report resulted in moderation action.
+    return await _notify(
+        session,
+        NotificationKind.REPORT_RESOLVED,
+        event.reporter_id,
+        report_id=event.report_id,
+    )
+
+
+async def notify_report_dismissed(
+    event: ReportDismissed, session: AsyncSession
+) -> list[DomainEvent]:
+    # US-44: inform the reporter that their report was reviewed and dismissed.
+    return await _notify(
+        session,
+        NotificationKind.REPORT_DISMISSED,
+        event.reporter_id,
+        report_id=event.report_id,
+    )
+
+
+async def notify_listing_removed(
+    event: AnimalRemovedByAdmin, session: AsyncSession
+) -> list[DomainEvent]:
+    # US-44: inform the listing owner anonymously (never reveal who reported them).
+    animal = await AnimalRepository(session).get_by_id(event.animal_id)
+    if animal is None:
+        raise LookupError(f"animal {event.animal_id} no longer exists")
+    return await _notify(
+        session,
+        NotificationKind.LISTING_REMOVED,
+        animal.owner_id,
+        animal_id=animal.id,
+    )
+
+
+async def notify_request_removed(
+    event: ApplicationRemovedByAdmin, session: AsyncSession
+) -> list[DomainEvent]:
+    # US-44: inform the reported participant(s) anonymously; never notify the
+    # participant who filed the report (they already receive report_resolved).
+    application = await _application(session, event.application_id)
+    told: list[DomainEvent] = []
+    for recipient_id in (application.applicant_id, application.owner_id):
+        if recipient_id in event.exclude_recipient_ids:
+            continue
+        told += await _notify(
+            session,
+            NotificationKind.REQUEST_REMOVED,
+            recipient_id,
+            application.id,
+        )
+    return told
+
+
 def register_notification_handlers(dispatcher: EventDispatcher) -> None:
     dispatcher.register(ApplicationSubmitted, notify_request_received)
     dispatcher.register(ApplicationAccepted, notify_request_accepted)
     dispatcher.register(ApplicationDeclined, notify_request_declined)
     dispatcher.register(MessagePosted, notify_message_posted)
-    # US-40. An administrator's removal of one request (ApplicationRemovedByAdmin)
-    # tells nobody here: the outcome of moderation is US-44's.
+    # US-40
     dispatcher.register(ApplicationWithdrawn, notify_request_withdrawn)
     dispatcher.register(ApplicationClosed, notify_request_closed)
     dispatcher.register(ApplicationAdopted, notify_request_adopted)
     # US-41
     dispatcher.register(HandoverConfirmed, notify_handover_confirmed)
+    # US-44: moderation outcome notifications
+    dispatcher.register(ReportResolved, notify_report_resolved)
+    dispatcher.register(ReportDismissed, notify_report_dismissed)
+    dispatcher.register(AnimalRemovedByAdmin, notify_listing_removed)
+    dispatcher.register(ApplicationRemovedByAdmin, notify_request_removed)

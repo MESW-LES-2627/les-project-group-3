@@ -17,6 +17,7 @@ import {
   type ApplicationStatus,
 } from "@/lib/adoption-status";
 
+import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
 import { AnimalPhoto } from "@/components/animal/animal-photo";
 import {
   timelineRefreshKey,
@@ -161,6 +162,15 @@ export function SentRequestList({
                   </p>
                 </div>
               </div>
+
+              {request.is_removed_by_admin ? (
+                <div className="mt-4">
+                  <AdminRemovalNotice
+                    subject="request"
+                    reason={request.admin_removal_reason ?? null}
+                  />
+                </div>
+              ) : null}
 
               <p className="mt-4 text-sm font-medium text-forest">Your note</p>
               <p className="mt-1 whitespace-pre-wrap text-sm text-muted">

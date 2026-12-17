@@ -100,6 +100,8 @@ export type SentRequest = {
   handover_checked: string[];
   // When the owner accepted; null if never. From then on there is a conversation.
   accepted_at: string | null;
+  is_removed_by_admin?: boolean;
+  admin_removal_reason?: string | null;
   created_at: string;
 };
 
@@ -126,6 +128,11 @@ export function isSentRequest(value: unknown): value is SentRequest {
       typeof r.applicant_confirmed_at === "string") &&
     isStringArray(r.handover_checked) &&
     (r.accepted_at === null || typeof r.accepted_at === "string") &&
+    (r.is_removed_by_admin === undefined ||
+      typeof r.is_removed_by_admin === "boolean") &&
+    (r.admin_removal_reason === undefined ||
+      r.admin_removal_reason === null ||
+      typeof r.admin_removal_reason === "string") &&
     typeof r.created_at === "string"
   );
 }
@@ -153,6 +160,8 @@ export type ReceivedRequest = {
   handover_checked: string[];
   // When the owner accepted; null if never. From then on there is a conversation.
   accepted_at: string | null;
+  is_removed_by_admin?: boolean;
+  admin_removal_reason?: string | null;
   created_at: string;
 };
 
@@ -187,6 +196,11 @@ export function isReceivedRequest(value: unknown): value is ReceivedRequest {
       typeof request.applicant_confirmed_at === "string") &&
     isStringArray(request.handover_checked) &&
     (request.accepted_at === null || typeof request.accepted_at === "string") &&
+    (request.is_removed_by_admin === undefined ||
+      typeof request.is_removed_by_admin === "boolean") &&
+    (request.admin_removal_reason === undefined ||
+      request.admin_removal_reason === null ||
+      typeof request.admin_removal_reason === "string") &&
     typeof request.created_at === "string"
   );
 }

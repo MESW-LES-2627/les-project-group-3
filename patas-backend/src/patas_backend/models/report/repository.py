@@ -9,6 +9,7 @@ from patas_backend.models.conversation import (
     MessageRepository,
     MessageView,
 )
+from patas_backend.models.report.events import ReportResolved
 from patas_backend.models.report.report import Report, ReportStatus, UserReportCounts
 
 _INSERT = text(
@@ -49,6 +50,7 @@ _RESOLVE_ACTIVE_LISTING_REPORTS = text(
     SET status = 'resolved'
     WHERE reported_animal_id = :animal_id
       AND status IN ('pending', 'under_review')
+    RETURNING id, reporter_id
     """
 )
 _DISMISS_PENDING_LISTING_REPORT = text(
@@ -58,7 +60,7 @@ _DISMISS_PENDING_LISTING_REPORT = text(
     WHERE id = :report_id
       AND status = 'pending'
       AND reported_animal_id IS NOT NULL
-    RETURNING id
+    RETURNING reporter_id
     """
 )
 _PENDING_REQUEST_APPLICATION_ID = text(
@@ -88,6 +90,7 @@ _RESOLVE_ACTIVE_APPLICATION_REPORTS = text(
           reported_request_id = :application_id
           OR reported_conversation_id = :application_id
       )
+    RETURNING id, reporter_id
     """
 )
 _RESOLVE_ACTIVE_REPORTS_AGAINST_USER = text(
@@ -111,6 +114,7 @@ _RESOLVE_ACTIVE_REPORTS_AGAINST_USER = text(
                 )
           )
       )
+    RETURNING r.id, r.reporter_id
     """
 )
 _DISMISS_PENDING_REQUEST_REPORT = text(
@@ -120,7 +124,7 @@ _DISMISS_PENDING_REQUEST_REPORT = text(
     WHERE id = :report_id
       AND status = 'pending'
       AND reported_request_id IS NOT NULL
-    RETURNING id
+    RETURNING reporter_id
     """
 )
 _DISMISS_PENDING_MESSAGE_REPORT = text(
@@ -130,7 +134,7 @@ _DISMISS_PENDING_MESSAGE_REPORT = text(
     WHERE id = :report_id
       AND status = 'pending'
       AND reported_conversation_id IS NOT NULL
-    RETURNING id
+    RETURNING reporter_id
     """
 )
 _APPLICATION = text(
@@ -407,17 +411,22 @@ class ReportRepository:
             _PENDING_LISTING_ANIMAL_ID, {"report_id": report_id}
         )
 
-    async def resolve_active_listing_reports(self, animal_id: UUID) -> None:
-        await self._session.execute(
+    async def resolve_active_listing_reports(
+        self, animal_id: UUID
+    ) -> list[ReportResolved]:
+        rows = await self._session.execute(
             _RESOLVE_ACTIVE_LISTING_REPORTS, {"animal_id": animal_id}
         )
+        return [
+            ReportResolved(report_id=row.id, reporter_id=row.reporter_id)
+            for row in rows
+        ]
 
-    async def dismiss_pending_listing_report(self, report_id: UUID) -> bool:
-        """Dismiss a pending listing report; False if there is none to dismiss."""
-        dismissed = await self._session.scalar(
+    async def dismiss_pending_listing_report(self, report_id: UUID) -> UUID | None:
+        """Dismiss a pending listing report; return reporter_id or None."""
+        return await self._session.scalar(
             _DISMISS_PENDING_LISTING_REPORT, {"report_id": report_id}
         )
-        return dismissed is not None
 
     async def pending_request_application_id(self, report_id: UUID) -> UUID | None:
         return await self._session.scalar(
@@ -429,30 +438,40 @@ class ReportRepository:
             _PENDING_MESSAGE_APPLICATION_ID, {"report_id": report_id}
         )
 
-    async def resolve_active_application_reports(self, application_id: UUID) -> None:
-        await self._session.execute(
+    async def resolve_active_application_reports(
+        self, application_id: UUID
+    ) -> list[ReportResolved]:
+        rows = await self._session.execute(
             _RESOLVE_ACTIVE_APPLICATION_REPORTS, {"application_id": application_id}
         )
+        return [
+            ReportResolved(report_id=row.id, reporter_id=row.reporter_id)
+            for row in rows
+        ]
 
-    async def resolve_active_reports_against_user(self, user_id: UUID) -> None:
+    async def resolve_active_reports_against_user(
+        self, user_id: UUID
+    ) -> list[ReportResolved]:
         """Resolve all active reports targeting user_id across all report types."""
-        await self._session.execute(
+        rows = await self._session.execute(
             _RESOLVE_ACTIVE_REPORTS_AGAINST_USER, {"user_id": user_id}
         )
+        return [
+            ReportResolved(report_id=row.id, reporter_id=row.reporter_id)
+            for row in rows
+        ]
 
-    async def dismiss_pending_request_report(self, report_id: UUID) -> bool:
-        """Dismiss a pending request report; False if there is none to dismiss."""
-        dismissed = await self._session.scalar(
+    async def dismiss_pending_request_report(self, report_id: UUID) -> UUID | None:
+        """Dismiss a pending request report; return reporter_id or None."""
+        return await self._session.scalar(
             _DISMISS_PENDING_REQUEST_REPORT, {"report_id": report_id}
         )
-        return dismissed is not None
 
-    async def dismiss_pending_message_report(self, report_id: UUID) -> bool:
-        """Dismiss a pending message report; False if there is none to dismiss."""
-        dismissed = await self._session.scalar(
+    async def dismiss_pending_message_report(self, report_id: UUID) -> UUID | None:
+        """Dismiss a pending message report; return reporter_id or None."""
+        return await self._session.scalar(
             _DISMISS_PENDING_MESSAGE_REPORT, {"report_id": report_id}
         )
-        return dismissed is not None
 
     async def pending_listing_reports(self) -> list[dict[str, Any]]:
         rows = await self._session.execute(_PENDING_LISTING_REPORTS)

@@ -62,8 +62,8 @@ async function NotificationsContent({ searchParams }: Props) {
         <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
           <p className="text-lg font-semibold text-forest">Nothing yet</p>
           <p className="mt-2 text-sm text-muted">
-            When something happens to one of your requests, you will see it
-            here.
+            When something happens to your requests, listings, or reports, you
+            will see it here.
           </p>
         </div>
       </>
@@ -169,7 +169,7 @@ export default function NotificationsPage({ searchParams }: Props) {
           Notifications
         </h1>
         <p className="mt-3 max-w-xl text-base leading-7 text-muted">
-          What happened to your requests, newest first.
+          What happened to your requests, listings, and reports, newest first.
         </p>
       </div>
 

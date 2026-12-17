@@ -17,10 +17,10 @@ from patas_backend.models.notification.notification_view import NotificationView
 _INSERT = text(
     """
     INSERT INTO patas.notifications
-        (id, recipient_id, kind, application_id, created_at)
+        (id, recipient_id, kind, application_id, animal_id, report_id, created_at)
     VALUES (
         :id, :recipient_id, CAST(:kind AS patas.notification_kind),
-        :application_id, :created_at
+        :application_id, :animal_id, :report_id, :created_at
     )
     ON CONFLICT (recipient_id, application_id)
         WHERE kind = 'message_posted' AND read_at IS NULL
@@ -57,24 +57,55 @@ _DELETE = text(
 # Every query names the recipient: nobody reads another person's notifications.
 _SELECT_ONE = text(
     """
-    SELECT id, recipient_id, kind, application_id, created_at, read_at
+    SELECT id, recipient_id, kind, application_id, animal_id, report_id,
+           created_at, read_at
     FROM patas.notifications
     WHERE id = :id AND recipient_id = :recipient_id
     """
 )
-# A notification goes with its request (CASCADE), and an animal with requests or
-# their owner cannot be deleted (RESTRICT), so the inner joins never drop one.
+# Request notifications join their application/animal/other user; moderation
+# notifications join their animal or report and never expose a reporter as "other".
 _VIEW = """
-    SELECT n.id, n.kind, n.application_id, n.created_at, n.read_at,
-           an.name AS animal_name, u.name AS other_name,
-           u.username AS other_username
+    SELECT n.id, n.kind, n.application_id, n.animal_id, n.report_id,
+           n.created_at, n.read_at,
+           CASE
+               WHEN r.reported_animal_id IS NOT NULL THEN 'listing'
+               WHEN r.reported_request_id IS NOT NULL THEN 'request'
+               WHEN r.reported_conversation_id IS NOT NULL THEN 'conversation'
+               ELSE NULL
+           END AS report_target,
+           COALESCE(
+               app_an.name, direct_an.name, rep_an.name, rep_app_an.name
+           ) AS animal_name,
+           CASE
+               WHEN n.kind IN (
+                   'listing_removed', 'request_removed',
+                   'report_resolved', 'report_dismissed'
+               )
+               THEN NULL
+               ELSE u.name
+           END AS other_name,
+           CASE
+               WHEN n.kind IN (
+                   'listing_removed', 'request_removed',
+                   'report_resolved', 'report_dismissed'
+               )
+               THEN NULL
+               ELSE u.username
+           END AS other_username
     FROM patas.notifications n
-    JOIN patas.adoption_applications a ON a.id = n.application_id
-    JOIN patas.animals an ON an.id = a.animal_id
+    LEFT JOIN patas.adoption_applications a ON a.id = n.application_id
+    LEFT JOIN patas.animals app_an ON app_an.id = a.animal_id
     -- the other side of the request, as AdoptionApplication.other_side
-    JOIN patas.users u ON u.id = CASE
+    LEFT JOIN patas.users u ON u.id = CASE
         WHEN a.owner_id = n.recipient_id THEN a.applicant_id ELSE a.owner_id
     END
+    LEFT JOIN patas.animals direct_an ON direct_an.id = n.animal_id
+    LEFT JOIN patas.reports r ON r.id = n.report_id
+    LEFT JOIN patas.animals rep_an ON rep_an.id = r.reported_animal_id
+    LEFT JOIN patas.adoption_applications rep_app
+        ON rep_app.id = COALESCE(r.reported_request_id, r.reported_conversation_id)
+    LEFT JOIN patas.animals rep_app_an ON rep_app_an.id = rep_app.animal_id
 """
 _SELECT_VIEW = text(_VIEW + " WHERE n.id = :id AND n.recipient_id = :recipient_id")
 # Unread ones are picked first, so an old unread one beyond the limit can still be
@@ -104,6 +135,9 @@ def _view(row: Row[Any]) -> NotificationView:
         id=row.id,
         kind=NotificationKind(row.kind),
         application_id=row.application_id,
+        animal_id=row.animal_id,
+        report_id=row.report_id,
+        report_target=row.report_target,
         animal_name=row.animal_name,
         other_name=row.other_name,
         other_username=row.other_username,
@@ -137,6 +171,8 @@ class NotificationRepository:
                 "recipient_id": notification.recipient_id,
                 "kind": notification.kind.value,
                 "application_id": notification.application_id,
+                "animal_id": notification.animal_id,
+                "report_id": notification.report_id,
                 "created_at": notification.created_at,
             },
         )
@@ -193,6 +229,8 @@ class NotificationRepository:
             recipient_id=row.recipient_id,
             kind=NotificationKind(row.kind),
             application_id=row.application_id,
+            animal_id=row.animal_id,
+            report_id=row.report_id,
             created_at=row.created_at,
             read_at=row.read_at,
         )

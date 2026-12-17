@@ -30,7 +30,7 @@ from patas_backend.services.events import EventDispatcher
 PUBLISH_TIMEOUT_SECONDS = 3.0
 
 # What a notice carries: ids, names, a time, a count. Never the text of a message.
-type LiveData = dict[str, str | int]
+type LiveData = dict[str, str | int | None]
 
 # Times written as the API writes them, so a notice and the list agree.
 _DATETIME = TypeAdapter(datetime)
@@ -128,13 +128,21 @@ class LiveAnnouncer:
         data: LiveData = {
             "id": str(view.id),
             "kind": view.kind.value,
-            "application_id": str(view.application_id),
+            "application_id": (
+                str(view.application_id) if view.application_id is not None else None
+            ),
             "animal_name": view.animal_name,
             "other_name": view.other_name,
             "other_username": view.other_username,
             "created_at": _DATETIME.dump_python(view.created_at, mode="json"),
             "unread_count": unread_count,
         }
+        if view.animal_id is not None:
+            data["animal_id"] = str(view.animal_id)
+        if view.report_id is not None:
+            data["report_id"] = str(view.report_id)
+        if view.report_target is not None:
+            data["report_target"] = view.report_target
         # Only the recipient. Whoever acted is never told about their own action,
         # except about an adoption, which both sides are told about (ADR 0045).
         await asyncio.wait_for(
