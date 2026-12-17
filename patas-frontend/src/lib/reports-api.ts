@@ -194,6 +194,9 @@ export async function submitReport(
   if (response.status === 422) {
     return failure("invalid-reason");
   }
+  if (response.status === 429) {
+    return failure("rate-limited");
+  }
   return failure("unavailable");
 }
 
