@@ -70,6 +70,8 @@ class ApplicationResponse(BaseModel):
     owner_note: str | None
     owner_confirmed_at: datetime | None
     applicant_confirmed_at: datetime | None
+    is_removed_by_admin: bool = False
+    admin_removal_reason: str | None = None
     created_at: datetime | None
 
     @classmethod
@@ -82,6 +84,8 @@ class ApplicationResponse(BaseModel):
             owner_note=application.owner_note,
             owner_confirmed_at=application.owner_confirmed_at,
             applicant_confirmed_at=application.applicant_confirmed_at,
+            is_removed_by_admin=application.is_removed_by_admin,
+            admin_removal_reason=application.admin_removal_reason,
             created_at=application.created_at,
         )
 
@@ -101,6 +105,8 @@ class SentRequestResponse(BaseModel):
     handover_checked: list[HandoverItem]
     # Set once the request was accepted: from then on it has a conversation.
     accepted_at: datetime | None
+    is_removed_by_admin: bool = False
+    admin_removal_reason: str | None = None
     created_at: datetime
 
     @classmethod
@@ -117,6 +123,8 @@ class SentRequestResponse(BaseModel):
             applicant_confirmed_at=request.applicant_confirmed_at,
             handover_checked=sorted(request.handover_checked),
             accepted_at=request.accepted_at,
+            is_removed_by_admin=request.is_removed_by_admin,
+            admin_removal_reason=request.admin_removal_reason,
             created_at=request.created_at,
         )
 
@@ -154,6 +162,8 @@ class ReceivedRequestResponse(BaseModel):
     handover_checked: list[HandoverItem]
     # Set once the request was accepted: from then on it has a conversation.
     accepted_at: datetime | None
+    is_removed_by_admin: bool = False
+    admin_removal_reason: str | None = None
     created_at: datetime
 
     @classmethod
@@ -178,6 +188,8 @@ class ReceivedRequestResponse(BaseModel):
             applicant_confirmed_at=request.applicant_confirmed_at,
             handover_checked=sorted(request.handover_checked),
             accepted_at=request.accepted_at,
+            is_removed_by_admin=request.is_removed_by_admin,
+            admin_removal_reason=request.admin_removal_reason,
             created_at=request.created_at,
         )
 

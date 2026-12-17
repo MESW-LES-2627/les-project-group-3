@@ -30,4 +30,6 @@ class ReceivedRequest:
     applicant_confirmed_at: datetime | None = None
     handover_checked: frozenset[HandoverItem] = frozenset()
     accepted_at: datetime | None = None
+    is_removed_by_admin: bool = False
+    admin_removal_reason: str | None = None
     compatibility_concerns: tuple[str, ...] = ()

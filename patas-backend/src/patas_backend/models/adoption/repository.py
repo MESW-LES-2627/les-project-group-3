@@ -106,7 +106,7 @@ _SELECT_SENT = """
            an.photo_urls AS animal_photo_urls, a.status,
            a.applicant_note, a.owner_note, a.owner_confirmed_at,
            a.applicant_confirmed_at, a.handover_checked, a.accepted_at,
-           a.created_at
+           a.is_removed_by_admin, a.admin_removal_reason, a.created_at
     FROM patas.adoption_applications a
     JOIN patas.animals an ON an.id = a.animal_id
 """
@@ -125,7 +125,8 @@ _SELECT_RECEIVED = """
            a.status, a.applicant_note,
            a.applicant_profile, a.owner_note,
            a.owner_confirmed_at, a.applicant_confirmed_at, a.handover_checked,
-           a.accepted_at, a.created_at
+           a.accepted_at, a.is_removed_by_admin, a.admin_removal_reason,
+           a.created_at
     FROM patas.adoption_applications a
     JOIN patas.animals an ON an.id = a.animal_id
     JOIN patas.users u ON u.id = a.applicant_id
@@ -196,6 +197,8 @@ def _sent_from_row(row: Row[Any]) -> SentRequest:
         applicant_confirmed_at=row.applicant_confirmed_at,
         handover_checked=_checked_items(row.handover_checked),
         accepted_at=row.accepted_at,
+        is_removed_by_admin=row.is_removed_by_admin,
+        admin_removal_reason=row.admin_removal_reason,
         created_at=row.created_at,
     )
 
@@ -219,6 +222,8 @@ def _received_from_row(row: Row[Any]) -> ReceivedRequest:
         applicant_confirmed_at=row.applicant_confirmed_at,
         handover_checked=_checked_items(row.handover_checked),
         accepted_at=row.accepted_at,
+        is_removed_by_admin=row.is_removed_by_admin,
+        admin_removal_reason=row.admin_removal_reason,
         created_at=row.created_at,
     )
 
