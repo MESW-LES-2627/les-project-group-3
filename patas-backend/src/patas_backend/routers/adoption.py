@@ -18,10 +18,13 @@ from patas_backend.models.adoption import (
     ProfileSnapshot,
     ReceivedRequest,
     SentRequest,
+    TimelineActorRole,
+    TimelineEntry,
+    TimelineEntryKind,
 )
 from patas_backend.models.animal import AnimalNotAvailable
 from patas_backend.models.conversation import ConversationRole
-from patas_backend.models.user import User
+from patas_backend.models.user import AccountSuspended, User
 from patas_backend.services.adoption import AdoptionService
 
 router = APIRouter()
@@ -185,6 +188,25 @@ class MyRequestResponse(BaseModel):
     request: SentRequestResponse | ReceivedRequestResponse
 
 
+class TimelineEntryResponse(BaseModel):
+    # One chronological step in a request's history (US-26).
+    id: UUID
+    kind: TimelineEntryKind
+    actor_role: TimelineActorRole | None
+    note: str | None
+    created_at: datetime
+
+    @classmethod
+    def from_domain(cls, entry: TimelineEntry) -> "TimelineEntryResponse":
+        return cls(
+            id=entry.id,
+            kind=entry.kind,
+            actor_role=entry.actor_role,
+            note=entry.note,
+            created_at=entry.created_at,
+        )
+
+
 def get_adoption_service(request: Request) -> AdoptionService:
     return AdoptionService(
         request.app.state.session_factory, request.app.state.dispatcher
@@ -212,7 +234,7 @@ async def request_to_adopt(
     try:
         application = await service.request_to_adopt(applicant, animal_id, body.note)
     # OwnerCannotApply is an InvalidApplication, so it has to be caught first.
-    except OwnerCannotApply as error:
+    except (AccountSuspended, OwnerCannotApply) as error:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(error)) from error
     except InvalidApplication as error:
         raise HTTPException(
@@ -282,6 +304,22 @@ async def read_application(
         role=ConversationRole.APPLICANT,
         request=SentRequestResponse.from_read_model(request),
     )
+
+
+@router.get(
+    "/applications/{application_id}/timeline",
+    response_model=list[TimelineEntryResponse],
+)
+async def list_application_timeline(
+    application_id: UUID,
+    actor: Annotated[User, Depends(get_current_user)],
+    service: Annotated[AdoptionService, Depends(get_adoption_service)],
+) -> list[TimelineEntryResponse]:
+    """US-26: chronological timeline of one request. 404 to anyone else."""
+    entries = await service.get_timeline(actor, application_id)
+    if entries is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
+    return [TimelineEntryResponse.from_domain(entry) for entry in entries]
 
 
 @router.post(

@@ -80,6 +80,7 @@ class Animal:
     species: Species
     owner_name: str = ""
     owner_username: str = ""
+    owner_is_suspended: bool = False
     age_in_months: int | None = None
     adoption_status: AdoptionStatus = AdoptionStatus.AVAILABLE
     is_removed_by_admin: bool = False
@@ -189,6 +190,7 @@ class Animal:
         return (
             self.adoption_status is not AdoptionStatus.UNAVAILABLE
             and not self.is_removed_by_admin
+            and not self.owner_is_suspended
         )
 
     @property
@@ -289,6 +291,8 @@ class Animal:
         """Raise unless the listing can accept a new adoption request."""
         if self.is_removed_by_admin:
             raise AnimalNotAvailable("this listing was removed by an administrator")
+        if self.owner_is_suspended:
+            raise AnimalNotAvailable("this listing is no longer available")
         if self.adoption_status is not AdoptionStatus.AVAILABLE:
             raise AnimalNotAvailable(
                 f"an animal that is {self.adoption_status.value} cannot be requested"

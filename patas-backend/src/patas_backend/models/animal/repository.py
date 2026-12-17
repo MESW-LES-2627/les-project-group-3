@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -62,6 +63,7 @@ _SELECT_ALL_PUBLISHED = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -76,6 +78,7 @@ _SELECT_ALL_PUBLISHED = text(
     JOIN patas.users u ON u.id = a.owner_id
     WHERE a.adoption_status != 'unavailable'
       AND NOT a.is_removed_by_admin
+      AND NOT u.is_suspended
     ORDER BY a.created_at DESC, a.id
     """
 )
@@ -84,6 +87,7 @@ _SELECT_RANDOM_MATCHMAKER_CANDIDATES = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -98,6 +102,7 @@ _SELECT_RANDOM_MATCHMAKER_CANDIDATES = text(
     JOIN patas.users u ON u.id = a.owner_id
     WHERE a.adoption_status = 'available'
       AND NOT a.is_removed_by_admin
+      AND NOT u.is_suspended
       AND a.owner_id <> :owner_id
       AND NOT EXISTS (
           SELECT 1
@@ -116,6 +121,7 @@ _SELECT_SAVED_BY = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -140,6 +146,7 @@ _SELECT_SAVED_BY = text(
       AND s.disposition = 'saved'
       AND a.adoption_status = 'available'
       AND NOT a.is_removed_by_admin
+      AND NOT u.is_suspended
       AND a.owner_id <> :user_id
     ORDER BY s.created_at DESC, a.id
     """
@@ -149,6 +156,7 @@ _SELECT_BY_OWNER = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -170,6 +178,7 @@ _SELECT_BY_ID = text(
     """
     SELECT
         a.id, a.owner_id, u.name AS owner_name, u.username AS owner_username,
+        u.is_suspended AS owner_is_suspended,
         a.name, a.species,
         a.age_in_months, a.adoption_status, a.is_removed_by_admin,
         a.admin_removal_reason, a.sex, a.is_neutered,
@@ -187,6 +196,10 @@ _SELECT_BY_ID = text(
 )
 # OF a: lock the animal's row, not its owner's.
 _SELECT_BY_ID_FOR_UPDATE = text(_SELECT_BY_ID.text + "FOR UPDATE OF a")
+_SELECT_OWNER_ID = text("SELECT owner_id FROM patas.animals WHERE id = :id")
+_LOCK_MANY_FOR_UPDATE = text(
+    "SELECT id FROM patas.animals WHERE id = ANY(:ids) ORDER BY id FOR UPDATE"
+)
 
 
 _UPDATE = text(
@@ -305,6 +318,7 @@ def _from_row(row: Row[Any]) -> Animal:
         owner_id=row.owner_id,
         owner_name=getattr(row, "owner_name", ""),
         owner_username=getattr(row, "owner_username", ""),
+        owner_is_suspended=bool(getattr(row, "owner_is_suspended", False)),
         name=row.name,
         species=Species(row.species),
         age_in_months=row.age_in_months,
@@ -389,6 +403,18 @@ class AnimalRepository:
         result = await self._session.execute(_SELECT_BY_ID, {"id": animal_id})
         row = result.first()
         return _from_row(row) if row is not None else None
+
+    async def get_owner_id(self, animal_id: UUID) -> UUID | None:
+        """Which user owns this animal, without locking anything."""
+        result = await self._session.execute(_SELECT_OWNER_ID, {"id": animal_id})
+        return result.scalar_one_or_none()
+
+    async def lock_many_for_update(self, animal_ids: Sequence[UUID]) -> None:
+        """Lock every listed animal row in deterministic id order."""
+        ids = sorted(set(animal_ids))
+        if not ids:
+            return
+        await self._session.execute(_LOCK_MANY_FOR_UPDATE, {"ids": ids})
 
     async def get_for_update(self, animal_id: UUID) -> Animal | None:
         """Like get_by_id, but locks the row until the transaction ends (ADR 0014)."""

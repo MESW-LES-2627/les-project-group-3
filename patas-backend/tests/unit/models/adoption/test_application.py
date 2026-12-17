@@ -14,6 +14,7 @@ from patas_backend.models.adoption import (
     ApplicationSubmitted,
     ApplicationUnauthorized,
     ApplicationWithdrawn,
+    HandoverConfirmed,
     HandoverItem,
     InvalidApplication,
     InvalidTransition,
@@ -76,7 +77,10 @@ ACTIONS = {
     "accept": (OWNER, {S.OPEN: S.ACCEPTED}),
     "decline": (OWNER, {S.OPEN: S.DECLINED, S.ACCEPTED: S.DECLINED}),
     "withdraw": (APPLICANT, {S.OPEN: S.WITHDRAWN, S.ACCEPTED: S.WITHDRAWN}),
-    "close": (None, {S.OPEN: S.CLOSED}),  # the system, not a person
+    "close": (
+        None,
+        {S.OPEN: S.CLOSED, S.ACCEPTED: S.CLOSED},
+    ),  # the system, not a person
 }
 ALLOWED = [
     (action, source, target)
@@ -122,7 +126,9 @@ def test_a_new_request_records_that_it_was_submitted() -> None:
     application = _new_request()
 
     assert application.pull_events() == [
-        ApplicationSubmitted(application_id=application.id, animal_id=ANIMAL)
+        ApplicationSubmitted(
+            application_id=application.id, animal_id=ANIMAL, note="Hello"
+        )
     ]
     assert application.pull_events() == []
 
@@ -388,12 +394,39 @@ def test_withdrawing_says_whether_the_request_had_been_accepted(
     assert application.pull_events() == [expected]
 
 
-def test_closing_records_one_event() -> None:
-    application = _application()
+@pytest.mark.parametrize(
+    ("source", "was_accepted"), [(S.OPEN, False), (S.ACCEPTED, True)]
+)
+def test_closing_says_whether_the_request_had_been_accepted(
+    source: S, was_accepted: bool
+) -> None:
+    application = _application(source)
 
     application.close()
 
-    expected = ApplicationClosed(application_id=application.id, animal_id=ANIMAL)
+    expected = ApplicationClosed(
+        application_id=application.id, animal_id=ANIMAL, was_accepted=was_accepted
+    )
+    assert application.pull_events() == [expected]
+
+
+@pytest.mark.parametrize(
+    ("source", "was_accepted"), [(S.OPEN, False), (S.ACCEPTED, True)]
+)
+def test_closing_carries_its_reason_for_the_timeline(
+    source: S, was_accepted: bool
+) -> None:
+    # US-26 + US-36: a suspension closes open and accepted requests with a reason.
+    application = _application(source)
+
+    application.close(reason="  A participant's account was suspended  ")
+
+    expected = ApplicationClosed(
+        application_id=application.id,
+        animal_id=ANIMAL,
+        was_accepted=was_accepted,
+        reason="A participant's account was suspended",
+    )
     assert application.pull_events() == [expected]
 
 
@@ -422,14 +455,22 @@ def test_the_second_confirmation_adopts_in_either_order(
 
     application.confirm_handover(first, NOW)
     assert application.status is S.ACCEPTED
-    assert application.pull_events() == []
+    # US-41: the first confirmation says who confirmed, so the other side is told
+    assert application.pull_events() == [
+        HandoverConfirmed(
+            application_id=application.id, animal_id=ANIMAL, confirmed_by=first
+        )
+    ]
 
     application.confirm_handover(second, LATER)
 
     assert application.status is S.ADOPTED
     assert application.owner_confirmed_at is not None
     assert application.applicant_confirmed_at is not None
-    expected = ApplicationAdopted(application_id=application.id, animal_id=ANIMAL)
+    # The second one only adopts: no "the other side confirmed" for the first side
+    expected = ApplicationAdopted(
+        application_id=application.id, animal_id=ANIMAL, confirmed_by=second
+    )
     assert application.pull_events() == [expected]
 
 
@@ -437,12 +478,15 @@ def test_the_second_confirmation_adopts_in_either_order(
 def test_a_side_cannot_confirm_twice(side: object) -> None:
     application = _application(S.ACCEPTED)
     application.confirm_handover(side, NOW)
+    application.pull_events()
 
     with pytest.raises(InvalidTransition):
         application.confirm_handover(side, LATER)
 
     assert application.status is S.ACCEPTED
     assert NOW in (application.owner_confirmed_at, application.applicant_confirmed_at)
+    # A refused confirmation tells nobody again
+    assert application.pull_events() == []
 
 
 @pytest.mark.parametrize(
@@ -785,6 +829,7 @@ def test_admin_removes_open_request_and_closes_it() -> None:
             application_id=application.id,
             animal_id=application.animal_id,
             was_accepted=False,
+            reason="Harassment in note",
         )
     ]
 
@@ -802,6 +847,7 @@ def test_admin_removes_accepted_request_and_signals_animal_release() -> None:
             application_id=application.id,
             animal_id=application.animal_id,
             was_accepted=True,
+            reason="Abusive messages",
         )
     ]
 
@@ -820,6 +866,7 @@ def test_admin_can_remove_already_ended_request(status: S) -> None:
             application_id=application.id,
             animal_id=application.animal_id,
             was_accepted=False,
+            reason="Abusive conversation",
         )
     ]
 

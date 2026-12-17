@@ -3,7 +3,7 @@ import {
   betterAuth,
   type BetterAuthPlugin,
 } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 import { Pool } from "pg";
@@ -35,6 +35,7 @@ export type CreateAuthOptions = {
   readonly resetPasswordTokenExpiresIn?: number;
   readonly confirmEmailTokenExpiresIn?: number;
   readonly extraPlugins?: BetterAuthPlugin[];
+  readonly isUserSuspended?: (userId: string) => Promise<boolean>;
 };
 
 export function createAuth({
@@ -45,14 +46,30 @@ export function createAuth({
   resetPasswordTokenExpiresIn = RESET_TOKEN_TTL_SECONDS,
   confirmEmailTokenExpiresIn = CONFIRM_TOKEN_TTL_SECONDS,
   extraPlugins = [],
+  isUserSuspended,
 }: CreateAuthOptions) {
   return betterAuth({
     baseURL,
     secret,
     database,
+    databaseHooks: isUserSuspended
+      ? {
+          session: {
+            create: {
+              before: async (session) => {
+                if (await isUserSuspended(session.userId)) {
+                  throw new APIError("FORBIDDEN", {
+                    message: "This account has been suspended.",
+                  });
+                }
+              },
+            },
+          },
+        }
+      : undefined,
     emailAndPassword: {
       enabled: true,
-      // US-45 (ADR 0046): no session until the address is confirmed. Signing up with
+      // US-45 (ADR 0048): no session until the address is confirmed. Signing up with
       // an address that has a confirmed account answers like a new one and sends
       // nothing.
       requireEmailVerification: true,
@@ -113,6 +130,27 @@ export function createAuth({
           }
         }
       }),
+      // US-36: a suspended account's session reads as signed out.
+      after: isUserSuspended
+        ? createAuthMiddleware(async (ctx) => {
+            if (ctx.path !== "/get-session") {
+              return;
+            }
+            const returned = ctx.context.returned;
+            if (
+              typeof returned === "object" &&
+              returned !== null &&
+              "user" in returned &&
+              typeof returned.user === "object" &&
+              returned.user !== null &&
+              "id" in returned.user &&
+              typeof returned.user.id === "string" &&
+              (await isUserSuspended(returned.user.id))
+            ) {
+              return ctx.json(null);
+            }
+          })
+        : undefined,
     },
     // Real UUID ids, so the JWT `sub` can be the primary key of patas.users.
     advanced: { database: { generateId: "uuid" } },
@@ -159,6 +197,18 @@ const backendUrl =
   process.env.NEXT_PUBLIC_API_URL ??
   "http://localhost:8000";
 
+export function createDomainUserSuspensionChecker(
+  database: Pool,
+): (userId: string) => Promise<boolean> {
+  return async (userId: string): Promise<boolean> => {
+    const result = await database.query<{ is_suspended: boolean }>(
+      "SELECT is_suspended FROM patas.users WHERE id = $1",
+      [userId],
+    );
+    return result.rows[0]?.is_suspended === true;
+  };
+}
+
 export const auth = createAuth({
   database: pool,
   baseURL: process.env.BETTER_AUTH_URL,
@@ -167,6 +217,7 @@ export const auth = createAuth({
     backendUrl,
     secret: process.env.INTERNAL_EMAIL_SECRET ?? "",
   }),
+  isUserSuspended: createDomainUserSuspensionChecker(pool),
   extraPlugins: [nextCookies()], // must stay the last plugin
 });
 

@@ -1,4 +1,4 @@
-# ADR 0046: Confirming my email address at sign-up
+# ADR 0048: Confirming my email address at sign-up
 
 | | |
 | :-- | :-- |

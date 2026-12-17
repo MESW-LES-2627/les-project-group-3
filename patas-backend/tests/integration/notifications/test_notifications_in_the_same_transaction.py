@@ -97,5 +97,7 @@ async def test_each_notification_written_is_announced_as_an_event(
 
     added = [event for event in handled if isinstance(event, NotificationAdded)]
     assert added == [
-        NotificationAdded(notification_id=stored_id, recipient_id=world.ana)
+        NotificationAdded(
+            notification_id=stored_id, recipient_id=world.ana, is_new=True
+        )
     ]

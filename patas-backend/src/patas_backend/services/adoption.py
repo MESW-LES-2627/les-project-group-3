@@ -14,6 +14,8 @@ from patas_backend.models.adoption import (
     ProfileSnapshot,
     ReceivedRequest,
     SentRequest,
+    TimelineEntry,
+    TimelineRepository,
 )
 from patas_backend.models.animal import Animal, AnimalRepository
 from patas_backend.models.compatibility import (
@@ -25,7 +27,7 @@ from patas_backend.models.matchmaker_profile import (
     MatchmakerProfile,
     MatchmakerProfileRepository,
 )
-from patas_backend.models.user import User
+from patas_backend.models.user import AccountSuspended, User, UserRepository
 from patas_backend.services.events import EventDispatcher
 from patas_backend.services.locking import lock_animal_and_application
 
@@ -52,11 +54,26 @@ class AdoptionService:
         applicant.
         """
         async with self._session_factory.begin() as session:
+            # Lock order: users (FOR SHARE, by id) -> animal (FOR UPDATE OF a).
+            # Locking both owner and applicant before checking availability closes
+            # the race with a concurrent suspension without risking a deadlock with
+            # suspend_user, which also locks users before animals.
+            animals = AnimalRepository(session)
+            owner_id = await animals.get_owner_id(animal_id)
+            if owner_id is None:
+                return None
+            locked_users = await UserRepository(session).lock_many_for_share(
+                [owner_id, applicant.id]
+            )
+            locked_applicant = locked_users.get(applicant.id)
+            if locked_applicant is not None and locked_applicant.is_suspended:
+                raise AccountSuspended("Account suspended")
+
             # The animal is locked before anything about it is checked (ADR 0017,
             # decision 8): otherwise a request could slip in beside an unpublish and
             # stay open on an animal nobody can see. The lock also puts two requests
             # from the same person in line, so the duplicate check below is safe.
-            animal = await AnimalRepository(session).get_for_update(animal_id)
+            animal = await animals.get_for_update(animal_id)
             if animal is None:
                 return None
             if animal.is_owned_by(applicant.id):
@@ -135,6 +152,20 @@ class AdoptionService:
             # A request keeps its animal: animals are never deleted.
             raise RuntimeError(f"request {application_id} has no animal")
         return _with_concerns(received, animal)
+
+    async def get_timeline(
+        self, actor: User, application_id: UUID
+    ) -> list[TimelineEntry] | None:
+        """US-26: chronological timeline of one request. None to anyone else."""
+        async with self._session_factory() as session:
+            application = await AdoptionApplicationRepository(session).get_by_id(
+                application_id
+            )
+            if application is None or not application.is_participant(actor.id):
+                return None
+            return await TimelineRepository(session).list_for_application(
+                application_id
+            )
 
     async def accept(
         self, owner: User, application_id: UUID, note: str | None

@@ -18,8 +18,13 @@ import {
 } from "@/lib/adoption-status";
 
 import { AnimalPhoto } from "@/components/animal/animal-photo";
-import { ConfirmHandoverButton } from "./confirm-handover-button";
+import {
+  timelineRefreshKey,
+  type LoadTimelineAction,
+} from "@/lib/timeline";
+import { HandoverConfirmation } from "./handover-confirmation";
 import { OpenConversationLink } from "./open-conversation-link";
+import { RequestTimeline } from "./request-timeline";
 import { WithdrawButton } from "./withdraw-button";
 
 const FILTERS: (ApplicationStatus | null)[] = [null, ...APPLICATION_STATUS];
@@ -33,12 +38,14 @@ type SentRequestListProps = {
   requests: SentRequest[];
   withdraw: WithdrawAction;
   confirmHandover: ConfirmHandoverAction;
+  loadTimeline: LoadTimelineAction;
 };
 
 export function SentRequestList({
   requests,
   withdraw,
   confirmHandover,
+  loadTimeline,
 }: SentRequestListProps) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -185,22 +192,18 @@ export function SentRequestList({
               {request.status === "accepted" ? (
                 <div className="mt-4 flex flex-col items-start gap-3 border-t border-line pt-4">
                   <OpenConversationLink applicationId={request.id} />
-                  {request.applicant_confirmed_at ? (
-                    <p className="text-sm font-medium text-forest">
-                      You confirmed the handover. Waiting for the owner to
-                      confirm.
-                    </p>
-                  ) : (
-                    <ConfirmHandoverButton
-                      applicationId={request.id}
-                      animalId={request.animal_id}
-                      animalName={request.animal_name}
-                      otherSideConfirmed={request.owner_confirmed_at !== null}
-                      action={confirmHandover}
-                    />
-                  )}
+                  <HandoverConfirmation
+                    conversation={{ role: "applicant", request }}
+                    action={confirmHandover}
+                  />
                 </div>
               ) : null}
+
+              <RequestTimeline
+                applicationId={request.id}
+                refreshKey={timelineRefreshKey(request)}
+                loadTimeline={loadTimeline}
+              />
             </li>
           ))}
         </ul>

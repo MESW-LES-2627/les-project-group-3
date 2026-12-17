@@ -15,6 +15,7 @@ import type {
 import { DismissReport } from "@/components/admin-reports/dismiss-report";
 import { RemoveListing } from "@/components/admin-reports/remove-listing";
 import { RemoveRequest } from "@/components/admin-reports/remove-request";
+import { SuspendUser } from "@/components/admin-reports/suspend-user";
 
 export type AdminReportsTab = "listings" | "requests" | "messages";
 
@@ -293,6 +294,10 @@ function MessageDetail({
       </section>
       <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
         <RemoveRequest reportId={report.id} source="messages" />
+        <SuspendUser
+          userId={report.reported_user.id}
+          displayName={report.reported_user.display_name}
+        />
         <DismissReport
           reportId={report.id}
           animalName={report.animal_name}
@@ -435,6 +440,10 @@ function ListingDetail({
       </section>
       <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
         <RemoveListing reportId={report.id} />
+        <SuspendUser
+          userId={report.reported_user.id}
+          displayName={report.reported_user.display_name}
+        />
         <DismissReport reportId={report.id} animalName={report.animal_name} />
       </div>
     </article>
@@ -466,6 +475,10 @@ function RequestDetail({
       </section>
       <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
         <RemoveRequest reportId={report.id} source="requests" />
+        <SuspendUser
+          userId={report.reported_user.id}
+          displayName={report.reported_user.display_name}
+        />
         <DismissReport
           reportId={report.id}
           animalName={report.animal_name}
@@ -498,9 +511,33 @@ function ReportMetadata({
           aria-label="Reported user moderation history"
           className="mt-3 rounded-lg border border-line bg-background p-3 text-sm text-ink"
         >
-          <p className="font-semibold text-forest">
-            Reports against this user across the platform
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold text-forest">
+              Reports against this user across the platform
+            </p>
+            <span className="group relative inline-flex items-center">
+              <button
+                type="button"
+                aria-label="What do Resolved and Dismissed mean?"
+                aria-describedby={`report-status-tooltip-${report.id}`}
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-line bg-surface text-xs font-semibold text-muted transition hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                ?
+              </button>
+              <span
+                id={`report-status-tooltip-${report.id}`}
+                role="tooltip"
+                className="pointer-events-none invisible absolute bottom-full left-1/2 z-10 mb-2 w-72 -translate-x-1/2 rounded-lg border border-line bg-forest px-3 py-2 text-xs font-normal leading-5 text-white opacity-0 shadow-md transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+              >
+                <strong>Resolved:</strong> wrongdoing was confirmed and a
+                moderation action was taken (removing a listing or request, or
+                suspending the user).
+                <br />
+                <strong>Dismissed:</strong> no wrongdoing was found and no
+                action was taken.
+              </span>
+            </span>
+          </div>
           <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
             <div>
               <dt className="inline font-semibold">Total:</dt>{" "}

@@ -1,7 +1,7 @@
 import { escapeHtml, formatExpiry, greetingFor } from "./email-format";
 import type { EmailMessage } from "./email-sender";
 
-// US-45: an account is used only after its email address is confirmed (ADR 0046).
+// US-45: an account is used only after its email address is confirmed (ADR 0048).
 // Better Auth calls it "verification"; the screens say "confirm".
 
 export const CONFIRM_TOKEN_TTL_SECONDS = 24 * 60 * 60;

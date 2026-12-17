@@ -10,9 +10,13 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from patas_backend.models.adoption import (
+    CLOSE_REASON_ADMIN_REMOVED,
+    CLOSE_REASON_ADOPTED,
+    CLOSE_REASON_UNPUBLISHED,
     AdoptionApplicationRepository,
     ApplicationAccepted,
     ApplicationAdopted,
+    ApplicationClosed,
     ApplicationDeclined,
     ApplicationRemovedByAdmin,
     ApplicationWithdrawn,
@@ -37,12 +41,12 @@ async def _locked_animal(session: AsyncSession, animal_id: UUID) -> Animal:
 
 
 async def _close_open_applications(
-    session: AsyncSession, animal_id: UUID
+    session: AsyncSession, animal_id: UUID, *, reason: str | None = None
 ) -> list[DomainEvent]:
     repository = AdoptionApplicationRepository(session)
     events: list[DomainEvent] = []
     for application in await repository.list_open_for_animal_for_update(animal_id):
-        application.close()
+        application.close(reason=reason)
         await repository.update(application)
         events.extend(application.pull_events())
     return events
@@ -58,7 +62,12 @@ async def reserve_animal(
 
 
 async def release_animal(
-    event: ApplicationDeclined | ApplicationWithdrawn | ApplicationRemovedByAdmin,
+    event: (
+        ApplicationDeclined
+        | ApplicationWithdrawn
+        | ApplicationClosed
+        | ApplicationRemovedByAdmin
+    ),
     session: AsyncSession,
 ) -> list[DomainEvent]:
     # Only an accepted application had reserved the animal.
@@ -75,19 +84,27 @@ async def adopt_animal(
     animal = await _locked_animal(session, event.animal_id)
     animal.mark_adopted()
     await AnimalRepository(session).update(animal)
-    return await _close_open_applications(session, event.animal_id)
+    return await _close_open_applications(
+        session, event.animal_id, reason=CLOSE_REASON_ADOPTED
+    )
 
 
 async def close_open_applications(
     event: AnimalUnpublished | AnimalRemovedByAdmin, session: AsyncSession
 ) -> list[DomainEvent]:
-    return await _close_open_applications(session, event.animal_id)
+    reason = (
+        CLOSE_REASON_ADMIN_REMOVED
+        if isinstance(event, AnimalRemovedByAdmin)
+        else CLOSE_REASON_UNPUBLISHED
+    )
+    return await _close_open_applications(session, event.animal_id, reason=reason)
 
 
 def register_adoption_handlers(dispatcher: EventDispatcher) -> None:
     dispatcher.register(ApplicationAccepted, reserve_animal)
     dispatcher.register(ApplicationDeclined, release_animal)
     dispatcher.register(ApplicationWithdrawn, release_animal)
+    dispatcher.register(ApplicationClosed, release_animal)
     dispatcher.register(ApplicationRemovedByAdmin, release_animal)
     dispatcher.register(ApplicationAdopted, adopt_animal)
     dispatcher.register(AnimalUnpublished, close_open_applications)

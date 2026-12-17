@@ -53,6 +53,12 @@ class Settings(BaseSettings):
         Field(validation_alias=AliasChoices("ABLY_API_KEY", "PATAS_ABLY_API_KEY")),
     ] = ""
 
+    # Where the site is, for the links in emails (US-33). No trailing slash needed.
+    site_url: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SITE_URL", "PATAS_SITE_URL")),
+    ] = "http://localhost:3000"
+
     # SMTP delivery. Defaults point at the local docker-compose Mailpit inbox.
     smtp_host: Annotated[
         str,

@@ -40,7 +40,7 @@ user table; the backend keeps `patas.users` with the same id (ADR 0001), and eve
    profile. Signing up already tells anyone whether a username is free; the endpoint
    only makes that one call.
    Since US-45 it is set once the email address is confirmed, not right after sign-up
-   ([0046-confirm-email-at-sign-up](0046-confirm-email-at-sign-up.md), decision 8).
+   ([0048-confirm-email-at-sign-up](0048-confirm-email-at-sign-up.md), decision 8).
 6. **Shown next to the name:** "Ana Demo (@ana_demo)" on Published by and Requested by
    (`owner_username`, `applicant_username` from the same joins as the names). The
    header greeting and Better Auth's `name` are unchanged; the username is not copied

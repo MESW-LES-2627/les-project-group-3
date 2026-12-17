@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import {
   answerRequest,
   confirmHandover,
+  getApplicationTimeline,
   setHandoverItem,
   withdrawRequest,
 } from "@/lib/adoption-api";
@@ -32,6 +33,7 @@ import {
   editLogEntry,
 } from "@/lib/conversation-log-api";
 import { HANDOVER_ITEM_KEYS } from "@/lib/handover-checklist";
+import type { TimelineResult } from "@/lib/timeline";
 
 // A Server Action is a public endpoint: the arguments are checked again here, and the
 // backend is the judge.
@@ -87,7 +89,8 @@ export async function answerRequestAction(
 }
 
 // US-18: the owner or applicant confirms the handover. The second confirmation
-// adopts the animal, so the catalog is refreshed as well as the animal page.
+// adopts the animal, so the catalog is refreshed as well as the animal page. US-41:
+// it can be confirmed from the request page too, which is refreshed as well.
 export async function confirmHandoverAction(
   applicationId: unknown,
   animalId: unknown,
@@ -104,6 +107,7 @@ export async function confirmHandoverAction(
   // was showing something stale, so it should show what is true now.
   if (outcome.ok || outcome.problem !== "unavailable") {
     revalidatePath("/requests");
+    revalidatePath(`/requests/${applicationId}`);
     revalidatePath(`/animals/${animalId}`);
     revalidatePath("/animals");
   }
@@ -264,4 +268,14 @@ export async function markConversationReadAction(
   }
   const outcome = await markConversationRead(applicationId);
   return outcome.kind === "ok" ? outcome.unreadCount : null;
+}
+
+// US-26: load the chronological timeline of one request when expanded.
+export async function loadTimelineAction(
+  applicationId: unknown,
+): Promise<TimelineResult> {
+  if (typeof applicationId !== "string") {
+    return { kind: "unavailable" };
+  }
+  return getApplicationTimeline(applicationId);
 }

@@ -18,6 +18,7 @@ from patas_backend.models.adoption import (
     ApplicationAdopted,
     ApplicationDeclined,
     ApplicationWithdrawn,
+    HandoverConfirmed,
 )
 from patas_backend.models.conversation import MessagePosted, MessageRepository
 from patas_backend.models.notification import NotificationAdded, NotificationRepository
@@ -134,7 +135,8 @@ class LiveAnnouncer:
             "created_at": _DATETIME.dump_python(view.created_at, mode="json"),
             "unread_count": unread_count,
         }
-        # Only the recipient: whoever acted is never told about their own action.
+        # Only the recipient. Whoever acted is never told about their own action,
+        # except about an adoption, which both sides are told about (ADR 0045).
         await asyncio.wait_for(
             self._publisher.publish(event.recipient_id, "notification.created", data),
             timeout=self._timeout_seconds,
@@ -149,9 +151,16 @@ class LiveAnnouncer:
             and not event.was_accepted
         ):
             return
+        await self._request_changed(event.application_id)
+
+    async def handover_confirmed(self, event: HandoverConfirmed) -> None:
+        # US-41: the other side's open page then says it can complete the adoption.
+        await self._request_changed(event.application_id)
+
+    async def _request_changed(self, application_id: UUID) -> None:
         async with self._session_factory() as session:
             application = await AdoptionApplicationRepository(session).get_by_id(
-                event.application_id
+                application_id
             )
         if application is None:
             return
@@ -183,4 +192,5 @@ def register_live_handlers(
     dispatcher.register_after_commit(MessagePosted, announcer.message_posted)
     for ended in (ApplicationDeclined, ApplicationWithdrawn, ApplicationAdopted):
         dispatcher.register_after_commit(ended, announcer.request_ended)
+    dispatcher.register_after_commit(HandoverConfirmed, announcer.handover_confirmed)
     dispatcher.register_after_commit(NotificationAdded, announcer.notification_added)

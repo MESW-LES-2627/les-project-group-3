@@ -14,7 +14,7 @@ type ConfirmSearchParams = Promise<{ error?: string | string[] }>;
 const SUCCESS_BOX =
   "rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900";
 
-// US-45 (ADR 0046): every confirmation link ends here. Better Auth has either
+// US-45 (ADR 0048): every confirmation link ends here. Better Auth has either
 // confirmed the address and signed the person in, or added ?error= to say why not.
 async function ConfirmEmailContent({
   searchParams,

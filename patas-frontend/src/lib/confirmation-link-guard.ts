@@ -8,7 +8,7 @@ export interface ConfirmedAddresses {
 }
 
 /**
- * US-45: a confirmation link that was already used is refused (ADR 0046).
+ * US-45: a confirmation link that was already used is refused (ADR 0048).
  *
  * Better Auth's links are signed tokens with no record of their use, and it sends a
  * link for an address that is already confirmed on to its callback as if it had just
