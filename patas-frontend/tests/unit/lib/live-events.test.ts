@@ -133,6 +133,27 @@ describe("US-39: a new notification", () => {
     ).toBeNull();
     expect(parseLiveEvent("notification.created", null)).toBeNull();
   });
+
+  it("US-44: reads a moderation notification and turns it into a toast", () => {
+    const event = parseLiveEvent("notification.created", {
+      id: NOTIFICATION,
+      kind: "listing_removed",
+      application_id: null,
+      animal_id: "11111111-2222-3333-4444-555555555555",
+      report_id: null,
+      report_target: null,
+      animal_name: "Rex",
+      other_name: null,
+      other_username: null,
+      created_at: "2026-12-17T10:00:00Z",
+      unread_count: 1,
+    });
+    expect(event).not.toBeNull();
+    expect(toastFor(event as LiveEvent, "/animals")).toEqual({
+      text: "Your listing for Rex was removed by an administrator.",
+      notificationId: NOTIFICATION,
+    });
+  });
 });
 
 describe("toastFor", () => {

@@ -11,6 +11,8 @@ import {
 } from "@/lib/notifications";
 
 const REQUEST = "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e";
+const ANIMAL = "11111111-2222-3333-4444-555555555555";
+const REPORT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
 function item(
   kind: NotificationKind,
@@ -46,6 +48,69 @@ describe("isNotificationItem", () => {
     "handover_confirmed",
   ] as const)("accepts the US-40/US-41 kind %s", (kind) => {
     expect(isNotificationItem(item(kind))).toBe(true);
+  });
+
+  it("accepts US-44 moderation notifications with null other_name and target ids", () => {
+    expect(
+      isNotificationItem({
+        id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+        kind: "listing_removed",
+        application_id: null,
+        animal_id: ANIMAL,
+        report_id: null,
+        report_target: null,
+        animal_name: "Rex",
+        other_name: null,
+        other_username: null,
+        created_at: "2026-12-17T10:00:00Z",
+        read_at: null,
+      }),
+    ).toBe(true);
+    expect(
+      isNotificationItem({
+        id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+        kind: "report_resolved",
+        application_id: null,
+        animal_id: null,
+        report_id: REPORT,
+        report_target: "listing",
+        animal_name: "Rex",
+        other_name: null,
+        other_username: null,
+        created_at: "2026-12-17T10:00:00Z",
+        read_at: null,
+      }),
+    ).toBe(true);
+    expect(
+      isNotificationItem({
+        id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+        kind: "report_dismissed",
+        application_id: null,
+        animal_id: null,
+        report_id: REPORT,
+        report_target: "conversation",
+        animal_name: "Rex",
+        other_name: null,
+        other_username: null,
+        created_at: "2026-12-17T10:00:00Z",
+        read_at: null,
+      }),
+    ).toBe(true);
+    expect(
+      isNotificationItem({
+        id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+        kind: "request_removed",
+        application_id: REQUEST,
+        animal_id: null,
+        report_id: null,
+        report_target: null,
+        animal_name: "Rex",
+        other_name: null,
+        other_username: null,
+        created_at: "2026-12-17T10:00:00Z",
+        read_at: null,
+      }),
+    ).toBe(true);
   });
 
   it("rejects anything else", () => {
@@ -122,6 +187,55 @@ describe("notificationText", () => {
   ] as const)("says what a %s notification is about", (kind, text) => {
     expect(notificationText(item(kind))).toBe(text);
   });
+  it("says what US-44 moderation notifications are about without naming a reporter", () => {
+    expect(
+      notificationText(
+        item("listing_removed", {
+          application_id: null,
+          animal_id: ANIMAL,
+          other_name: null,
+          other_username: null,
+        }),
+      ),
+    ).toBe("Your listing for Rex was removed by an administrator.");
+
+    expect(
+      notificationText(
+        item("request_removed", {
+          other_name: null,
+          other_username: null,
+        }),
+      ),
+    ).toBe("The adoption request for Rex was removed by an administrator.");
+
+    expect(
+      notificationText(
+        item("report_resolved", {
+          application_id: null,
+          report_id: REPORT,
+          report_target: "listing",
+          other_name: null,
+          other_username: null,
+        }),
+      ),
+    ).toBe(
+      "Your report about the listing for Rex was resolved: an administrator took action.",
+    );
+
+    expect(
+      notificationText(
+        item("report_dismissed", {
+          application_id: null,
+          report_id: REPORT,
+          report_target: "request",
+          other_name: null,
+          other_username: null,
+        }),
+      ),
+    ).toBe(
+      "Your report about the request for Rex was dismissed: no action was needed.",
+    );
+  });
 });
 
 describe("notificationHref", () => {
@@ -152,6 +266,47 @@ describe("notificationHref", () => {
 
   it("takes a declined request to the Sent list, which shows the owner's note", () => {
     expect(notificationHref(item("request_declined"))).toBe("/requests");
+  });
+
+  it("takes US-44 moderation notifications to the removed listing, request, or list", () => {
+    expect(
+      notificationHref(
+        item("listing_removed", {
+          application_id: null,
+          animal_id: ANIMAL,
+          other_name: null,
+          other_username: null,
+        }),
+      ),
+    ).toBe(`/animals/${ANIMAL}`);
+    expect(
+      notificationHref(
+        item("request_removed", {
+          other_name: null,
+          other_username: null,
+        }),
+      ),
+    ).toBe(`/requests/${REQUEST}`);
+    expect(
+      notificationHref(
+        item("report_resolved", {
+          application_id: null,
+          report_id: REPORT,
+          other_name: null,
+          other_username: null,
+        }),
+      ),
+    ).toBe("/notifications");
+    expect(
+      notificationHref(
+        item("report_dismissed", {
+          application_id: null,
+          report_id: REPORT,
+          other_name: null,
+          other_username: null,
+        }),
+      ),
+    ).toBe("/notifications");
   });
 
   it("encodes the request id into the path", () => {
