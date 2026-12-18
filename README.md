@@ -4,12 +4,13 @@ MESW, Software Engineering Laboratory (2026/27), Group 3.
 
 ## Vision
 
-> Patas helps people find animals that fit their home, communicate directly, and
-> follow each adoption request through handover—all in one web platform.
+> **Every animal that needs a home finds a family that fits it, and every adoption is
+> responsible and lasting.**
 
-The [Product Vision Board](docs/archive/ProductVisionBoard.md) describes the current academic
-MVP, its target groups, needs, goals, and non-goals. The broader long-term ideas
-are preserved separately in the [long-term vision](docs/archive/Vision.md).
+The **[Product Vision Board](docs/product/ProductVisionBoard.md)** sets out the vision as a
+non-profit would run it: target groups, needs, the product beyond this web MVP, and
+measurable business goals. The ideas behind each later step are kept in the
+[long-term vision](docs/archive/Vision.md).
 
 ## MVP
 

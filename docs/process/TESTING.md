@@ -25,6 +25,8 @@ not written, and is not counted.
 | Acceptance (frontend) | Board acceptance tests for Next.js/Better Auth flows, through HTTP | `patas-frontend/tests/acceptance` | PostgreSQL |
 
 How to run each one is in the [README](../../README.md#running-tests-and-checks).
+Which test automates each acceptance test of the board is in
+[ACCEPTANCE_TESTS.md](ACCEPTANCE_TESTS.md).
 
 ## What we deliberately do not test
 
@@ -67,7 +69,7 @@ as not noticed.
 | :-- | :-- | :-- |
 | Lines changed in a pull request | at least 90 % covered **(proposed)** | CI fails below it |
 | Whole project, branch coverage | at least 85 % **(proposed)** | CI fails below it |
-| Mutation score on `models/` | reported | does not block |
+| Mutation score on `models/` | at least 70 % **(proposed)** | CI fails below it |
 
 Both sides, backend and frontend, are held to the same levels.
 
