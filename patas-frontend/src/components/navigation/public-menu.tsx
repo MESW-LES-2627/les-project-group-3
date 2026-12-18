@@ -36,7 +36,7 @@ export function PublicMenu() {
         data-open={open}
         className="menu-panel absolute inset-x-3 top-full z-40 mt-2 rounded-2xl border border-line bg-surface p-3 shadow-[0_12px_32px_rgba(24,59,50,0.14)]"
       >
-        <nav aria-label="Main navigation" className="grid gap-2">
+        <nav aria-label="Mobile navigation" className="grid gap-2">
           {PUBLIC_LINKS.map((link) => (
             <Link
               key={link.href}
