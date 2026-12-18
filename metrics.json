@@ -967,5 +967,22 @@
       "diff_pct": null
     },
     "mutation_pct": 75.1
+  },
+  {
+    "date": "2026-12-18T12:21:54Z",
+    "branch": "staging",
+    "commit": "d930dee",
+    "title": "Merge pull request #204 from MESW-LES-2627/docs/claim-4-vision-link",
+    "backend": {
+      "tests": 1400,
+      "branch_pct": 94.7,
+      "diff_pct": null
+    },
+    "frontend": {
+      "tests": 667,
+      "branch_pct": 95.8,
+      "diff_pct": null
+    },
+    "mutation_pct": 75.1
   }
 ]
