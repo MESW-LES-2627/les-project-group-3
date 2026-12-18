@@ -28,11 +28,11 @@
        clipPathUnits="userSpaceOnUse"><path
          style="clip-rule:evenodd"
          id="path34"
-         d="m 853.125,0 h 4293.75 V 3375 H 853.125 Z" /></clipPath><clipPath
+         d="m 853.125,0 h 4600 V 3375 H 853.125 Z" /></clipPath><clipPath
        id="clipPath44"
        clipPathUnits="userSpaceOnUse"><path
          id="path42"
-         d="M 0,0 H 4034 V 3118 H 0 Z" /></clipPath><clipPath
+         d="M 0,0 H 4400 V 3118 H 0 Z" /></clipPath><clipPath
        id="clipPath48"
        clipPathUnits="userSpaceOnUse"><path
          id="path46"
@@ -1710,7 +1710,7 @@
                                  x="0 11.569061 22.28183 36.929901 41.502869 48.999939 59.712708 71.709915 83.124115 93.836884 103.12857">new request</tspan></text>
 </g></g></g></g></g></g><g
                    id="g1718"
-                   transform="translate(3432,1571)"><g
+                   transform="translate(3662,1571)"><g
                      id="g1672" /><g
                      id="g1716"><g
                        id="g1714"
@@ -1755,7 +1755,7 @@
                                  x="0 14.201706 25.734329 33.386307 38.369202 45.529266 50.512161 60.869659 71.145142 78.797119 83.780014 95.312637 106.8817 111.45467 120.59146 131.18581 140.47749 148.01102 158.72379">Notification system</tspan></text>
 </g></g></g></g></g></g><g
                    id="g1770"
-                   transform="translate(3722,2087)"><g
+                   transform="translate(3952,2087)"><g
                      id="g1720" /><g
                      id="g1768"><g
                        id="g1766"
@@ -2313,7 +2313,7 @@
                            style="fill:none;stroke:#000000;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1"
                            d="m 106.71082,-4 8,6 -8,6 z" /></g></g></g></g><g
                    id="g2314"
-                   transform="translate(3412,2090)"><g
+                   transform="translate(3642,2090)"><g
                      id="g2260" /><g
                      id="g2312"><g
                        id="g2310"
@@ -2372,7 +2372,7 @@
                                  x="0 10.393936 21.962997 26.945892 44.071747 54.465683 59.931381 64.504349 78.997528 89.391464 98.683151 103.25612 113.65005 124.00755 134.36505 145.07782 157.06592 164.59944 175.31221">animal was accepted</tspan></text>
 </g></g></g></g></g></g><g
                    id="g2330"
-                   transform="translate(3557,1919)"><g
+                   transform="translate(3787,1919)"><g
                      id="g2316" /><g
                      id="g2328"><g
                        id="g2326"
@@ -2405,10 +2405,25 @@
                                  transform="matrix(0.52684581,0,0,0.52684581,0.7142334,0.93310547)"><path
                                    id="path2336"
                                    style="fill:#ffde59;fill-opacity:1;fill-rule:nonzero;stroke:none"
-                                   d="M 0,0 H 256 V 2469 H 0 Z" /><text
-                                   id="text_agg_animal_mm"
-                                   transform="translate(144,1234) rotate(-90)"
-                                   style="font-weight:bold;font-size:46px;font-family:CanvaSans,sans-serif;text-anchor:middle;fill:#000000">Animal / MatchmakerProfile</text></g></g></g></g></g></g></g></g><g
+                                   d="M 0,0 H 256 V 620 H 0 Z" /><text
+                                   id="text_agg_matchmaker"
+                                   transform="translate(144,310) rotate(-90)"
+                                   style="font-weight:bold;font-size:40px;font-family:CanvaSans,sans-serif;text-anchor:middle;fill:#000000">MatchmakerProfile</text><path
+                                   id="path_agg_animal"
+                                   style="fill:#ffde59;fill-opacity:1;fill-rule:nonzero;stroke:none"
+                                   d="M 0,960 H 256 V 2469 H 0 Z" /><text
+                                   id="text_agg_animal"
+                                   transform="translate(144,1715) rotate(-90)"
+                                   style="font-weight:bold;font-size:46px;font-family:CanvaSans,sans-serif;text-anchor:middle;fill:#000000">Animal</text></g></g></g></g></g></g></g></g><g
+                   id="g_agg_adoption_request"
+                   transform="translate(3465,2085)"><g
+                     transform="matrix(0.52684581,0,0,0.52684581,0,0)"><path
+                       id="path_agg_adoption_request"
+                       style="fill:#ffde59;fill-opacity:1;fill-rule:nonzero;stroke:none"
+                       d="M 0,0 H 256 V 1840 H 0 Z" /><text
+                       id="text_agg_adoption_request"
+                       transform="translate(144,920) rotate(-90)"
+                       style="font-weight:bold;font-size:46px;font-family:CanvaSans,sans-serif;text-anchor:middle;fill:#000000">AdoptionRequest</text></g></g><g
                    id="g2404"
                    transform="translate(2738,8)"><g
                      id="g2354" /><g
