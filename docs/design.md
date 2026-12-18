@@ -23,9 +23,7 @@ Patas is a **peer-to-peer animal adoption platform** that connects people lookin
 
 ### 2.1. EventStorming results
 
-[Event Storming](design/OOD_deliverables/EventStorming.svg)
-
-![Event Storming](design/OOD_deliverables/EventStorming.svg)
+[![Event Storming](design/OOD_deliverables/EventStorming.svg)](design/OOD_deliverables/EventStorming.svg)
 
 The EventStorming workshop helped establish the core processes, aggregates, and boundaries of the application. The main notes were:
 
@@ -55,9 +53,7 @@ Key assumptions about the product:
 
 ### 2.2. Domain model
 
-[Class Diagram](design/OOD_deliverables/ClassDiagram.png)
-
-![Domain Model](design/OOD_deliverables/ClassDiagram.png)
+[![Domain Model](design/OOD_deliverables/ClassDiagram.png)](design/OOD_deliverables/ClassDiagram.png)
 
 The domain model captures the core MVP entities, their attributes, and their relationships. To keep the diagram readable, `Animal` shows its main identity and compatibility attributes, and only the six core enumerations are drawn as separate boxes (smaller or longer enumerations appear directly as attribute types).
 
@@ -83,9 +79,7 @@ Key modeling choices:
 
 ## 3. High-level architecture
 
-[Component Diagram](design/OOD_deliverables/ComponentDiagram.png)
-
-![Component Diagram](design/OOD_deliverables/ComponentDiagram.png)
+[![Component Diagram](design/OOD_deliverables/ComponentDiagram.png)](design/OOD_deliverables/ComponentDiagram.png)
 
 The Patas system is organized into runtime containers inside the system boundary, backed by PostgreSQL and three external services (see the legend in the diagram for notation):
 
@@ -113,7 +107,7 @@ In the current design, ownership assumes a single [`User`](../patas-backend/src/
 
 - [`Animal`](../patas-backend/src/patas_backend/models/animal/animal.py#L76-L83) stores `owner_id: UUID` and checks ownership with [`is_owned_by()`](../patas-backend/src/patas_backend/models/animal/animal.py#L200-L201) inside `edit()`, `unpublish()`, and `republish()`.
 - [`AnimalService`](../patas-backend/src/patas_backend/services/animals.py) takes `owner: User` across `publish()`, `list_by_owner()`, `edit()`, `get_owned()`, `unpublish()`, and `republish()`.
-- [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L59) copies `owner_id` from the animal and checks it in `accept()`, `decline()`, `confirm_handover()`, and `is_participant()`.
+- [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L60) copies `owner_id` from the animal and checks it in `accept()`, `decline()`, `confirm_handover()`, and `is_participant()`.
 - [`AdoptionService`](../patas-backend/src/patas_backend/services/adoption.py) and routers ([`routers/animals.py`](../patas-backend/src/patas_backend/routers/animals.py), [`routers/adoption.py`](../patas-backend/src/patas_backend/routers/adoption.py)) pass the authenticated `User` directly as the owner.
 
 #### Coupling and cohesion analysis
@@ -207,7 +201,7 @@ Two alternatives were considered:
 
 #### Problem in context
 
-An [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L251) moves through six statuses (`OPEN`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`, `CLOSED`, `ADOPTED`). What is allowed depends directly on the current status:
+An [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L261) moves through six statuses (`OPEN`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`, `CLOSED`, `ADOPTED`). What is allowed depends directly on the current status:
 
 - Only an `OPEN` request can be accepted.
 - Only an `ACCEPTED` request supports messaging, file sharing, handover checklist updates, dual handover confirmation, and private log entries.
@@ -219,13 +213,13 @@ Putting all of these rules into conditional branches inside `AdoptionApplication
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** We use the **State** pattern (GoF) to separate *who* may act (checked by [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L251)) from *when* an action is valid (enforced by [`ApplicationState`](../patas-backend/src/patas_backend/models/adoption/state.py#L30-L120)). `ApplicationState` refuses actions by default via `_refuse()` and keeps `files_open = False`; [`_ActiveState`](../patas-backend/src/patas_backend/models/adoption/state.py#L123-L170) factors out transitions shared by `OPEN` and `ACCEPTED`; each concrete state overrides only the operations it permits. Because the state objects hold no per-application data, one stateless instance per status is shared in [`STATES`](../patas-backend/src/patas_backend/models/adoption/state.py#L317-L327).
+**Pattern and rationale.** We use the **State** pattern (GoF) to separate *who* may act (checked by [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L261)) from *when* an action is valid (enforced by [`ApplicationState`](../patas-backend/src/patas_backend/models/adoption/state.py#L30-L120)). `ApplicationState` refuses actions by default via `_refuse()` and keeps `files_open = False`; [`_ActiveState`](../patas-backend/src/patas_backend/models/adoption/state.py#L123-L170) factors out transitions shared by `OPEN` and `ACCEPTED`; each concrete state overrides only the operations it permits. Because the state objects hold no per-application data, one stateless instance per status is shared in [`STATES`](../patas-backend/src/patas_backend/models/adoption/state.py#L317-L327).
 
 **Mapping to the implementation.**
 
 | Pattern role | Concrete implementation | Explanation |
 | --- | --- | --- |
-| Context | [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L251) | Stores `status`, checks actor permissions, delegates lifecycle/conversation/log operations. |
+| Context | [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L261) | Stores `status`, checks actor permissions, delegates lifecycle/conversation/log operations. |
 | State base class | [`ApplicationState`](../patas-backend/src/patas_backend/models/adoption/state.py#L30-L120) | Refuses all actions by default via `_refuse()`, defaults `files_open = False`, and provides the base `remove_by_admin()` behavior for non-active, non-adopted states. |
 | Shared active state | [`_ActiveState`](../patas-backend/src/patas_backend/models/adoption/state.py#L123-L170) | Factors out `decline()`, `withdraw()`, `close()`, and active `remove_by_admin()` (transitioning to `CLOSED`) shared by `OpenState` and `AcceptedState`. |
 | Concrete states | [`OpenState`](../patas-backend/src/patas_backend/models/adoption/state.py#L173-L188), [`AcceptedState`](../patas-backend/src/patas_backend/models/adoption/state.py#L191-L292), [`DeclinedState`, `WithdrawnState`, `ClosedState`, `AdoptedState`](../patas-backend/src/patas_backend/models/adoption/state.py#L296-L314) | Override only status-specific behavior: `OpenState` adds `accept()`; `AcceptedState` enables handover, messaging, file sharing, and logs (`files_open = True`); `AdoptedState` keeps `files_open = True` and refuses `remove_by_admin()`; the other three final states inherit default refusals. |
@@ -294,7 +288,7 @@ Calling all five directly inside `AdoptionService` or `ConversationService` woul
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** We use the **Observer** pattern (GoF) via [`EventDispatcher`](../patas-backend/src/patas_backend/services/events.py#L13-L84). Domain aggregates record immutable [`DomainEvent`](../patas-backend/src/patas_backend/models/events.py#L4-L6) instances and expose them through [`pull_events()`](../patas-backend/src/patas_backend/models/adoption/application.py#L234-L246). Services pass those events to the dispatcher in two phases ([`services/adoption.py`](../patas-backend/src/patas_backend/services/adoption.py#L99-L100)): `dispatch()` notifies in-transaction observers inside the database transaction (using a breadth-first queue so cascading events like `NotificationAdded` are also handled), and `publish()` notifies best-effort after-commit observers once the transaction succeeds, logging any errors instead of raising. All observer wiring is centralized in [`create_app()`](../patas-backend/src/patas_backend/main.py#L97-L108).
+**Pattern and rationale.** We use the **Observer** pattern (GoF) via [`EventDispatcher`](../patas-backend/src/patas_backend/services/events.py#L13-L84). Domain aggregates record immutable [`DomainEvent`](../patas-backend/src/patas_backend/models/events.py#L4-L6) instances and expose them through [`pull_events()`](../patas-backend/src/patas_backend/models/adoption/application.py#L244-L247). Services pass those events to the dispatcher in two phases ([`services/adoption.py`](../patas-backend/src/patas_backend/services/adoption.py#L99-L100)): `dispatch()` notifies in-transaction observers inside the database transaction (using a breadth-first queue so cascading events like `NotificationAdded` are also handled), and `publish()` notifies best-effort after-commit observers once the transaction succeeds, logging any errors instead of raising. All observer wiring is centralized in [`create_app()`](../patas-backend/src/patas_backend/main.py#L97-L108).
 
 **Mapping to the implementation.**
 
@@ -302,7 +296,7 @@ Calling all five directly inside `AdoptionService` or `ConversationService` woul
 | --- | --- | --- |
 | Subject / Dispatcher | [`EventDispatcher`](../patas-backend/src/patas_backend/services/events.py#L13-L84) | Maintains two subscriber lists (`register()` for in-transaction handlers and `register_after_commit()` for post-commit handlers) and routes each event by type via `dispatch()` and `publish()`. |
 | Event payload | [`DomainEvent`](../patas-backend/src/patas_backend/models/events.py#L4-L6) | Frozen base dataclass extended by past-tense events (`ApplicationAccepted`, `ApplicationAdopted`, `MessagePosted`, `NotificationAdded`, `UserSuspended`, etc.). |
-| Event producers | [`AdoptionApplication.pull_events()`](../patas-backend/src/patas_backend/models/adoption/application.py#L234-L246) (and `Animal`, `User`) | Record events internally during state transitions and hand them to use-case services once, without knowing which observers exist. |
+| Event producers | [`AdoptionApplication.pull_events()`](../patas-backend/src/patas_backend/models/adoption/application.py#L244-L247) (and `Animal`, `User`) | Record events internally during state transitions and hand them to use-case services once, without knowing which observers exist. |
 | Concrete observers (in-transaction) | [`adoption_handlers.py`](../patas-backend/src/patas_backend/services/adoption_handlers.py#L55-L111), [`timeline_handlers.py`](../patas-backend/src/patas_backend/services/timeline_handlers.py#L61-L176), [`notification_handlers.py`](../patas-backend/src/patas_backend/services/notification_handlers.py#L77-L251) | Run inside the caller's `AsyncSession` so animal status updates, timeline entries, and notifications commit or roll back atomically. Handlers can return follow-up events (such as `NotificationAdded`). |
 | Concrete observers (after-commit) | [`LiveAnnouncer`](../patas-backend/src/patas_backend/services/live.py#L79-L204), [`NotificationEmailer`](../patas-backend/src/patas_backend/services/notification_emails.py#L204-L251) | Run after commit with isolated error logging, pushing live notices to Ably and enqueuing notification emails without risking a rollback. |
 | Wiring / composition root | [`create_app()`](../patas-backend/src/patas_backend/main.py#L97-L108) | Registers all five observer groups in one place, keeping registration order explicit (consistency handlers before timeline and notifications). |
@@ -324,22 +318,22 @@ Two alternatives were considered:
 
 #### Problem in context
 
-Private conversation files (photos and PDFs) are stored in Cloudflare R2 (or local `s3mock` in development) and accessed by [`ConversationService`](../patas-backend/src/patas_backend/services/conversation.py#L81-L167) and [`ReportService`](../patas-backend/src/patas_backend/services/reports.py#L224-L247).
+Private conversation files (photos and PDFs) are stored in Cloudflare R2 (or local `s3mock` in development) and accessed by [`ConversationService`](../patas-backend/src/patas_backend/services/conversation.py#L103-L189) and [`ReportService`](../patas-backend/src/patas_backend/services/reports.py#L224-L247).
 
 The backend is async, while `boto3`'s S3 client is synchronous, expects AWS bucket/body arguments, uses slow default timeouts (60 s, 5 retries), and raises `ClientError` / `BotoCoreError` (including for missing keys). Calling `boto3` directly inside services would block the event loop while database rows are locked, leak S3 details into domain services, and duplicate error handling.
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** We use the **Adapter** pattern (GoF). [`FileStore`](../patas-backend/src/patas_backend/services/file_store.py#L27-L32) defines the small async interface the services need (`put()` and `get()`). [`R2FileStore`](../patas-backend/src/patas_backend/services/file_store.py#L45-L88) wraps a `boto3` S3 client, runs blocking calls in `asyncio.to_thread()`, applies short timeouts (`_GIVE_UP_QUICKLY`), converts `NoSuchKey`/`404` into `None`, and translates `boto3` errors into [`FilesUnavailable`](../patas-backend/src/patas_backend/services/file_store.py#L23-L24).
+**Pattern and rationale.** We use the **Adapter** pattern (GoF). [`FileStore`](../patas-backend/src/patas_backend/services/file_store.py#L27-L32) defines the small async interface the services need (`put()` and `get()`). [`R2FileStore`](../patas-backend/src/patas_backend/services/file_store.py#L45-L87) wraps a `boto3` S3 client, runs blocking calls in `asyncio.to_thread()`, applies short timeouts (`_GIVE_UP_QUICKLY`), converts `NoSuchKey`/`404` into `None`, and translates `boto3` errors into [`FilesUnavailable`](../patas-backend/src/patas_backend/services/file_store.py#L23-L24).
 
 **Mapping to the implementation.**
 
 | Pattern role | Concrete implementation | Explanation |
 | --- | --- | --- |
 | Target | [`FileStore`](../patas-backend/src/patas_backend/services/file_store.py#L27-L32) | Async `Protocol` declaring `put(key, data, content_type)` and `get(key) -> bytes \| None`. |
-| Adapter | [`R2FileStore`](../patas-backend/src/patas_backend/services/file_store.py#L45-L88) | Wraps `boto3.client("s3")`, offloads blocking calls to threads, configures short timeouts, maps missing keys to `None`, and raises `FilesUnavailable` on transport errors. |
+| Adapter | [`R2FileStore`](../patas-backend/src/patas_backend/services/file_store.py#L45-L87) | Wraps `boto3.client("s3")`, offloads blocking calls to threads, configures short timeouts, maps missing keys to `None`, and raises `FilesUnavailable` on transport errors. |
 | Adaptee | `boto3.client("s3")` ([`file_store.py`](../patas-backend/src/patas_backend/services/file_store.py#L54-L61)) | Third-party synchronous S3 client with `put_object()` / `get_object()` and `botocore` exceptions. |
-| Clients | [`ConversationService`](../patas-backend/src/patas_backend/services/conversation.py#L99-L101), [`ReportService`](../patas-backend/src/patas_backend/services/reports.py#L240) | Store and download private files through `FileStore` without importing `boto3`. |
+| Clients | [`ConversationService.share()`](../patas-backend/src/patas_backend/services/conversation.py#L121-L123) / [`open_file()`](../patas-backend/src/patas_backend/services/conversation.py#L184), [`ReportService`](../patas-backend/src/patas_backend/services/reports.py#L240) | Store and download private files through `FileStore` without importing `boto3`. |
 
 **Illustration:**
 
@@ -364,7 +358,7 @@ Linking an [`AdoptionApplication`](../patas-backend/src/patas_backend/models/ado
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** We use a snapshot variant of the **Memento** pattern (GoF). At submission time, [`AdoptionService.request_to_adopt()`](../patas-backend/src/patas_backend/services/adoption.py#L87-L97) captures an immutable [`ProfileSnapshot`](../patas-backend/src/patas_backend/models/adoption/profile_snapshot.py#L8-L59) from `MatchmakerProfile` via [`ProfileSnapshot.of()`](../patas-backend/src/patas_backend/models/adoption/profile_snapshot.py#L25-L35) and hands it to [`AdoptionApplication.request()`](../patas-backend/src/patas_backend/models/adoption/application.py#L81-L99). Unlike a rollback Memento, Patas never restores `MatchmakerProfile` from a snapshot; it preserves the applicant's state at submission time while omitting `district`.
+**Pattern and rationale.** We use a snapshot variant of the **Memento** pattern (GoF). At submission time, [`AdoptionService.request_to_adopt()`](../patas-backend/src/patas_backend/services/adoption.py#L87-L97) captures an immutable [`ProfileSnapshot`](../patas-backend/src/patas_backend/models/adoption/profile_snapshot.py#L8-L59) from `MatchmakerProfile` via [`ProfileSnapshot.of()`](../patas-backend/src/patas_backend/models/adoption/profile_snapshot.py#L25-L35) and hands it to [`AdoptionApplication.request()`](../patas-backend/src/patas_backend/models/adoption/application.py#L82-L108). Unlike a rollback Memento, Patas never restores `MatchmakerProfile` from a snapshot; it preserves the applicant's state at submission time while omitting `district`.
 
 **Mapping to the implementation.**
 
@@ -372,7 +366,7 @@ Linking an [`AdoptionApplication`](../patas-backend/src/patas_backend/models/ado
 | --- | --- | --- |
 | Originator | [`MatchmakerProfile`](../patas-backend/src/patas_backend/models/matchmaker_profile/matchmaker_profile.py#L78-L96) | Holds the adopter's mutable lifestyle answers plus their private `district`. |
 | Memento (snapshot) | [`ProfileSnapshot`](../patas-backend/src/patas_backend/models/adoption/profile_snapshot.py#L8-L59) | Frozen dataclass storing the seven public answers captured by `of()`, plus `to_json()` / `from_json()` for `jsonb` persistence. |
-| Caretaker | [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L99) | Stores `applicant_profile: ProfileSnapshot` without modifying it, keeping submitted answers stable for the owner. |
+| Caretaker | [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L108) | Stores `applicant_profile: ProfileSnapshot` without modifying it, keeping submitted answers stable for the owner. |
 | Coordinator | [`AdoptionService.request_to_adopt()`](../patas-backend/src/patas_backend/services/adoption.py#L87-L97) | Loads `MatchmakerProfile`, creates the snapshot via `ProfileSnapshot.of(profile)`, and passes it to `AdoptionApplication.request()`. |
 
 **Illustration:**
@@ -428,7 +422,7 @@ Two alternatives were considered:
 
 **Location and evidence.**
 
-This is a **Feature Envy** smell in [`requestToAdoptAction()`](../patas-frontend/src/app/animals/%5Bid%5D/actions.ts#L44-L61). Although it lives in the animal-detail route's `actions.ts` alongside compatibility actions (`fitAction`, `visitorFitAction`), it does not use any compatibility helpers. Instead, it calls [`requestToAdopt()`](../patas-frontend/src/lib/adoption-api.ts) and uses `REQUEST_MESSAGES` from [`adoption.ts`](../patas-frontend/src/lib/adoption.ts). Every other adoption-request server action (`withdrawRequestAction`, `answerRequestAction`, `confirmHandoverAction`, `setHandoverItemAction`) already lives in [`app/requests/actions.ts`](../patas-frontend/src/app/requests/actions.ts#L40-L144). As a result, [`matchmaker/page.tsx`](../patas-frontend/src/app/matchmaker/page.tsx#L25) has to import from `@/app/animals/[id]/actions`, and [`adoption-section.tsx`](../patas-frontend/src/components/adoption/adoption-section.tsx#L4-L5) splits its adoption imports across both `@/app/animals/[id]/actions` and `@/app/requests/actions`.
+This is a **Feature Envy** smell in [`requestToAdoptAction()`](../patas-frontend/src/app/animals/%5Bid%5D/actions.ts#L44-L61). Although it lives in the animal-detail route's `actions.ts` alongside compatibility actions (`fitAction`, `visitorFitAction`), it does not use any compatibility helpers. Instead, it calls [`requestToAdopt()`](../patas-frontend/src/lib/adoption-api.ts) and uses `REQUEST_MESSAGES` from [`adoption.ts`](../patas-frontend/src/lib/adoption.ts). Every other adoption-request server action (`withdrawRequestAction`, `answerRequestAction`, `confirmHandoverAction`, `setHandoverItemAction`) already lives in [`app/requests/actions.ts`](../patas-frontend/src/app/requests/actions.ts#L46-L150). As a result, [`matchmaker/page.tsx`](../patas-frontend/src/app/matchmaker/page.tsx#L25) has to import from `@/app/animals/[id]/actions`, and [`adoption-section.tsx`](../patas-frontend/src/components/adoption/adoption-section.tsx#L4-L5) splits its adoption imports across both `@/app/animals/[id]/actions` and `@/app/requests/actions`.
 
 **Design consequences.**
 
