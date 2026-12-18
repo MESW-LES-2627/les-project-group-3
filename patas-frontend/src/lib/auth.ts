@@ -25,6 +25,10 @@ import {
   buildPasswordResetEmail,
   RESET_TOKEN_TTL_SECONDS,
 } from "./password-reset";
+import {
+  passwordResetRateLimitFromEnv,
+  type PasswordResetRateLimit,
+} from "./rate-limit";
 import { type Accounts, SignUpTakeover } from "./sign-up-takeover";
 
 export type CreateAuthOptions = {
@@ -34,6 +38,7 @@ export type CreateAuthOptions = {
   readonly emailSender: EmailSender;
   readonly resetPasswordTokenExpiresIn?: number;
   readonly confirmEmailTokenExpiresIn?: number;
+  readonly passwordResetRateLimit?: PasswordResetRateLimit;
   readonly extraPlugins?: BetterAuthPlugin[];
   readonly isUserSuspended?: (userId: string) => Promise<boolean>;
 };
@@ -45,6 +50,7 @@ export function createAuth({
   emailSender,
   resetPasswordTokenExpiresIn = RESET_TOKEN_TTL_SECONDS,
   confirmEmailTokenExpiresIn = CONFIRM_TOKEN_TTL_SECONDS,
+  passwordResetRateLimit,
   extraPlugins = [],
   isUserSuspended,
 }: CreateAuthOptions) {
@@ -52,6 +58,18 @@ export function createAuth({
     baseURL,
     secret,
     database,
+    rateLimit: passwordResetRateLimit
+      ? {
+          enabled: true,
+          storage: "memory",
+          customRules: {
+            "/request-password-reset": {
+              window: passwordResetRateLimit.windowSeconds,
+              max: passwordResetRateLimit.max,
+            },
+          },
+        }
+      : undefined,
     databaseHooks: isUserSuspended
       ? {
           session: {
@@ -217,6 +235,7 @@ export const auth = createAuth({
     backendUrl,
     secret: process.env.INTERNAL_EMAIL_SECRET ?? "",
   }),
+  passwordResetRateLimit: passwordResetRateLimitFromEnv(),
   isUserSuspended: createDomainUserSuspensionChecker(pool),
   extraPlugins: [nextCookies()], // must stay the last plugin
 });

@@ -20,6 +20,7 @@ from patas_backend.services.matchmaker_swipes import (
     MatchmakerSwipeService,
     SwipeAnimal,
 )
+from patas_backend.services.rate_limit import limit_matchmaker_feed
 
 router = APIRouter()
 
@@ -97,7 +98,11 @@ def get_matchmaker_swipe_service(request: Request) -> MatchmakerSwipeService:
     return MatchmakerSwipeService(request.app.state.session_factory)
 
 
-@router.get("/me/matchmaker/swipes/feed", response_model=list[SwipeAnimalResponse])
+@router.get(
+    "/me/matchmaker/swipes/feed",
+    response_model=list[SwipeAnimalResponse],
+    dependencies=[Depends(limit_matchmaker_feed)],
+)
 async def get_swipe_feed(
     user: Annotated[User, Depends(get_current_user)],
     service: Annotated[MatchmakerSwipeService, Depends(get_matchmaker_swipe_service)],

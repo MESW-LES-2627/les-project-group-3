@@ -58,6 +58,13 @@ export async function getSwipeFeed(): Promise<SwipeFeedOutcome> {
         message: SWIPE_MESSAGES["no-profile"],
       };
     }
+    if (response.status === 429) {
+      return {
+        ok: false,
+        problem: "rate-limited",
+        message: SWIPE_MESSAGES["rate-limited"],
+      };
+    }
     if (!response.ok) {
       return {
         ok: false,

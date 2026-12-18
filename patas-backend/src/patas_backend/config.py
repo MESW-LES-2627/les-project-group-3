@@ -98,6 +98,14 @@ class Settings(BaseSettings):
         ),
     ] = ""
 
+    # Per-client rate limits (Task #110, ADR 0050). Overridable via PATAS_RATE_LIMIT_*.
+    rate_limit_username_max: Annotated[int, Field(gt=0)] = 30
+    rate_limit_username_window_seconds: Annotated[int, Field(gt=0)] = 60
+    rate_limit_matchmaker_feed_max: Annotated[int, Field(gt=0)] = 30
+    rate_limit_matchmaker_feed_window_seconds: Annotated[int, Field(gt=0)] = 60
+    rate_limit_reports_max: Annotated[int, Field(gt=0)] = 5
+    rate_limit_reports_window_seconds: Annotated[int, Field(gt=0)] = 300
+
     @property
     def files_configured(self) -> bool:
         """Files in conversations need the keys and the bucket, not the public URL:

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import { RESET_REQUEST_CONFIRMATION } from "@/lib/password-reset";
+import { PASSWORD_RESET_TOO_MANY_REQUESTS } from "@/lib/rate-limit";
 
 export function ForgotPasswordForm() {
   const [submitted, setSubmitted] = useState(false);
@@ -25,8 +26,10 @@ export function ForgotPasswordForm() {
 
     if (requestError) {
       setError(
-        requestError.message ??
-          "Could not process your request. Please try again.",
+        requestError.status === 429
+          ? PASSWORD_RESET_TOO_MANY_REQUESTS
+          : (requestError.message ??
+              "Could not process your request. Please try again."),
       );
       return;
     }
