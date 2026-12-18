@@ -19,7 +19,7 @@ Use links that work on tag `iter-4`. If something does not exist yet, write `non
 | What | Link |
 | :-- | :-- |
 | MVP | [MVP](../../product/MVP.md) |
-| Vision | [Vision](../../archive/Vision.md) |
+| Vision | [Vision](../../product/ProductVisionBoard.md) |
 | Product Vision Board | [Product Vision Board](../../product/ProductVisionBoard.md) |
 | Definition of Done | [DEFINITION_OF_DONE.md](../../process/DEFINITION_OF_DONE.md) |
 | This tag (`iter-4`) | [iter-4](https://github.com/MESW-LES-2627/les-project-group-3/tree/iter-4) |
