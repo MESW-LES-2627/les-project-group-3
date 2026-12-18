@@ -14,6 +14,7 @@ from patas_backend.models.adoption.profile_snapshot import ProfileSnapshot
 from patas_backend.models.adoption.state import STATES, ApplicationState
 from patas_backend.models.adoption.status import ApplicationStatus
 from patas_backend.models.conversation import Attachment, LogEntry, Message
+from patas_backend.models.conversation.quick_request import QuickRequestKind
 from patas_backend.models.events import DomainEvent
 
 MAX_NOTE_LENGTH = 1000
@@ -161,6 +162,15 @@ class AdoptionApplication:
                 "Only the owner or the applicant can send a file in the conversation"
             )
         return self._state.share_file(self, by_user_id, attachment, at)
+
+    def send_quick_request(
+        self, by_user_id: UUID, kind: QuickRequestKind, at: datetime
+    ) -> Message:
+        """US-23: the owner sends a one-tap prompt. Only while accepted."""
+        self._require(
+            by_user_id, self.owner_id, "Only the owner can send quick requests"
+        )
+        return self._state.post_message(self, by_user_id, kind.message_body, at)
 
     def write_log(
         self, by_user_id: UUID, entry_date: date, body: str, at: datetime

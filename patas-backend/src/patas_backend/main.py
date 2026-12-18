@@ -1,6 +1,7 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+import time
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from alembic.config import Config
@@ -44,6 +45,7 @@ from patas_backend.services.notification_emails import (
 from patas_backend.services.notification_handlers import (
     register_notification_handlers,
 )
+from patas_backend.services.rate_limit import RateLimiter
 from patas_backend.services.timeline_handlers import register_timeline_handlers
 
 logger = logging.getLogger(__name__)
@@ -56,6 +58,7 @@ def create_app(
     email_sender: EmailSender | None = None,
     file_store: FileStore | None = None,
     email_queue: EmailQueue | None = None,
+    clock: Callable[[], float] | None = None,
 ) -> FastAPI:
     """Build the app. `key_provider`, `publisher`, `email_sender`, and
     `email_queue` are seams for tests."""
@@ -87,6 +90,7 @@ def create_app(
 
     app = FastAPI(title="Patas", lifespan=lifespan)
     app.state.settings = settings
+    app.state.rate_limiter = RateLimiter(clock=clock or time.monotonic)
     app.state.engine = engine
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.state.email_sender = email_sender or build_email_sender(settings)

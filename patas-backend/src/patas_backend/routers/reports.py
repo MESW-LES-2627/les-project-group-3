@@ -22,6 +22,7 @@ from patas_backend.models.report import (
 )
 from patas_backend.models.user import CannotSuspendAdmin, User, UserAlreadySuspended
 from patas_backend.services.file_store import FilesUnavailable
+from patas_backend.services.rate_limit import limit_reports
 from patas_backend.services.reports import ReportService
 
 router = APIRouter()
@@ -220,6 +221,7 @@ def get_report_service(request: Request) -> ReportService:
     "/reports",
     response_model=ReportResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_reports)],
 )
 async def submit_report(
     body: CreateReportBody,

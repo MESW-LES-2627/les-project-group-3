@@ -191,6 +191,9 @@ jobs:
       - name: Gate Tests
         run: python3 -m unittest discover -s scripts/quality/tests
 
+      - name: Status Enum Sync Check
+        run: python3 scripts/quality/check_status_sync.py
+
       - name: Branch Coverage Floor
         run: |
           python3 scripts/quality/gate.py backend coverage/coverage-backend/coverage.json

@@ -27,13 +27,17 @@ export async function SiteHeader() {
         <div className="flex items-center gap-8">
           <Link
             href="/animals"
-            aria-label="Patas home"
             className="flex shrink-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
           >
-            <span className="grid size-10 place-items-center rounded-xl bg-forest text-lg font-bold text-white">
+            <span
+              aria-hidden="true"
+              className="grid size-10 place-items-center rounded-xl bg-forest text-lg font-bold text-white"
+            >
               P
             </span>
-            <span className="text-xl font-bold text-forest">Patas</span>
+            <span className="text-xl font-bold text-forest">
+              Patas<span className="sr-only"> home</span>
+            </span>
           </Link>
           <HeaderNav />
         </div>
