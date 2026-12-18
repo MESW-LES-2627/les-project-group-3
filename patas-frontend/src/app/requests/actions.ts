@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import {
   answerRequest,
   confirmHandover,
+  getApplicationTimeline,
   setHandoverItem,
   withdrawRequest,
 } from "@/lib/adoption-api";
@@ -20,17 +21,25 @@ import {
 } from "@/lib/adoption";
 import {
   SEND_MESSAGES,
+  isQuickRequestKind,
   type MessagesResult,
   type SendOutcome,
 } from "@/lib/conversation";
-import { getMessages, postFile, postMessage } from "@/lib/conversation-api";
+import {
+  getMessages,
+  postFile,
+  postMessage,
+  postQuickRequest,
+} from "@/lib/conversation-api";
 import { LOG_MESSAGES, type LogOutcome } from "@/lib/conversation-log";
+import { markConversationRead } from "@/lib/notifications-api";
 import {
   addLogEntry,
   deleteLogEntry,
   editLogEntry,
 } from "@/lib/conversation-log-api";
 import { HANDOVER_ITEM_KEYS } from "@/lib/handover-checklist";
+import type { TimelineResult } from "@/lib/timeline";
 
 // A Server Action is a public endpoint: the arguments are checked again here, and the
 // backend is the judge.
@@ -86,7 +95,8 @@ export async function answerRequestAction(
 }
 
 // US-18: the owner or applicant confirms the handover. The second confirmation
-// adopts the animal, so the catalog is refreshed as well as the animal page.
+// adopts the animal, so the catalog is refreshed as well as the animal page. US-41:
+// it can be confirmed from the request page too, which is refreshed as well.
 export async function confirmHandoverAction(
   applicationId: unknown,
   animalId: unknown,
@@ -103,6 +113,7 @@ export async function confirmHandoverAction(
   // was showing something stale, so it should show what is true now.
   if (outcome.ok || outcome.problem !== "unavailable") {
     revalidatePath("/requests");
+    revalidatePath(`/requests/${applicationId}`);
     revalidatePath(`/animals/${animalId}`);
     revalidatePath("/animals");
   }
@@ -154,6 +165,22 @@ export async function sendMessageAction(
     };
   }
   return postMessage(applicationId, body);
+}
+
+// US-23: owner sends a one-tap quick request. A public endpoint like the others:
+// the arguments are checked here, and the backend enforces role and state.
+export async function sendQuickRequestAction(
+  applicationId: unknown,
+  kind: unknown,
+): Promise<SendOutcome> {
+  if (typeof applicationId !== "string" || !isQuickRequestKind(kind)) {
+    return {
+      ok: false,
+      problem: "unavailable",
+      message: SEND_MESSAGES.unavailable,
+    };
+  }
+  return postQuickRequest(applicationId, kind);
 }
 
 // US-21: the messages after the last one the page has, or all of them.
@@ -249,4 +276,28 @@ export async function deleteLogEntryAction(
     return LOG_UNAVAILABLE;
   }
   return refreshLog(applicationId, await deleteLogEntry(applicationId, entryId));
+}
+
+// US-42: entering a conversation reads its "new message" notification. Returns the
+// unread count for the header, or null when it could not be done (the bell then
+// catches up on the next page change). No revalidatePath: it would draw the whole
+// request page again, and the bell hears the count through the tab's bus.
+export async function markConversationReadAction(
+  applicationId: unknown,
+): Promise<number | null> {
+  if (typeof applicationId !== "string") {
+    return null;
+  }
+  const outcome = await markConversationRead(applicationId);
+  return outcome.kind === "ok" ? outcome.unreadCount : null;
+}
+
+// US-26: load the chronological timeline of one request when expanded.
+export async function loadTimelineAction(
+  applicationId: unknown,
+): Promise<TimelineResult> {
+  if (typeof applicationId !== "string") {
+    return { kind: "unavailable" };
+  }
+  return getApplicationTimeline(applicationId);
 }

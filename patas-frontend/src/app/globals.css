@@ -68,3 +68,82 @@ input,
 textarea {
   caret-color: var(--color-leaf);
 }
+
+/* Task #175: the header menus slide out from their button and back. Opening eases
+   out slowly; closing is quicker, so the page is never kept waiting. The panel stays
+   mounted (inert while closed), so both ways can be animated. */
+.menu-panel {
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-10px) scale(0.97);
+  visibility: hidden;
+  transition:
+    opacity 180ms ease-in,
+    transform 180ms ease-in,
+    visibility 0s linear 180ms;
+}
+
+.menu-panel[data-open="true"] {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity 260ms var(--ease-out-expo),
+    transform 420ms var(--ease-out-expo),
+    visibility 0s;
+}
+
+/* The tiles follow the panel one after another; the delays are set per tile. */
+.menu-tile {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 150ms ease-in,
+    transform 150ms ease-in;
+}
+
+.menu-panel[data-open="true"] .menu-tile {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 300ms var(--ease-out-expo),
+    transform 400ms var(--ease-out-expo);
+  transition-delay: var(--tile-delay, 0ms);
+}
+
+.menu-paw,
+.menu-chevron {
+  transition: transform 400ms var(--ease-out-expo);
+}
+
+.menu-button[data-open="true"] .menu-paw {
+  transform: rotate(-20deg) scale(1.1);
+}
+
+.menu-button[data-open="true"] .menu-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-panel,
+  .menu-tile {
+    transform: none;
+    transition:
+      opacity 120ms linear,
+      visibility 0s linear 120ms;
+  }
+
+  .menu-panel[data-open="true"],
+  .menu-panel[data-open="true"] .menu-tile {
+    transform: none;
+    transition:
+      opacity 120ms linear,
+      visibility 0s;
+    transition-delay: 0ms;
+  }
+
+  .menu-button[data-open="true"] .menu-paw,
+  .menu-button[data-open="true"] .menu-chevron {
+    transform: none;
+  }
+}

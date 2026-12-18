@@ -1,25 +1,61 @@
-import type { ReceivedRequest, SentRequest } from "@/lib/adoption";
+import {
+  isReceivedRequest,
+  isSentRequest,
+  type ReceivedRequest,
+  type SentRequest,
+} from "@/lib/adoption";
 
-// The request a conversation page is about, seen from the caller's side. The page
-// finds it in the two lists, which carry everything it needs (ADR 0029).
+// The request a conversation page is about, seen from the caller's side, as
+// GET /applications/{id} answers it (US-43).
 export type ConversationRequest =
   | { role: "applicant"; request: SentRequest }
   | { role: "owner"; request: ReceivedRequest };
 
-export function findConversation(
-  id: string,
-  sent: readonly SentRequest[],
-  received: readonly ReceivedRequest[],
-): ConversationRequest | null {
-  const mine = sent.find((request) => request.id === id);
-  if (mine) {
-    return { role: "applicant", request: mine };
+export type ConversationRequestResult =
+  | { kind: "ok"; conversation: ConversationRequest }
+  | { kind: "not-found" }
+  | { kind: "unavailable" };
+
+// The role says which shape the request has, so each is checked with its own guard.
+export function isConversationRequest(
+  value: unknown,
+): value is ConversationRequest {
+  if (typeof value !== "object" || value === null) {
+    return false;
   }
-  const theirs = received.find((request) => request.id === id);
-  if (theirs) {
-    return { role: "owner", request: theirs };
+  const { role, request } = value as Record<string, unknown>;
+  if (role === "owner") {
+    return isReceivedRequest(request);
   }
-  return null;
+  return role === "applicant" && isSentRequest(request);
+}
+
+// US-18, US-41: what the caller can still do about the handover, on the Requests lists
+// and on the request page. Only an accepted request is handed over, and each side
+// confirms once.
+export type HandoverStep =
+  | { kind: "none" }
+  | { kind: "waiting"; waitingFor: "owner" | "adopter" }
+  | { kind: "confirm"; otherSideConfirmed: boolean };
+
+export function handoverStep({
+  role,
+  request,
+}: ConversationRequest): HandoverStep {
+  if (request.status !== "accepted") {
+    return { kind: "none" };
+  }
+  const [mine, theirs] =
+    role === "owner"
+      ? [request.owner_confirmed_at, request.applicant_confirmed_at]
+      : [request.applicant_confirmed_at, request.owner_confirmed_at];
+  if (mine !== null) {
+    return {
+      kind: "waiting",
+      waitingFor: role === "owner" ? "adopter" : "owner",
+    };
+  }
+  return { kind: "confirm", otherSideConfirmed: theirs !== null };
 }
 
 // US-21: the messages of a conversation.
@@ -189,6 +225,7 @@ export type SendProblem =
   | "closed"
   | "file-type"
   | "file-too-big"
+  | "forbidden"
   | "unavailable";
 
 export const SEND_MESSAGES: Record<SendProblem, string> = {
@@ -198,6 +235,7 @@ export const SEND_MESSAGES: Record<SendProblem, string> = {
   closed: "This request has ended. Messages can no longer be sent.",
   "file-type": "Only photos (JPEG, PNG, WebP) or PDF files can be sent.",
   "file-too-big": "A file can have at most 4 MB.",
+  forbidden: "Only the owner can send quick requests.",
   unavailable: "We could not send that right now. Please try again.",
 };
 
@@ -224,3 +262,33 @@ export type LoadMessagesAction = (
   applicationId: string,
   after: string | null,
 ) => Promise<MessagesResult>;
+
+// US-23: owner one-tap quick requests in an accepted conversation.
+export const QUICK_REQUEST_KINDS = [
+  "home_photos",
+  "other_pets_photos",
+  "meeting",
+] as const;
+
+export type QuickRequestKind = (typeof QUICK_REQUEST_KINDS)[number];
+
+export const QUICK_REQUEST_OPTIONS: readonly {
+  kind: QuickRequestKind;
+  label: string;
+}[] = [
+  { kind: "home_photos", label: "Photos of your home" },
+  { kind: "other_pets_photos", label: "Photos of your other pets" },
+  { kind: "meeting", label: "Schedule a meeting" },
+];
+
+export function isQuickRequestKind(value: unknown): value is QuickRequestKind {
+  return (
+    typeof value === "string" &&
+    (QUICK_REQUEST_KINDS as readonly string[]).includes(value)
+  );
+}
+
+export type SendQuickRequestAction = (
+  applicationId: string,
+  kind: QuickRequestKind,
+) => Promise<SendOutcome>;

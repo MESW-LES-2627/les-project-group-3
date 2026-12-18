@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from patas_backend.models.adoption.errors import (
     ApplicationUnauthorized,
     InvalidApplication,
+    InvalidTransition,
     OwnerCannotApply,
 )
 from patas_backend.models.adoption.events import ApplicationSubmitted
@@ -13,6 +14,7 @@ from patas_backend.models.adoption.profile_snapshot import ProfileSnapshot
 from patas_backend.models.adoption.state import STATES, ApplicationState
 from patas_backend.models.adoption.status import ApplicationStatus
 from patas_backend.models.conversation import Attachment, LogEntry, Message
+from patas_backend.models.conversation.quick_request import QuickRequestKind
 from patas_backend.models.events import DomainEvent
 
 MAX_NOTE_LENGTH = 1000
@@ -68,6 +70,8 @@ class AdoptionApplication:
     # When the owner accepted. A request accepted at some point has a conversation,
     # even after it ends (US-21).
     accepted_at: datetime | None = None
+    is_removed_by_admin: bool = False
+    admin_removal_reason: str | None = None
     created_at: datetime | None = None  # set by the database
 
     def __post_init__(self) -> None:
@@ -95,7 +99,11 @@ class AdoptionApplication:
             applicant_profile=applicant_profile,
         )
         application._record(
-            ApplicationSubmitted(application_id=application.id, animal_id=animal_id)
+            ApplicationSubmitted(
+                application_id=application.id,
+                animal_id=animal_id,
+                note=application.applicant_note,
+            )
         )
         return application
 
@@ -155,6 +163,15 @@ class AdoptionApplication:
             )
         return self._state.share_file(self, by_user_id, attachment, at)
 
+    def send_quick_request(
+        self, by_user_id: UUID, kind: QuickRequestKind, at: datetime
+    ) -> Message:
+        """US-23: the owner sends a one-tap prompt. Only while accepted."""
+        self._require(
+            by_user_id, self.owner_id, "Only the owner can send quick requests"
+        )
+        return self._state.post_message(self, by_user_id, kind.message_body, at)
+
     def write_log(
         self, by_user_id: UUID, entry_date: date, body: str, at: datetime
     ) -> LogEntry:
@@ -211,9 +228,18 @@ class AdoptionApplication:
         """The conversation opens when the request is accepted and stays readable."""
         return self.accepted_at is not None
 
-    def close(self) -> None:
-        """The system closes an open request: no person does this."""
-        self._state.close(self)
+    def close(self, *, reason: str | None = None) -> None:
+        """The system closes an open or accepted request: no person does this."""
+        self._state.close(self, _clean_note(reason))
+
+    def remove_by_admin(self, reason: str) -> None:
+        """An administrator removes a reported request with a required reason."""
+        cleaned_reason = reason.strip()
+        if not cleaned_reason:
+            raise InvalidApplication("the removal reason must not be blank")
+        if self.is_removed_by_admin:
+            raise InvalidTransition("this request was already removed")
+        self._state.remove_by_admin(self, cleaned_reason)
 
     def pull_events(self) -> list[DomainEvent]:
         """The events recorded since the last call; each is returned once."""

@@ -6,30 +6,32 @@ import { Suspense } from "react";
 
 import {
   addLogEntryAction,
+  confirmHandoverAction,
   deleteLogEntryAction,
   editLogEntryAction,
   loadMessagesAction,
+  markConversationReadAction,
   sendFileAction,
   sendMessageAction,
+  sendQuickRequestAction,
   setHandoverItemAction,
 } from "@/app/requests/actions";
+import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
 import { AdoptionGuidelines } from "@/components/adoption/adoption-guidelines";
 import { ChatThread } from "@/components/adoption/chat-thread";
 import { ConversationLog } from "@/components/adoption/conversation-log";
 import { HandoverChecklist } from "@/components/adoption/handover-checklist";
+import { HandoverConfirmation } from "@/components/adoption/handover-confirmation";
+import { MarkConversationRead } from "@/components/notifications/mark-conversation-read";
 import { ReportButton } from "@/components/report-button";
 import { SidePanel } from "@/components/adoption/side-panel";
 import { submitReportAction } from "@/app/reports/actions";
-import { getMyRequests, getReceivedRequests } from "@/lib/adoption-api";
+import { getRequest } from "@/lib/adoption-api";
 import { showsGuidelines } from "@/lib/adoption-guidelines";
 import { canTick, showsChecklist } from "@/lib/handover-checklist";
 import { applicationStatusLabel } from "@/lib/adoption-status";
 import { auth } from "@/lib/auth";
-import {
-  canSend,
-  findConversation,
-  hasConversation,
-} from "@/lib/conversation";
+import { canSend, hasConversation } from "@/lib/conversation";
 import { getMessages } from "@/lib/conversation-api";
 import { getLog } from "@/lib/conversation-log-api";
 import { getActiveReportTargets } from "@/lib/reports-api";
@@ -54,11 +56,8 @@ async function ConversationContent({ params }: Props) {
     redirect("/login");
   }
 
-  const [sent, received] = await Promise.all([
-    getMyRequests(),
-    getReceivedRequests(),
-  ]);
-  if (sent.kind === "unavailable" || received.kind === "unavailable") {
+  const result = await getRequest(id);
+  if (result.kind === "unavailable") {
     return (
       <p className="text-sm text-muted">
         This conversation is not available right now, please try again later.
@@ -67,10 +66,10 @@ async function ConversationContent({ params }: Props) {
   }
 
   // Someone else's request looks like one that does not exist (ADR 0020, decision 5).
-  const conversation = findConversation(id, sent.requests, received.requests);
-  if (!conversation) {
+  if (result.kind === "not-found") {
     notFound();
   }
+  const { conversation } = result;
 
   const { request } = conversation;
   const who =
@@ -122,9 +121,29 @@ async function ConversationContent({ params }: Props) {
             ) : null}
           </div>
         </div>
+        {request.is_removed_by_admin ? (
+          <AdminRemovalNotice
+            subject="request"
+            reason={request.admin_removal_reason ?? null}
+          />
+        ) : null}
         {showsGuidelines(request.status) ? <AdoptionGuidelines /> : null}
+        {/* US-41: the "other side confirmed" notification leads here, so the
+            handover can be confirmed here as on the Requests page. */}
+        <HandoverConfirmation
+          conversation={conversation}
+          action={confirmHandoverAction}
+        />
       </div>
 
+      {/* US-42: entering the conversation reads its message notification. Outside the
+          chat, whose key changes with the status, so it runs once per request. */}
+      {messages !== null ? (
+        <MarkConversationRead
+          applicationId={request.id}
+          action={markConversationReadAction}
+        />
+      ) : null}
       {messages === null ? null : messages.kind === "ok" ? (
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-0">
           <ChatThread
@@ -135,7 +154,9 @@ async function ConversationContent({ params }: Props) {
             myId={session.user.id}
             initialMessages={messages.messages}
             canSend={canSend(request.status)}
+            isOwner={conversation.role === "owner"}
             send={sendMessageAction}
+            sendQuickRequest={sendQuickRequestAction}
             sendFile={sendFileAction}
             loadAfter={loadMessagesAction}
           />

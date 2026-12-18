@@ -15,13 +15,17 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from patas_backend.models.adoption import ApplicationStatus
 from patas_backend.models.user import User
 from patas_backend.services.conversation import ConversationService
-from patas_backend.services.live import LiveAnnouncer, register_live_handlers
+from patas_backend.services.live import (
+    LiveAnnouncer,
+    LiveData,
+    register_live_handlers,
+)
 
 
 class SlowPublisher(RecordingPublisher):
     """Ably is unreachable: every publish hangs far longer than a person would wait."""
 
-    async def publish(self, user_id: UUID, name: str, data: dict[str, str]) -> None:
+    async def publish(self, user_id: UUID, name: str, data: LiveData) -> None:
         await asyncio.sleep(30)
 
 

@@ -108,8 +108,7 @@ async def test_bruno_sends_a_photo_and_both_sides_see_it(
         )
         assert [m["id"] for m in listed.json()] == [sent["id"]]
         assert key not in listed.text
-    ((name, notice),) = live.for_user(ANA["sub"])
-    assert name == "message.posted"
+    (notice,) = live.named(ANA["sub"], "message.posted")
     assert notice["kind"] == "photo"
     assert key not in str(notice)
 

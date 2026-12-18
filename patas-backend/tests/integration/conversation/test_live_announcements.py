@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from token_issuer import TokenIssuer
 
 
-async def test_declining_an_open_request_announces_nothing(
+async def test_declining_an_open_request_announces_no_conversation_change(
     client: httpx.AsyncClient,
     issuer: TokenIssuer,
     engine: AsyncEngine,
@@ -26,7 +26,9 @@ async def test_declining_an_open_request_announces_nothing(
     )
 
     assert response.status_code == 200
-    assert live.sent == []
+    # Bruno is still told about the decline itself (US-39), but not as a change
+    # to a conversation he never had.
+    assert [name for _, name, _ in live.sent] == ["notification.created"]
 
 
 class TestWhenAblyIsDown:
@@ -66,3 +68,22 @@ class TestWhenAblyIsDown:
 
         assert response.status_code == 200
         assert response.json()["status"] == "declined"
+
+    async def test_an_accept_still_notifies_the_applicant(
+        self, client: httpx.AsyncClient, issuer: TokenIssuer, engine: AsyncEngine
+    ) -> None:
+        # US-39: the live notice fails, the notification itself stands
+        rex = await _seed_rex(engine)
+        request = _request(rex, BRUNO, S.OPEN)
+        await _save(engine, request)
+
+        response = await client.post(
+            f"/applications/{request.id}/accept",
+            headers=_bearer(issuer.token(**ANA)),
+        )
+
+        assert response.status_code == 200
+        inbox = await client.get(
+            "/me/notifications", headers=_bearer(issuer.token(**BRUNO))
+        )
+        assert inbox.json()["unread_count"] == 1

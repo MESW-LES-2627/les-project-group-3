@@ -1,7 +1,7 @@
 "use server";
 
 import { parseUsername, USERNAME_TAKEN } from "@/lib/username";
-import { isUsernameAvailable, updateMe } from "@/lib/username-api";
+import { isUsernameAvailable } from "@/lib/username-api";
 
 export type UsernameResult = { ok: true } | { ok: false; error: string };
 
@@ -18,13 +18,4 @@ export async function checkUsername(raw: string): Promise<UsernameResult> {
   return availability.available
     ? { ok: true }
     : { ok: false, error: USERNAME_TAKEN };
-}
-
-// After sign-up: the new account claims the username it asked for.
-export async function claimUsername(raw: string): Promise<UsernameResult> {
-  const parsed = parseUsername(raw);
-  if (!parsed.ok) {
-    return parsed;
-  }
-  return updateMe({ username: parsed.username });
 }

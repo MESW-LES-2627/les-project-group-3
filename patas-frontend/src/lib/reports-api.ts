@@ -11,6 +11,20 @@ import {
   type ReportTargetType,
 } from "@/lib/reporting";
 
+export type AdminReportUser = {
+  id: string;
+  display_name: string;
+  username: string | null;
+};
+
+export type AdminUserReportCounts = {
+  user_id: string;
+  total: number;
+  pending: number;
+  resolved: number;
+  dismissed: number;
+};
+
 export type AdminReportSummary = {
   id: string;
   reason: string;
@@ -28,6 +42,7 @@ export type AdminListingReportSummary = AdminReportSummary & {
 };
 
 export type AdminListingReportDetail = AdminListingReportSummary & {
+  reported_user: AdminReportUser;
   special_care_notes: string | null;
   other_details: string | null;
   photo_urls: string[];
@@ -39,7 +54,20 @@ export type AdminListingRemoval = {
   admin_removal_reason: string;
 };
 
+export type AdminRequestRemoval = {
+  application_id: string;
+  is_removed_by_admin: true;
+  admin_removal_reason: string;
+  status: string;
+};
+
+export type AdminUserSuspension = {
+  user_id: string;
+  is_suspended: true;
+};
+
 export type AdminRequestReport = AdminReportSummary & {
+  reported_user: AdminReportUser;
   applicant_note: string | null;
   owner_note: string | null;
   animal_name: string;
@@ -81,6 +109,7 @@ export type AdminConversationMessage =
     });
 
 export type AdminMessageReportDetail = AdminMessageReportSummary & {
+  reported_user: AdminReportUser;
   messages: AdminConversationMessage[];
 };
 
@@ -164,6 +193,9 @@ export async function submitReport(
   }
   if (response.status === 422) {
     return failure("invalid-reason");
+  }
+  if (response.status === 429) {
+    return failure("rate-limited");
   }
   return failure("unavailable");
 }
@@ -285,7 +317,8 @@ export async function removeAdminListing(
   };
 }
 
-export async function dismissAdminListingReport(
+async function dismissAdminReportByCategory(
+  category: "listings" | "requests" | "messages",
   reportId: string,
 ): Promise<void> {
   if (!UUID_PATTERN.test(reportId)) {
@@ -295,7 +328,7 @@ export async function dismissAdminListingReport(
   let response: Response;
   try {
     response = await fetch(
-      `${backendUrl()}/admin/reports/listings/${encodeURIComponent(reportId)}/dismiss`,
+      `${backendUrl()}/admin/reports/${category}/${encodeURIComponent(reportId)}/dismiss`,
       {
         method: "POST",
         headers: { Authorization: `Bearer ${await bearerToken()}` },
@@ -308,6 +341,93 @@ export async function dismissAdminListingReport(
   if (response.status !== 204) {
     throw new AdminReportsApiError(response.status, "dismiss report");
   }
+}
+
+export async function dismissAdminListingReport(
+  reportId: string,
+): Promise<void> {
+  return dismissAdminReportByCategory("listings", reportId);
+}
+
+export async function dismissAdminRequestReport(
+  reportId: string,
+): Promise<void> {
+  return dismissAdminReportByCategory("requests", reportId);
+}
+
+export async function dismissAdminMessageReport(
+  reportId: string,
+): Promise<void> {
+  return dismissAdminReportByCategory("messages", reportId);
+}
+
+async function removeAdminRequestByCategory(
+  category: "requests" | "messages",
+  reportId: string,
+  reason: string,
+): Promise<AdminRequestRemoval> {
+  if (!UUID_PATTERN.test(reportId)) {
+    throw new Error("Unable to remove request: invalid report ID");
+  }
+  if (!reason.trim()) {
+    throw new Error("Unable to remove request: the reason must not be blank");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${backendUrl()}/admin/reports/${category}/${encodeURIComponent(reportId)}/remove`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await bearerToken()}`,
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        body: JSON.stringify({ reason: reason.trim() }),
+      },
+    );
+  } catch {
+    throw new Error("Unable to remove request: service unavailable");
+  }
+  if (!response.ok) {
+    throw new AdminReportsApiError(
+      response.status,
+      "remove request",
+      await errorDetail(response),
+    );
+  }
+
+  const payload: unknown = await response.json();
+  if (
+    !isRecord(payload) ||
+    typeof payload.application_id !== "string" ||
+    payload.is_removed_by_admin !== true ||
+    typeof payload.admin_removal_reason !== "string" ||
+    typeof payload.status !== "string"
+  ) {
+    throw new Error("Unable to remove request: invalid data");
+  }
+  return {
+    application_id: payload.application_id,
+    is_removed_by_admin: true,
+    admin_removal_reason: payload.admin_removal_reason,
+    status: payload.status,
+  };
+}
+
+export async function removeAdminRequest(
+  reportId: string,
+  reason: string,
+): Promise<AdminRequestRemoval> {
+  return removeAdminRequestByCategory("requests", reportId, reason);
+}
+
+export async function removeAdminMessageRequest(
+  reportId: string,
+  reason: string,
+): Promise<AdminRequestRemoval> {
+  return removeAdminRequestByCategory("messages", reportId, reason);
 }
 
 export async function getAdminRequestReports(
@@ -354,6 +474,63 @@ export async function getAdminMessageReport(
     "load message report",
     token,
   );
+}
+
+export async function getAdminUserReportCounts(
+  userId: string,
+  token?: string,
+): Promise<AdminUserReportCounts> {
+  if (!UUID_PATTERN.test(userId)) {
+    throw new Error("Unable to load user report counts: invalid user ID");
+  }
+  return getAdminReportDetail(
+    `/admin/users/${encodeURIComponent(userId)}/report-counts`,
+    isAdminUserReportCounts,
+    "load user report counts",
+    token,
+  );
+}
+
+export async function suspendAdminUser(
+  userId: string,
+): Promise<AdminUserSuspension> {
+  if (!UUID_PATTERN.test(userId)) {
+    throw new Error("Unable to suspend user: invalid user ID");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${backendUrl()}/admin/users/${encodeURIComponent(userId)}/suspend`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await bearerToken()}` },
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new Error("Unable to suspend user: service unavailable");
+  }
+  if (!response.ok) {
+    throw new AdminReportsApiError(
+      response.status,
+      "suspend user",
+      await errorDetail(response),
+    );
+  }
+
+  const payload: unknown = await response.json();
+  if (
+    !isRecord(payload) ||
+    typeof payload.user_id !== "string" ||
+    payload.is_suspended !== true
+  ) {
+    throw new Error("Unable to suspend user: invalid data");
+  }
+  return {
+    user_id: payload.user_id,
+    is_suspended: true,
+  };
 }
 
 export async function getAdminMessageAttachment(
@@ -448,11 +625,35 @@ function isAdminListingReportSummary(
   );
 }
 
+function isAdminReportUser(value: unknown): value is AdminReportUser {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.display_name === "string" &&
+    (typeof value.username === "string" || value.username === null) &&
+    !("email" in value)
+  );
+}
+
+function isAdminUserReportCounts(
+  value: unknown,
+): value is AdminUserReportCounts {
+  return (
+    isRecord(value) &&
+    typeof value.user_id === "string" &&
+    typeof value.total === "number" &&
+    typeof value.pending === "number" &&
+    typeof value.resolved === "number" &&
+    typeof value.dismissed === "number"
+  );
+}
+
 function isAdminListingReportDetail(
   value: unknown,
 ): value is AdminListingReportDetail {
   return (
     isAdminListingReportSummary(value) &&
+    isAdminReportUser(value.reported_user) &&
     (typeof value.special_care_notes === "string" ||
       value.special_care_notes === null) &&
     (typeof value.other_details === "string" || value.other_details === null) &&
@@ -464,6 +665,7 @@ function isAdminListingReportDetail(
 function isAdminRequestReport(value: unknown): value is AdminRequestReport {
   return (
     isAdminReportSummary(value) &&
+    isAdminReportUser(value.reported_user) &&
     (typeof value.applicant_note === "string" || value.applicant_note === null) &&
     (typeof value.owner_note === "string" || value.owner_note === null) &&
     typeof value.animal_name === "string" &&
@@ -485,6 +687,7 @@ function isAdminMessageReportDetail(
 ): value is AdminMessageReportDetail {
   return (
     isAdminMessageReportSummary(value) &&
+    isAdminReportUser(value.reported_user) &&
     Array.isArray(value.messages) &&
     value.messages.every(isAdminConversationMessage)
   );

@@ -20,6 +20,16 @@ class ReportStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class UserReportCounts:
+    """Moderation report counts against a user across all report categories."""
+
+    total: int
+    pending: int
+    resolved: int
+    dismissed: int
+
+
+@dataclass(frozen=True, slots=True)
 class Report:
     """A registered user's reason for reporting exactly one moderation target."""
 

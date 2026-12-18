@@ -8,7 +8,9 @@ from patas_backend.models.adoption.events import (
     ApplicationAdopted,
     ApplicationClosed,
     ApplicationDeclined,
+    ApplicationRemovedByAdmin,
     ApplicationWithdrawn,
+    HandoverConfirmed,
 )
 from patas_backend.models.adoption.handover_item import HandoverItem
 from patas_backend.models.adoption.status import ApplicationStatus
@@ -60,8 +62,20 @@ class ApplicationState:
     ) -> None:
         self._refuse("changed in its handover checklist")
 
-    def close(self, app: "AdoptionApplication") -> None:
+    def close(self, app: "AdoptionApplication", reason: str | None = None) -> None:
         self._refuse("closed")
+
+    def remove_by_admin(self, app: "AdoptionApplication", reason: str) -> None:
+        app.is_removed_by_admin = True
+        app.admin_removal_reason = reason
+        app._record(
+            ApplicationRemovedByAdmin(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                was_accepted=False,
+                reason=reason,
+            )
+        )
 
     def post_message(
         self, app: "AdoptionApplication", sender_id: UUID, body: str, at: datetime
@@ -117,6 +131,7 @@ class _ActiveState(ApplicationState):
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=self.status is S.ACCEPTED,
+                note=note,
             ),
         )
 
@@ -127,6 +142,30 @@ class _ActiveState(ApplicationState):
                 application_id=app.id,
                 animal_id=app.animal_id,
                 was_accepted=self.status is S.ACCEPTED,
+            ),
+        )
+
+    def close(self, app: "AdoptionApplication", reason: str | None = None) -> None:
+        app._become(
+            S.CLOSED,
+            ApplicationClosed(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                was_accepted=self.status is S.ACCEPTED,
+                reason=reason,
+            ),
+        )
+
+    def remove_by_admin(self, app: "AdoptionApplication", reason: str) -> None:
+        app.is_removed_by_admin = True
+        app.admin_removal_reason = reason
+        app._become(
+            S.CLOSED,
+            ApplicationRemovedByAdmin(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                was_accepted=self.status is S.ACCEPTED,
+                reason=reason,
             ),
         )
 
@@ -141,13 +180,11 @@ class OpenState(_ActiveState):
         app.accepted_at = at
         app._become(
             S.ACCEPTED,
-            ApplicationAccepted(application_id=app.id, animal_id=app.animal_id),
-        )
-
-    def close(self, app: "AdoptionApplication") -> None:
-        app._become(
-            S.CLOSED,
-            ApplicationClosed(application_id=app.id, animal_id=app.animal_id),
+            ApplicationAccepted(
+                application_id=app.id,
+                animal_id=app.animal_id,
+                note=note,
+            ),
         )
 
 
@@ -238,7 +275,20 @@ class AcceptedState(_ActiveState):
         ):
             app._become(
                 S.ADOPTED,
-                ApplicationAdopted(application_id=app.id, animal_id=app.animal_id),
+                ApplicationAdopted(
+                    application_id=app.id,
+                    animal_id=app.animal_id,
+                    confirmed_by=app.owner_id if by_owner else app.applicant_id,
+                ),
+            )
+        else:
+            # US-41: only the first confirmation; the second one adopts instead.
+            app._record(
+                HandoverConfirmed(
+                    application_id=app.id,
+                    animal_id=app.animal_id,
+                    confirmed_by=app.owner_id if by_owner else app.applicant_id,
+                )
             )
 
 
@@ -259,6 +309,9 @@ class AdoptedState(ApplicationState):
     status = S.ADOPTED
     # The new owner keeps the vaccination record and the rest of what was sent.
     files_open = True
+
+    def remove_by_admin(self, app: "AdoptionApplication", reason: str) -> None:
+        self._refuse("removed by an administrator")
 
 
 STATES: dict[ApplicationStatus, ApplicationState] = {

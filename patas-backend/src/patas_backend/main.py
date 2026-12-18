@@ -1,6 +1,7 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+import time
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from alembic.config import Config
@@ -27,6 +28,7 @@ from patas_backend.routers import (
 )
 from patas_backend.services.adoption_handlers import register_adoption_handlers
 from patas_backend.services.email import EmailSender, build_email_sender
+from patas_backend.services.email_queue import BackgroundEmailQueue, EmailQueue
 from patas_backend.services.events import EventDispatcher
 from patas_backend.services.file_store import FileStore, build_file_store
 from patas_backend.services.live import (
@@ -36,9 +38,15 @@ from patas_backend.services.live import (
     NullPublisher,
     register_live_handlers,
 )
+from patas_backend.services.notification_emails import (
+    NotificationEmailer,
+    register_email_handlers,
+)
 from patas_backend.services.notification_handlers import (
     register_notification_handlers,
 )
+from patas_backend.services.rate_limit import RateLimiter
+from patas_backend.services.timeline_handlers import register_timeline_handlers
 
 logger = logging.getLogger(__name__)
 
@@ -49,9 +57,11 @@ def create_app(
     publisher: LivePublisher | None = None,
     email_sender: EmailSender | None = None,
     file_store: FileStore | None = None,
+    email_queue: EmailQueue | None = None,
+    clock: Callable[[], float] | None = None,
 ) -> FastAPI:
-    """Build the app. `key_provider`, `publisher`, and `email_sender` are seams
-    for tests."""
+    """Build the app. `key_provider`, `publisher`, `email_sender`, and
+    `email_queue` are seams for tests."""
     settings = settings or Settings()
     engine = create_async_engine(settings.database_url)
     live: LivePublisher = publisher or (
@@ -73,23 +83,32 @@ def create_app(
             raise e
 
         yield
+        # First, so emails still being sent can finish.
+        await queue.close()
         await live.close()
         await engine.dispose()
 
     app = FastAPI(title="Patas", lifespan=lifespan)
     app.state.settings = settings
+    app.state.rate_limiter = RateLimiter(clock=clock or time.monotonic)
     app.state.engine = engine
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.state.email_sender = email_sender or build_email_sender(settings)
+    queue: EmailQueue = email_queue or BackgroundEmailQueue(app.state.email_sender)
     app.state.file_store = file_store or build_file_store(settings)
     # The one place that decides who reacts to which domain event. A new feature
     # (chat, notifications) registers its handlers here, not in the adoption code.
     dispatcher = EventDispatcher()
     register_adoption_handlers(dispatcher)
     # After the consistency handlers only to save work: a refused change rolls back
-    # its notification anyway.
+    # its timeline entry and notification anyway.
+    register_timeline_handlers(dispatcher)
     register_notification_handlers(dispatcher)
     register_live_handlers(dispatcher, LiveAnnouncer(live, app.state.session_factory))
+    register_email_handlers(
+        dispatcher,
+        NotificationEmailer(queue, app.state.session_factory, settings.site_url),
+    )
     app.state.dispatcher = dispatcher
     app.state.verifier = JwtVerifier(
         key_provider or RemoteJwksKeyProvider(settings.jwks_url),

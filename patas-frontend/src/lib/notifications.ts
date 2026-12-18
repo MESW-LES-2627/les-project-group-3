@@ -8,17 +8,31 @@ const KINDS = [
   "request_accepted",
   "request_declined",
   "message_posted",
+  // US-40 and US-41 (ADR 0045)
+  "request_withdrawn",
+  "request_closed",
+  "request_adopted",
+  "handover_confirmed",
+  // US-44: moderation outcomes
+  "report_resolved",
+  "report_dismissed",
+  "listing_removed",
+  "request_removed",
 ] as const;
 
 export type NotificationKind = (typeof KINDS)[number];
+export type ReportTarget = "listing" | "request" | "conversation";
 
 export type NotificationItem = {
   id: string;
   kind: NotificationKind;
-  application_id: string;
-  animal_name: string;
-  other_name: string;
-  other_username: string;
+  application_id: string | null;
+  animal_id?: string | null;
+  report_id?: string | null;
+  report_target?: ReportTarget | null;
+  animal_name: string | null;
+  other_name: string | null;
+  other_username: string | null;
   created_at: string;
   read_at: string | null;
 };
@@ -28,17 +42,22 @@ export type NotificationInbox = {
   notifications: NotificationItem[];
 };
 
-const TEXT_FIELDS = [
-  "id",
-  "application_id",
-  "animal_name",
-  "other_name",
-  "other_username",
-  "created_at",
-] as const;
-
 function isKind(value: unknown): value is NotificationKind {
   return (KINDS as readonly unknown[]).includes(value);
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+function isOptionalReportTarget(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === "listing" ||
+    value === "request" ||
+    value === "conversation"
+  );
 }
 
 export function isNotificationItem(value: unknown): value is NotificationItem {
@@ -46,10 +65,37 @@ export function isNotificationItem(value: unknown): value is NotificationItem {
     return false;
   }
   const item = value as Record<string, unknown>;
+  if (
+    typeof item.id !== "string" ||
+    typeof item.created_at !== "string" ||
+    !isKind(item.kind) ||
+    (item.read_at !== null && typeof item.read_at !== "string")
+  ) {
+    return false;
+  }
+  if (item.kind === "listing_removed") {
+    return (
+      typeof item.animal_id === "string" && isOptionalString(item.animal_name)
+    );
+  }
+  if (item.kind === "request_removed") {
+    return (
+      typeof item.application_id === "string" &&
+      isOptionalString(item.animal_name)
+    );
+  }
+  if (item.kind === "report_resolved" || item.kind === "report_dismissed") {
+    return (
+      typeof item.report_id === "string" &&
+      isOptionalReportTarget(item.report_target) &&
+      isOptionalString(item.animal_name)
+    );
+  }
   return (
-    TEXT_FIELDS.every((field) => typeof item[field] === "string") &&
-    isKind(item.kind) &&
-    (item.read_at === null || typeof item.read_at === "string")
+    typeof item.application_id === "string" &&
+    typeof item.animal_name === "string" &&
+    typeof item.other_name === "string" &&
+    typeof item.other_username === "string"
   );
 }
 
@@ -73,9 +119,26 @@ export function parseInbox(value: unknown): NotificationInbox | null {
   };
 }
 
-export function notificationText(item: NotificationItem): string {
-  const other = personLabel(item.other_name, item.other_username);
+function reportSubject(item: NotificationItem): string {
   const animal = item.animal_name;
+  switch (item.report_target) {
+    case "listing":
+      return animal ? `the listing for ${animal}` : "a listing";
+    case "request":
+      return animal ? `the request for ${animal}` : "a request";
+    case "conversation":
+      return animal ? `the conversation about ${animal}` : "a conversation";
+    default:
+      return animal ? `the report about ${animal}` : "your report";
+  }
+}
+
+export function notificationText(item: NotificationItem): string {
+  const other =
+    item.other_name && item.other_username
+      ? personLabel(item.other_name, item.other_username)
+      : "";
+  const animal = item.animal_name ?? "";
   switch (item.kind) {
     case "request_received":
       return `${other} asked to adopt ${animal}.`;
@@ -85,21 +148,58 @@ export function notificationText(item: NotificationItem): string {
       return `${other} declined your request for ${animal}.`;
     case "message_posted":
       return `New message from ${other} about ${animal}.`;
+    case "request_withdrawn":
+      return `${other} withdrew their request for ${animal}.`;
+    // Adopted by someone else, unpublished or removed: the same for the applicant.
+    case "request_closed":
+      return `Your request for ${animal} was closed: ${animal} is no longer available.`;
+    // Told to both sides, so it reads the same for the owner and the adopter.
+    case "request_adopted":
+      return `${animal} was adopted: the handover with ${other} is complete.`;
+    case "handover_confirmed":
+      return `${other} confirmed the handover of ${animal}. Confirm it too to complete the adoption.`;
+    case "listing_removed":
+      return animal
+        ? `Your listing for ${animal} was removed by an administrator.`
+        : "Your listing was removed by an administrator.";
+    case "request_removed":
+      return animal
+        ? `The adoption request for ${animal} was removed by an administrator.`
+        : "An adoption request was removed by an administrator.";
+    case "report_resolved":
+      return `Your report about ${reportSubject(item)} was resolved: an administrator took action.`;
+    case "report_dismissed":
+      return `Your report about ${reportSubject(item)} was dismissed: no action was needed.`;
   }
 }
 
 // Where each kind is acted on: the owner answers on the Received tab, the
 // conversation lives on the request page, and the owner's note on a declined request
-// is shown in the Sent list.
+// is shown in the Sent list. A request that ended, and a handover to confirm (US-41),
+// are shown on the request page, which either side can open in any status.
 export function notificationHref(item: NotificationItem): string {
   switch (item.kind) {
     case "request_received":
       return "/requests?view=received";
     case "request_accepted":
     case "message_posted":
-      return `/requests/${encodeURIComponent(item.application_id)}`;
+    case "request_withdrawn":
+    case "request_closed":
+    case "request_adopted":
+    case "handover_confirmed":
+    case "request_removed":
+      return item.application_id
+        ? `/requests/${encodeURIComponent(item.application_id)}`
+        : "/requests";
     case "request_declined":
       return "/requests";
+    case "listing_removed":
+      return item.animal_id
+        ? `/animals/${encodeURIComponent(item.animal_id)}`
+        : "/animals/mine";
+    case "report_resolved":
+    case "report_dismissed":
+      return "/notifications";
   }
 }
 
@@ -119,3 +219,10 @@ export type OpenResult =
   | { kind: "ok"; notification: NotificationItem }
   | { kind: "not-found" }
   | { kind: "unavailable" };
+
+// US-42: the answer to marking all, or a conversation, read.
+export type CountResult =
+  | { kind: "ok"; unreadCount: number }
+  | { kind: "unavailable" };
+
+export type DeleteResult = "deleted" | "not-found" | "unavailable";

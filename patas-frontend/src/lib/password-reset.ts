@@ -1,3 +1,4 @@
+import { escapeHtml, formatExpiry, greetingFor } from "./email-format";
 import type { EmailMessage } from "./email-sender";
 
 export const PASSWORD_MIN_LENGTH = 8;
@@ -66,27 +67,9 @@ export type ResetEmailInput = {
   readonly expiresInSeconds?: number;
 };
 
-function formatExpiry(seconds: number): string {
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  if (minutes >= 60 && minutes % 60 === 0) {
-    const hours = minutes / 60;
-    return hours === 1 ? "1 hour" : `${hours} hours`;
-  }
-  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 export function buildPasswordResetEmail(input: ResetEmailInput): EmailMessage {
   const expiry = formatExpiry(input.expiresInSeconds ?? RESET_TOKEN_TTL_SECONDS);
-  const greeting = input.name.trim() ? `Hi ${input.name.trim()},` : "Hi,";
+  const greeting = greetingFor(input.name);
   const subject = "Reset your Patas password";
   const text = [
     greeting,

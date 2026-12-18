@@ -9,7 +9,8 @@ from patas_backend.models.conversation import (
     MessageRepository,
     MessageView,
 )
-from patas_backend.models.report.report import Report, ReportStatus
+from patas_backend.models.report.events import ReportResolved
+from patas_backend.models.report.report import Report, ReportStatus, UserReportCounts
 
 _INSERT = text(
     """
@@ -25,10 +26,13 @@ _INSERT = text(
 )
 _ANIMAL_CAN_BE_REPORTED = text(
     """
-    SELECT id
-    FROM patas.animals
-    WHERE id = :id AND NOT is_removed_by_admin
-    FOR KEY SHARE
+    SELECT a.id
+    FROM patas.animals a
+    JOIN patas.users u ON u.id = a.owner_id
+    WHERE a.id = :id
+      AND NOT a.is_removed_by_admin
+      AND NOT u.is_suspended
+    FOR KEY SHARE OF a
     """
 )
 _PENDING_LISTING_ANIMAL_ID = text(
@@ -46,6 +50,7 @@ _RESOLVE_ACTIVE_LISTING_REPORTS = text(
     SET status = 'resolved'
     WHERE reported_animal_id = :animal_id
       AND status IN ('pending', 'under_review')
+    RETURNING id, reporter_id
     """
 )
 _DISMISS_PENDING_LISTING_REPORT = text(
@@ -55,7 +60,81 @@ _DISMISS_PENDING_LISTING_REPORT = text(
     WHERE id = :report_id
       AND status = 'pending'
       AND reported_animal_id IS NOT NULL
-    RETURNING id
+    RETURNING reporter_id
+    """
+)
+_PENDING_REQUEST_APPLICATION_ID = text(
+    """
+    SELECT reported_request_id
+    FROM patas.reports
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_request_id IS NOT NULL
+    """
+)
+_PENDING_MESSAGE_APPLICATION_ID = text(
+    """
+    SELECT reported_conversation_id
+    FROM patas.reports
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_conversation_id IS NOT NULL
+    """
+)
+_RESOLVE_ACTIVE_APPLICATION_REPORTS = text(
+    """
+    UPDATE patas.reports
+    SET status = 'resolved'
+    WHERE status IN ('pending', 'under_review')
+      AND (
+          reported_request_id = :application_id
+          OR reported_conversation_id = :application_id
+      )
+    RETURNING id, reporter_id
+    """
+)
+_RESOLVE_ACTIVE_REPORTS_AGAINST_USER = text(
+    """
+    UPDATE patas.reports AS r
+    SET status = 'resolved'
+    WHERE r.status IN ('pending', 'under_review')
+      AND (
+          r.reported_animal_id IN (
+              SELECT id FROM patas.animals WHERE owner_id = :user_id
+          )
+          OR EXISTS (
+              SELECT 1
+              FROM patas.adoption_applications AS app
+              WHERE app.id = COALESCE(
+                  r.reported_request_id, r.reported_conversation_id
+              )
+                AND (
+                    (r.reporter_id = app.owner_id AND app.applicant_id = :user_id)
+                    OR (r.reporter_id = app.applicant_id AND app.owner_id = :user_id)
+                )
+          )
+      )
+    RETURNING r.id, r.reporter_id
+    """
+)
+_DISMISS_PENDING_REQUEST_REPORT = text(
+    """
+    UPDATE patas.reports
+    SET status = 'dismissed'
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_request_id IS NOT NULL
+    RETURNING reporter_id
+    """
+)
+_DISMISS_PENDING_MESSAGE_REPORT = text(
+    """
+    UPDATE patas.reports
+    SET status = 'dismissed'
+    WHERE id = :report_id
+      AND status = 'pending'
+      AND reported_conversation_id IS NOT NULL
+    RETURNING reporter_id
     """
 )
 _APPLICATION = text(
@@ -63,6 +142,8 @@ _APPLICATION = text(
     SELECT owner_id, applicant_id, accepted_at
     FROM patas.adoption_applications
     WHERE id = :id
+      AND NOT is_removed_by_admin
+    FOR KEY SHARE
     """
 )
 _ACTIVE_TARGETS = text(
@@ -105,11 +186,14 @@ _PENDING_LISTING_REPORT = text(
     SELECT r.id, r.reason, r.created_at,
            reporter.id AS reporter_id, reporter.name AS reporter_name,
            reporter.username AS reporter_username,
+           reported.id AS reported_user_id, reported.name AS reported_user_name,
+           reported.username AS reported_user_username,
            animal.id AS animal_id, animal.name AS animal_name,
            animal.special_care_notes, animal.other_details, animal.photo_urls
     FROM patas.reports AS r
     JOIN patas.users AS reporter ON reporter.id = r.reporter_id
     JOIN patas.animals AS animal ON animal.id = r.reported_animal_id
+    JOIN patas.users AS reported ON reported.id = animal.owner_id
     WHERE r.id = :report_id
       AND r.status = 'pending'
       AND r.reported_animal_id IS NOT NULL
@@ -120,6 +204,8 @@ _PENDING_REQUEST_REPORTS = text(
     SELECT r.id, r.reason, r.created_at,
            reporter.id AS reporter_id, reporter.name AS reporter_name,
            reporter.username AS reporter_username,
+           reported.id AS reported_user_id, reported.name AS reported_user_name,
+           reported.username AS reported_user_username,
            application.applicant_note, application.owner_note,
            animal.name AS animal_name,
            application.status AS application_status
@@ -127,6 +213,11 @@ _PENDING_REQUEST_REPORTS = text(
     JOIN patas.users AS reporter ON reporter.id = r.reporter_id
     JOIN patas.adoption_applications AS application
       ON application.id = r.reported_request_id
+    JOIN patas.users AS reported
+      ON reported.id = CASE
+          WHEN r.reporter_id = application.owner_id THEN application.applicant_id
+          ELSE application.owner_id
+      END
     JOIN patas.animals AS animal ON animal.id = application.animal_id
     WHERE r.status = 'pending'
       AND r.reported_request_id IS NOT NULL
@@ -138,6 +229,8 @@ _PENDING_REQUEST_REPORT = text(
     SELECT r.id, r.reason, r.created_at,
            reporter.id AS reporter_id, reporter.name AS reporter_name,
            reporter.username AS reporter_username,
+           reported.id AS reported_user_id, reported.name AS reported_user_name,
+           reported.username AS reported_user_username,
            application.applicant_note, application.owner_note,
            animal.name AS animal_name,
            application.status AS application_status
@@ -145,6 +238,11 @@ _PENDING_REQUEST_REPORT = text(
     JOIN patas.users AS reporter ON reporter.id = r.reporter_id
     JOIN patas.adoption_applications AS application
       ON application.id = r.reported_request_id
+    JOIN patas.users AS reported
+      ON reported.id = CASE
+          WHEN r.reporter_id = application.owner_id THEN application.applicant_id
+          ELSE application.owner_id
+      END
     JOIN patas.animals AS animal ON animal.id = application.animal_id
     WHERE r.id = :report_id
       AND r.status = 'pending'
@@ -172,11 +270,18 @@ _PENDING_MESSAGE_REPORT = text(
     SELECT r.id, r.reason, r.created_at,
            reporter.id AS reporter_id, reporter.name AS reporter_name,
            reporter.username AS reporter_username,
+           reported.id AS reported_user_id, reported.name AS reported_user_name,
+           reported.username AS reported_user_username,
            application.id AS application_id, animal.name AS animal_name
     FROM patas.reports AS r
     JOIN patas.users AS reporter ON reporter.id = r.reporter_id
     JOIN patas.adoption_applications AS application
       ON application.id = r.reported_conversation_id
+    JOIN patas.users AS reported
+      ON reported.id = CASE
+          WHEN r.reporter_id = application.owner_id THEN application.applicant_id
+          ELSE application.owner_id
+      END
     JOIN patas.animals AS animal ON animal.id = application.animal_id
     WHERE r.id = :report_id
       AND r.status = 'pending'
@@ -198,6 +303,38 @@ _PENDING_MESSAGE_FILE = text(
       AND m.id = :message_id
     """
 )
+_USER_REPORT_COUNTS = text(
+    """
+    SELECT
+        u.id,
+        COUNT(r.id) AS total,
+        COUNT(r.id) FILTER (WHERE r.status IN ('pending', 'under_review')) AS pending,
+        COUNT(r.id) FILTER (WHERE r.status = 'resolved') AS resolved,
+        COUNT(r.id) FILTER (WHERE r.status = 'dismissed') AS dismissed
+    FROM patas.users AS u
+    LEFT JOIN (
+        SELECT r.id, r.status, animal.owner_id AS reported_user_id
+        FROM patas.reports AS r
+        JOIN patas.animals AS animal ON animal.id = r.reported_animal_id
+        UNION ALL
+        SELECT r.id, r.status,
+               CASE
+                   WHEN r.reporter_id = app.owner_id THEN app.applicant_id
+                   ELSE app.owner_id
+               END AS reported_user_id
+        FROM patas.reports AS r
+        JOIN patas.adoption_applications AS app
+          ON app.id = COALESCE(r.reported_request_id, r.reported_conversation_id)
+        WHERE (
+            r.reported_request_id IS NOT NULL
+            OR r.reported_conversation_id IS NOT NULL
+        )
+          AND r.reporter_id IN (app.owner_id, app.applicant_id)
+    ) AS r ON r.reported_user_id = u.id
+    WHERE u.id = :user_id
+    GROUP BY u.id
+    """
+)
 
 
 def _from_row(row: Row[Any]) -> Report:
@@ -211,6 +348,14 @@ def _from_row(row: Row[Any]) -> Report:
         status=ReportStatus(row.status),
         created_at=row.created_at,
     )
+
+
+def _reported_user_dict(row: Row[Any]) -> dict[str, Any]:
+    return {
+        "id": row.reported_user_id,
+        "display_name": row.reported_user_name,
+        "username": row.reported_user_username,
+    }
 
 
 class ReportRepository:
@@ -266,17 +411,67 @@ class ReportRepository:
             _PENDING_LISTING_ANIMAL_ID, {"report_id": report_id}
         )
 
-    async def resolve_active_listing_reports(self, animal_id: UUID) -> None:
-        await self._session.execute(
+    async def resolve_active_listing_reports(
+        self, animal_id: UUID
+    ) -> list[ReportResolved]:
+        rows = await self._session.execute(
             _RESOLVE_ACTIVE_LISTING_REPORTS, {"animal_id": animal_id}
         )
+        return [
+            ReportResolved(report_id=row.id, reporter_id=row.reporter_id)
+            for row in rows
+        ]
 
-    async def dismiss_pending_listing_report(self, report_id: UUID) -> bool:
-        """Dismiss a pending listing report; False if there is none to dismiss."""
-        dismissed = await self._session.scalar(
+    async def dismiss_pending_listing_report(self, report_id: UUID) -> UUID | None:
+        """Dismiss a pending listing report; return reporter_id or None."""
+        return await self._session.scalar(
             _DISMISS_PENDING_LISTING_REPORT, {"report_id": report_id}
         )
-        return dismissed is not None
+
+    async def pending_request_application_id(self, report_id: UUID) -> UUID | None:
+        return await self._session.scalar(
+            _PENDING_REQUEST_APPLICATION_ID, {"report_id": report_id}
+        )
+
+    async def pending_message_application_id(self, report_id: UUID) -> UUID | None:
+        return await self._session.scalar(
+            _PENDING_MESSAGE_APPLICATION_ID, {"report_id": report_id}
+        )
+
+    async def resolve_active_application_reports(
+        self, application_id: UUID
+    ) -> list[ReportResolved]:
+        rows = await self._session.execute(
+            _RESOLVE_ACTIVE_APPLICATION_REPORTS, {"application_id": application_id}
+        )
+        return [
+            ReportResolved(report_id=row.id, reporter_id=row.reporter_id)
+            for row in rows
+        ]
+
+    async def resolve_active_reports_against_user(
+        self, user_id: UUID
+    ) -> list[ReportResolved]:
+        """Resolve all active reports targeting user_id across all report types."""
+        rows = await self._session.execute(
+            _RESOLVE_ACTIVE_REPORTS_AGAINST_USER, {"user_id": user_id}
+        )
+        return [
+            ReportResolved(report_id=row.id, reporter_id=row.reporter_id)
+            for row in rows
+        ]
+
+    async def dismiss_pending_request_report(self, report_id: UUID) -> UUID | None:
+        """Dismiss a pending request report; return reporter_id or None."""
+        return await self._session.scalar(
+            _DISMISS_PENDING_REQUEST_REPORT, {"report_id": report_id}
+        )
+
+    async def dismiss_pending_message_report(self, report_id: UUID) -> UUID | None:
+        """Dismiss a pending message report; return reporter_id or None."""
+        return await self._session.scalar(
+            _DISMISS_PENDING_MESSAGE_REPORT, {"report_id": report_id}
+        )
 
     async def pending_listing_reports(self) -> list[dict[str, Any]]:
         rows = await self._session.execute(_PENDING_LISTING_REPORTS)
@@ -313,6 +508,7 @@ class ReportRepository:
                 "display_name": row.reporter_name,
                 "username": row.reporter_username,
             },
+            "reported_user": _reported_user_dict(row),
             "animal_id": row.animal_id,
             "animal_name": row.animal_name,
             "special_care_notes": row.special_care_notes,
@@ -332,6 +528,7 @@ class ReportRepository:
                     "display_name": row.reporter_name,
                     "username": row.reporter_username,
                 },
+                "reported_user": _reported_user_dict(row),
                 "applicant_note": row.applicant_note,
                 "owner_note": row.owner_note,
                 "animal_name": row.animal_name,
@@ -357,6 +554,7 @@ class ReportRepository:
                 "display_name": row.reporter_name,
                 "username": row.reporter_username,
             },
+            "reported_user": _reported_user_dict(row),
             "applicant_note": row.applicant_note,
             "owner_note": row.owner_note,
             "animal_name": row.animal_name,
@@ -400,6 +598,7 @@ class ReportRepository:
                 "display_name": row.reporter_name,
                 "username": row.reporter_username,
             },
+            "reported_user": _reported_user_dict(row),
             "animal_name": row.animal_name,
             "messages": messages,
         }
@@ -428,4 +627,18 @@ class ReportRepository:
             file_size=row.file_size,
             content_type=row.content_type,
             file_key=row.file_key,
+        )
+
+    async def user_report_counts(self, user_id: UUID) -> UserReportCounts | None:
+        """Count reports filed against user_id across listings, requests, and chats."""
+        row = (
+            await self._session.execute(_USER_REPORT_COUNTS, {"user_id": user_id})
+        ).first()
+        if row is None:
+            return None
+        return UserReportCounts(
+            total=row.total,
+            pending=row.pending,
+            resolved=row.resolved,
+            dismissed=row.dismissed,
         )

@@ -25,7 +25,9 @@ dispatched.
    accepted or declined request notifies the applicant (`request_accepted`,
    `request_declined`, whether it was declined while open or after being accepted); a
    new message notifies the other side of the conversation (`message_posted`). The
-   one who acted is never notified of their own action:
+   one who acted is never notified of their own action (except for an adoption, which
+   both sides are told about; amended by
+   [0045-notifications-when-a-request-ends](0045-notifications-when-a-request-ends.md)):
    `AdoptionApplication.other_side(user_id)` is the domain rule, and a stranger gets
    `ApplicationUnauthorized`. A new event, `ApplicationSubmitted`
    (`models/adoption/events.py`), is recorded by `AdoptionApplication.request()`, and
@@ -59,7 +61,8 @@ dispatched.
    `other_username`, `created_at` and `read_at`, where "other" is the other side of the
    request from the caller. `POST /me/notifications/{id}/read` marks one read and
    returns it, so the page picks where to go from server data; a second call returns
-   it unchanged. There is no delete and no "mark all as read".
+   it unchanged. There is no delete and no "mark all as read" (amended by
+   [0044-manage-my-notifications](0044-manage-my-notifications.md)).
 5. **Privacy.** Every query in `NotificationRepository` names the recipient, the
    update that marks one read included. Someone else's notification is a 404, the
    same as one that does not exist (ADR 0020, decision 5).
@@ -110,23 +113,26 @@ dispatched.
 `AGENTS.md` section 6 asks for business rules to be agreed with the team before they
 are implemented. The code already follows these proposals:
 
-* Which other events notify, and whom: a withdrawn request (to the owner), the other
+* ~~Which other events notify, and whom: a withdrawn request (to the owner), the other
   side confirmed the handover, adopted, closed (the animal was adopted by someone else
-  or unpublished), and reminders for requests waiting for an answer.
-  [AdoptionPipeline](../../domain/AdoptionPipeline.md) sections 3 and 5 still plan a
-  notification for every transition.
+  or unpublished)~~: settled by
+  [0045-notifications-when-a-request-ends](0045-notifications-when-a-request-ends.md).
+  Reminders for requests waiting for an answer are still open.
+  ~~[AdoptionPipeline](../../domain/AdoptionPipeline.md) sections 3 and 5 still plan a
+  notification for every transition.~~ Section 5 now lists who is told.
 * Email notifications for the same events (`docs/product/MVP.md` lists them; the
   email sender of [0027-email-delivery](0027-email-delivery.md) exists).
-* Deleting notifications and "mark all as read".
-* A live badge (for example a `notification.created` notice from the `LiveAnnouncer`,
-  or refreshing on `message.posted` and `request.changed`), against refreshing on each
-  page change, as now.
+* ~~Deleting notifications and "mark all as read"~~: settled by
+  [0044-manage-my-notifications](0044-manage-my-notifications.md).
+* ~~A live badge~~: settled by [0041-live-notifications](0041-live-notifications.md)
+  (a `notification.created` notice per notification written).
 * Diogo's alternative: a red dot on the Requests link instead of a separate
   Notifications link with a count.
 * One unread new-message notification per conversation (decision 7) against one per
   message.
 * A message already read live in the open chat leaves its notification unread until
-  it is opened. Should opening the conversation mark it read?
+  it is opened. Should opening the conversation mark it read? Settled by
+  [0044-manage-my-notifications](0044-manage-my-notifications.md): entering it does.
 * Where each kind leads (decision 6).
 * The wording of the four texts, the limit of 30 shown, and picking unread ones first
   when there are more (decision 4).

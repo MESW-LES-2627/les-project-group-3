@@ -1,12 +1,16 @@
 // End-to-end check of the auth handoff: Better-Auth (Next.js) -> JWT -> FastAPI.
-// Needs Postgres, FastAPI and `next dev` running. Usage: npm run smoke:auth
+// Needs Postgres, FastAPI and `next dev` running, and BETTER_AUTH_SECRET when the app
+// does not use Docker Compose's default. Usage: npm run smoke:auth
 import assert from "node:assert/strict";
+
+import { confirmAndSignIn, cookieOf } from "./confirmed-session.mjs";
 
 const NEXT = process.env.NEXT_URL ?? "http://localhost:3000";
 const API = process.env.FASTAPI_URL ?? "http://localhost:8000";
 const email = `smoke+${Date.now()}@example.com`;
 
-// 1. Register through the Next.js API; the session arrives as a cookie.
+// 1. Register through the Next.js API. No session until the address is confirmed
+// (US-45), so sign-in is refused.
 const signUp = await fetch(`${NEXT}/api/auth/sign-up/email`, {
   method: "POST",
   headers: { "content-type": "application/json", origin: NEXT },
@@ -18,10 +22,16 @@ const signUp = await fetch(`${NEXT}/api/auth/sign-up/email`, {
 });
 const signUpBody = await signUp.text();
 assert.equal(signUp.status, 200, `sign-up failed: ${signUpBody}`);
-const cookie = signUp.headers
-  .getSetCookie()
-  .map((c) => c.split(";")[0])
-  .join("; ");
+assert.ok(!cookieOf(signUp).includes("session_token"), "sign-up must not sign in");
+const early = await fetch(`${NEXT}/api/auth/sign-in/email`, {
+  method: "POST",
+  headers: { "content-type": "application/json", origin: NEXT },
+  body: JSON.stringify({ email, password: "correct-horse-battery" }),
+});
+assert.equal(early.status, 403, "an unconfirmed account must not sign in");
+
+// Confirming the address, as the emailed link does, signs the account in.
+const cookie = await confirmAndSignIn(NEXT, email);
 
 // 2. Exchange the session for a JWT.
 const tokenResponse = await fetch(`${NEXT}/api/auth/token`, {

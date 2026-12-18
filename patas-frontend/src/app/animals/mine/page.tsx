@@ -135,12 +135,24 @@ async function MyAnimalList({ token }: { token: string }) {
                 </span>
               </div>
               {isRemovedByAdmin ? (
-                <span className="mt-3 inline-flex w-fit rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
-                  Removed by administrator
-                </span>
+                <div className="mt-3 flex flex-col gap-1">
+                  <span className="inline-flex w-fit rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+                    Removed by administrator
+                  </span>
+                  {animal.admin_removal_reason ? (
+                    <p className="text-xs text-red-800">
+                      Reason: {animal.admin_removal_reason}
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
               <h3 className="mt-5 text-2xl font-semibold text-forest">
-                {animal.name}
+                <Link
+                  href={`/animals/${animal.id}`}
+                  className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                >
+                  {animal.name}
+                </Link>
               </h3>
               <p className="mt-1 text-xs text-muted">
                 Published by {personLabel(animal.owner_name, animal.owner_username)}

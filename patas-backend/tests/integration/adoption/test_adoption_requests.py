@@ -34,7 +34,7 @@ from patas_backend.models.matchmaker_profile import (
     MatchmakerProfile,
     MatchmakerProfileRepository,
 )
-from patas_backend.models.user import User
+from patas_backend.models.user import AccountSuspended, User, UserRepository
 from patas_backend.services.adoption import AdoptionService
 
 NOTE = "I have a garden and work from home."
@@ -129,6 +129,50 @@ async def test_a_request_waiting_for_the_animal_lock_sees_an_unpublish_and_is_re
         await animals.update(rex)
 
     with pytest.raises(AnimalNotAvailable):
+        await asyncio.wait_for(pending, timeout=10)
+    assert await _requests_for(engine, world.rex) == 0
+
+
+async def test_a_request_waiting_for_the_owner_lock_sees_a_suspension_and_is_refused(
+    engine: AsyncEngine, session_factory: Factory, world: World
+) -> None:
+    await _give_a_profile(session_factory, world.bruno)
+    service = AdoptionService(session_factory, adoption_dispatcher())
+
+    async with session_factory.begin() as holder:
+        users = UserRepository(holder)
+        ana = await users.find_for_update(world.ana)
+        assert ana is not None
+        pending = asyncio.ensure_future(
+            service.request_to_adopt(_person(world.bruno, "Bruno"), world.rex, NOTE)
+        )
+        await until_blocked(engine, 1)
+        ana.suspend()
+        await users.update(ana)
+
+    with pytest.raises(AnimalNotAvailable):
+        await asyncio.wait_for(pending, timeout=10)
+    assert await _requests_for(engine, world.rex) == 0
+
+
+async def test_a_request_waiting_for_applicant_lock_sees_a_suspension_and_is_refused(
+    engine: AsyncEngine, session_factory: Factory, world: World
+) -> None:
+    await _give_a_profile(session_factory, world.bruno)
+    service = AdoptionService(session_factory, adoption_dispatcher())
+
+    async with session_factory.begin() as holder:
+        users = UserRepository(holder)
+        bruno = await users.find_for_update(world.bruno)
+        assert bruno is not None
+        pending = asyncio.ensure_future(
+            service.request_to_adopt(_person(world.bruno, "Bruno"), world.rex, NOTE)
+        )
+        await until_blocked(engine, 1)
+        bruno.suspend()
+        await users.update(bruno)
+
+    with pytest.raises(AccountSuspended):
         await asyncio.wait_for(pending, timeout=10)
     assert await _requests_for(engine, world.rex) == 0
 

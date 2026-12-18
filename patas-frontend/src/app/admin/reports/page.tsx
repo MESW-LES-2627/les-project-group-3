@@ -51,6 +51,7 @@ async function ReportsContent({
         tab={tab}
         messages={result.reports}
         selectedMessage={result.selectedReport}
+        reportedUserCounts={result.reportedUserCounts}
       />
     );
   }
@@ -60,6 +61,7 @@ async function ReportsContent({
         tab={tab}
         listings={result.reports}
         selectedListing={result.selectedReport}
+        reportedUserCounts={result.reportedUserCounts}
       />
     );
   }
@@ -68,6 +70,7 @@ async function ReportsContent({
       tab={tab}
       requests={result.reports}
       selectedRequest={result.selectedReport}
+      reportedUserCounts={result.reportedUserCounts}
     />
   );
 }

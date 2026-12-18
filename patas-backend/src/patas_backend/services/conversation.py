@@ -8,10 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from patas_backend.models.adoption import AdoptionApplicationRepository
 from patas_backend.models.conversation import (
     ChatFile,
+    ConversationSummary,
+    ConversationSummaryRepository,
     FilesClosed,
     MessageRepository,
     MessageView,
 )
+from patas_backend.models.conversation.quick_request import QuickRequestKind
 from patas_backend.models.user import User
 from patas_backend.services.events import EventDispatcher
 from patas_backend.services.file_store import FileStore
@@ -47,6 +50,11 @@ class ConversationService:
         self._dispatcher = dispatcher
         self._files = files
 
+    async def list_conversations(self, actor: User) -> list[ConversationSummary]:
+        """US-43: every conversation the caller is part of, active or ended."""
+        async with self._session_factory() as session:
+            return await ConversationSummaryRepository(session).list_for(actor.id)
+
     async def post(
         self, actor: User, application_id: UUID, body: str
     ) -> MessageView | None:
@@ -66,6 +74,27 @@ class ConversationService:
             messages = MessageRepository(session)
             await messages.add(message)
             # Writing does not change the request, so there is nothing to update.
+            events = await self._dispatcher.dispatch(application.pull_events(), session)
+            view = await messages.get_view(message.id)
+        await self._dispatcher.publish(events)
+        return view
+
+    async def send_quick_request(
+        self, actor: User, application_id: UUID, kind: QuickRequestKind
+    ) -> MessageView | None:
+        """US-23: the owner sends a one-tap prompt in an accepted conversation.
+
+        None if there is no such request or the caller is neither side. Raises
+        ApplicationUnauthorized if the caller is the applicant, or
+        InvalidTransition if the request is not accepted.
+        """
+        async with self._session_factory.begin() as session:
+            application = await lock_animal_and_application(session, application_id)
+            if application is None or not application.is_participant(actor.id):
+                return None
+            message = application.send_quick_request(actor.id, kind, datetime.now(UTC))
+            messages = MessageRepository(session)
+            await messages.add(message)
             events = await self._dispatcher.dispatch(application.pull_events(), session)
             view = await messages.get_view(message.id)
         await self._dispatcher.publish(events)

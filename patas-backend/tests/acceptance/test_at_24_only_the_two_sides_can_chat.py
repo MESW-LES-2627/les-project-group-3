@@ -84,8 +84,7 @@ async def test_at_24_bruno_writes_and_ana_gets_it_without_reloading(
     # Then Ana's browser is told at once, and loading the new message shows it
     assert sent.status_code == 201
     message = sent.json()
-    ((name, data),) = live.for_user(ANA["sub"])
-    assert name == "message.posted"
+    (data,) = live.named(ANA["sub"], "message.posted")
     assert data["application_id"] == str(request)
     assert data["message_id"] == message["id"]
     assert data["sender_id"] == BRUNO["sub"]
@@ -95,7 +94,7 @@ async def test_at_24_bruno_writes_and_ana_gets_it_without_reloading(
     conversation = await _read(client, issuer, ANA, request)
     assert [m["body"] for m in conversation.json()] == ["Can I visit Rex on Saturday?"]
     # Bruno's other tabs are told too, and nobody else is
-    assert [name for name, _ in live.for_user(BRUNO["sub"])] == ["message.posted"]
+    assert len(live.named(BRUNO["sub"], "message.posted")) == 1
     assert live.for_user(CARLA["sub"]) == []
 
 
@@ -133,11 +132,15 @@ async def test_at_24_nobody_else_can_read_or_write_in_their_conversation(
 
 
 @pytest.mark.parametrize(
-    ("ending", "status"),
+    ("ending", "statuses"),
     [
-        ([(ANA, "decline")], "declined"),
-        ([(BRUNO, "withdraw")], "withdrawn"),
-        ([(ANA, "confirm-handover"), (BRUNO, "confirm-handover")], "adopted"),
+        ([(ANA, "decline")], ["declined"]),
+        ([(BRUNO, "withdraw")], ["withdrawn"]),
+        # US-41: the first confirmation is announced too, while still accepted
+        (
+            [(ANA, "confirm-handover"), (BRUNO, "confirm-handover")],
+            ["accepted", "adopted"],
+        ),
     ],
 )
 async def test_at_24_an_ended_request_can_still_be_read_but_not_written(
@@ -146,7 +149,7 @@ async def test_at_24_an_ended_request_can_still_be_read_but_not_written(
     engine: AsyncEngine,
     live: RecordingPublisher,
     ending: list[tuple[dict[str, str], str]],
-    status: str,
+    statuses: list[str],
 ) -> None:
     request = await _ana_accepts_bruno(client, issuer, engine)
     await _say(client, issuer, BRUNO, request, "See you soon")
@@ -158,7 +161,9 @@ async def test_at_24_an_ended_request_can_still_be_read_but_not_written(
     # Then both pages are told, so the box to write disappears without reloading
     for who in (ANA, BRUNO):
         changes = [d for n, d in live.for_user(who["sub"]) if n == "request.changed"]
-        assert changes == [{"application_id": str(request), "status": status}]
+        assert changes == [
+            {"application_id": str(request), "status": status} for status in statuses
+        ]
     # And both can still read, but no new message can be sent
     for who in (ANA, BRUNO):
         bodies = [m["body"] for m in (await _read(client, issuer, who, request)).json()]

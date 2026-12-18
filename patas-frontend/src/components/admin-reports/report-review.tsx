@@ -8,10 +8,14 @@ import type {
   AdminMessageReportDetail,
   AdminMessageReportSummary,
   AdminReportSummary,
+  AdminReportUser,
   AdminRequestReport,
+  AdminUserReportCounts,
 } from "@/lib/reports-api";
 import { DismissReport } from "@/components/admin-reports/dismiss-report";
 import { RemoveListing } from "@/components/admin-reports/remove-listing";
+import { RemoveRequest } from "@/components/admin-reports/remove-request";
+import { SuspendUser } from "@/components/admin-reports/suspend-user";
 
 export type AdminReportsTab = "listings" | "requests" | "messages";
 
@@ -38,6 +42,7 @@ export function ReportReview({
   selectedListing,
   selectedRequest,
   selectedMessage,
+  reportedUserCounts,
   unauthorized = false,
   error,
 }: {
@@ -48,6 +53,7 @@ export function ReportReview({
   selectedListing?: AdminListingReportDetail;
   selectedRequest?: AdminRequestReport;
   selectedMessage?: AdminMessageReportDetail;
+  reportedUserCounts?: AdminUserReportCounts;
   unauthorized?: boolean;
   error?: string;
 }) {
@@ -82,11 +88,23 @@ export function ReportReview({
           {error}
         </p>
       ) : tab === "listings" ? (
-        <ListingsPanel reports={listings} selectedReport={selectedListing} />
+        <ListingsPanel
+          reports={listings}
+          selectedReport={selectedListing}
+          reportedUserCounts={reportedUserCounts}
+        />
       ) : tab === "requests" ? (
-        <RequestsPanel reports={requests} selectedReport={selectedRequest} />
+        <RequestsPanel
+          reports={requests}
+          selectedReport={selectedRequest}
+          reportedUserCounts={reportedUserCounts}
+        />
       ) : (
-        <MessagesPanel reports={messages} selectedReport={selectedMessage} />
+        <MessagesPanel
+          reports={messages}
+          selectedReport={selectedMessage}
+          reportedUserCounts={reportedUserCounts}
+        />
       )}
     </>
   );
@@ -95,9 +113,11 @@ export function ReportReview({
 function ListingsPanel({
   reports,
   selectedReport,
+  reportedUserCounts,
 }: {
   reports: AdminListingReportSummary[];
   selectedReport?: AdminListingReportDetail;
+  reportedUserCounts?: AdminUserReportCounts;
 }) {
   if (reports.length === 0) {
     return <EmptyState label="listing" />;
@@ -111,7 +131,10 @@ function ListingsPanel({
         targetName={(report) => report.animal_name}
       />
       {selectedReport ? (
-        <ListingDetail report={selectedReport} />
+        <ListingDetail
+          report={selectedReport}
+          reportedUserCounts={reportedUserCounts}
+        />
       ) : (
         <SelectionPrompt />
       )}
@@ -122,9 +145,11 @@ function ListingsPanel({
 function RequestsPanel({
   reports,
   selectedReport,
+  reportedUserCounts,
 }: {
   reports: AdminRequestReport[];
   selectedReport?: AdminRequestReport;
+  reportedUserCounts?: AdminUserReportCounts;
 }) {
   if (reports.length === 0) {
     return <EmptyState label="request" />;
@@ -138,7 +163,10 @@ function RequestsPanel({
         targetName={(report) => report.animal_name}
       />
       {selectedReport ? (
-        <RequestDetail report={selectedReport} />
+        <RequestDetail
+          report={selectedReport}
+          reportedUserCounts={reportedUserCounts}
+        />
       ) : (
         <SelectionPrompt />
       )}
@@ -149,9 +177,11 @@ function RequestsPanel({
 function MessagesPanel({
   reports,
   selectedReport,
+  reportedUserCounts,
 }: {
   reports: AdminMessageReportSummary[];
   selectedReport?: AdminMessageReportDetail;
+  reportedUserCounts?: AdminUserReportCounts;
 }) {
   if (reports.length === 0) {
     return <EmptyState label="message" />;
@@ -165,7 +195,10 @@ function MessagesPanel({
         targetName={(report) => report.animal_name}
       />
       {selectedReport ? (
-        <MessageDetail report={selectedReport} />
+        <MessageDetail
+          report={selectedReport}
+          reportedUserCounts={reportedUserCounts}
+        />
       ) : (
         <SelectionPrompt />
       )}
@@ -226,10 +259,20 @@ function ReportList({
   );
 }
 
-function MessageDetail({ report }: { report: AdminMessageReportDetail }) {
+function MessageDetail({
+  report,
+  reportedUserCounts,
+}: {
+  report: AdminMessageReportDetail;
+  reportedUserCounts?: AdminUserReportCounts;
+}) {
   return (
     <article className="rounded-xl border border-line bg-surface p-5 sm:p-6">
-      <ReportMetadata report={report} />
+      <ReportMetadata
+        report={report}
+        reportedUser={report.reported_user}
+        reportedUserCounts={reportedUserCounts}
+      />
       <section className="mt-6 border-t border-line pt-5">
         <h3 className="text-lg font-semibold text-forest">{report.animal_name}</h3>
         {report.messages.length === 0 ? (
@@ -249,6 +292,18 @@ function MessageDetail({ report }: { report: AdminMessageReportDetail }) {
           </ol>
         )}
       </section>
+      <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
+        <RemoveRequest reportId={report.id} source="messages" />
+        <SuspendUser
+          userId={report.reported_user.id}
+          displayName={report.reported_user.display_name}
+        />
+        <DismissReport
+          reportId={report.id}
+          animalName={report.animal_name}
+          targetType="conversation"
+        />
+      </div>
     </article>
   );
 }
@@ -345,10 +400,20 @@ function AttachmentContent({
   );
 }
 
-function ListingDetail({ report }: { report: AdminListingReportDetail }) {
+function ListingDetail({
+  report,
+  reportedUserCounts,
+}: {
+  report: AdminListingReportDetail;
+  reportedUserCounts?: AdminUserReportCounts;
+}) {
   return (
     <article className="rounded-xl border border-line bg-surface p-5 sm:p-6">
-      <ReportMetadata report={report} />
+      <ReportMetadata
+        report={report}
+        reportedUser={report.reported_user}
+        reportedUserCounts={reportedUserCounts}
+      />
       <section className="mt-6 border-t border-line pt-5">
         <h3 className="text-lg font-semibold text-forest">{report.animal_name}</h3>
         <OptionalText label="Special care notes" value={report.special_care_notes} />
@@ -375,16 +440,30 @@ function ListingDetail({ report }: { report: AdminListingReportDetail }) {
       </section>
       <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
         <RemoveListing reportId={report.id} />
+        <SuspendUser
+          userId={report.reported_user.id}
+          displayName={report.reported_user.display_name}
+        />
         <DismissReport reportId={report.id} animalName={report.animal_name} />
       </div>
     </article>
   );
 }
 
-function RequestDetail({ report }: { report: AdminRequestReport }) {
+function RequestDetail({
+  report,
+  reportedUserCounts,
+}: {
+  report: AdminRequestReport;
+  reportedUserCounts?: AdminUserReportCounts;
+}) {
   return (
     <article className="rounded-xl border border-line bg-surface p-5 sm:p-6">
-      <ReportMetadata report={report} />
+      <ReportMetadata
+        report={report}
+        reportedUser={report.reported_user}
+        reportedUserCounts={reportedUserCounts}
+      />
       <section className="mt-6 border-t border-line pt-5">
         <h3 className="text-lg font-semibold text-forest">{report.animal_name}</h3>
         <OptionalText label="Applicant note" value={report.applicant_note} />
@@ -394,14 +473,94 @@ function RequestDetail({ report }: { report: AdminRequestReport }) {
           {report.application_status}
         </p>
       </section>
+      <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
+        <RemoveRequest reportId={report.id} source="requests" />
+        <SuspendUser
+          userId={report.reported_user.id}
+          displayName={report.reported_user.display_name}
+        />
+        <DismissReport
+          reportId={report.id}
+          animalName={report.animal_name}
+          targetType="request"
+        />
+      </div>
     </article>
   );
 }
 
-function ReportMetadata({ report }: { report: AdminReportSummary }) {
+function ReportMetadata({
+  report,
+  reportedUser,
+  reportedUserCounts,
+}: {
+  report: AdminReportSummary;
+  reportedUser: AdminReportUser;
+  reportedUserCounts?: AdminUserReportCounts;
+}) {
   return (
     <header>
       <h2 className="text-xl font-semibold text-forest">{report.reason}</h2>
+      <p className="mt-3 text-sm text-ink">
+        <span className="font-semibold">Reported user:</span>{" "}
+        {reportedUser.display_name}
+        {reportedUser.username ? ` (@${reportedUser.username})` : ""}
+      </p>
+      {reportedUserCounts && (
+        <section
+          aria-label="Reported user moderation history"
+          className="mt-3 rounded-lg border border-line bg-background p-3 text-sm text-ink"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold text-forest">
+              Reports against this user across the platform
+            </p>
+            <span className="group relative inline-flex items-center">
+              <button
+                type="button"
+                aria-label="What do Resolved and Dismissed mean?"
+                aria-describedby={`report-status-tooltip-${report.id}`}
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-line bg-surface text-xs font-semibold text-muted transition hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                ?
+              </button>
+              <span
+                id={`report-status-tooltip-${report.id}`}
+                role="tooltip"
+                className="pointer-events-none invisible absolute bottom-full left-1/2 z-10 mb-2 w-72 -translate-x-1/2 rounded-lg border border-line bg-forest px-3 py-2 text-xs font-normal leading-5 text-white opacity-0 shadow-md transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+              >
+                <strong>Resolved:</strong> wrongdoing was confirmed and a
+                moderation action was taken (removing a listing or request, or
+                suspending the user).
+                <br />
+                <strong>Dismissed:</strong> no wrongdoing was found and no
+                action was taken.
+              </span>
+            </span>
+          </div>
+          <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+            <div>
+              <dt className="inline font-semibold">Total:</dt>{" "}
+              <dd className="inline">{reportedUserCounts.total}</dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold">Pending:</dt>{" "}
+              <dd className="inline">{reportedUserCounts.pending}</dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold">Resolved:</dt>{" "}
+              <dd className="inline">{reportedUserCounts.resolved}</dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold">Dismissed:</dt>{" "}
+              <dd className="inline">{reportedUserCounts.dismissed}</dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-xs text-muted">
+            Resolved means moderation action was taken; dismissed means no wrongdoing was found.
+          </p>
+        </section>
+      )}
       <p className="mt-3 text-sm text-ink">
         <span className="font-semibold">Reported by:</span>{" "}
         {report.reporter.display_name} (@{report.reporter.username})

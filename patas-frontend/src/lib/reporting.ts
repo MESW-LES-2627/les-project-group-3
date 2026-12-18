@@ -29,6 +29,7 @@ export type ReportProblem =
   | "invalid-reason"
   | "already-reported"
   | "not-found"
+  | "rate-limited"
   | "unavailable";
 
 export type ReportOutcome =
@@ -45,6 +46,8 @@ export const REPORT_MESSAGES: Record<ReportProblem, string> = {
   "already-reported":
     "You already have an active report for this item. We will review it.",
   "not-found": "This item is no longer available to report.",
+  "rate-limited":
+    "Too many reports sent. Please wait a moment and try again.",
   unavailable: "We could not submit your report right now. Please try again.",
 };
 

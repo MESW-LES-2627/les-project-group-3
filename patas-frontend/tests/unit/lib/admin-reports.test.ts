@@ -15,6 +15,7 @@ vi.mock("@/lib/reports-api", () => ({
   getAdminMessageReports: vi.fn(),
   getAdminRequestReport: vi.fn(),
   getAdminRequestReports: vi.fn(),
+  getAdminUserReportCounts: vi.fn(),
   getPlatformAdminStatus: vi.fn(),
 }));
 
@@ -25,6 +26,7 @@ import {
   getAdminListingReports,
   getAdminRequestReport,
   getAdminRequestReports,
+  getAdminUserReportCounts,
   getPlatformAdminStatus,
   AdminReportsApiError,
 } from "@/lib/reports-api";
@@ -58,6 +60,18 @@ describe("loadAdminReports", () => {
       display_name: "Reporter",
       username: "reporter",
     };
+    const reportedUser = {
+      id: "reported-id",
+      display_name: "Reported",
+      username: "reported",
+    };
+    const counts = {
+      user_id: "reported-id",
+      total: 4,
+      pending: 2,
+      resolved: 1,
+      dismissed: 1,
+    };
     const listing = {
       id: "listing-id",
       reason: "Unsafe listing",
@@ -68,6 +82,7 @@ describe("loadAdminReports", () => {
     };
     const listingDetail = {
       ...listing,
+      reported_user: reportedUser,
       special_care_notes: null,
       other_details: null,
       photo_urls: [],
@@ -77,6 +92,7 @@ describe("loadAdminReports", () => {
       reason: "Inaccurate request",
       created_at: "2026-12-01T11:00:00Z",
       reporter,
+      reported_user: reportedUser,
       applicant_note: null,
       owner_note: null,
       animal_name: "Milo",
@@ -89,7 +105,11 @@ describe("loadAdminReports", () => {
       reporter,
       animal_name: "Milo",
     };
-    const messageDetail = { ...message, messages: [] };
+    const messageDetail = {
+      ...message,
+      reported_user: reportedUser,
+      messages: [],
+    };
 
     vi.mocked(getAdminListingReports).mockResolvedValue([listing]);
     vi.mocked(getAdminListingReport).mockResolvedValue(listingDetail);
@@ -97,6 +117,7 @@ describe("loadAdminReports", () => {
     vi.mocked(getAdminRequestReport).mockResolvedValue(request);
     vi.mocked(getAdminMessageReports).mockResolvedValue([message]);
     vi.mocked(getAdminMessageReport).mockResolvedValue(messageDetail);
+    vi.mocked(getAdminUserReportCounts).mockResolvedValue(counts);
 
     await expect(
       loadAdminReports("listings", listing.id, "test-token"),
@@ -104,6 +125,7 @@ describe("loadAdminReports", () => {
       kind: "listings",
       reports: [listing],
       selectedReport: listingDetail,
+      reportedUserCounts: counts,
     });
     await expect(
       loadAdminReports("requests", request.id, "test-token"),
@@ -111,6 +133,7 @@ describe("loadAdminReports", () => {
       kind: "requests",
       reports: [request],
       selectedReport: request,
+      reportedUserCounts: counts,
     });
     await expect(
       loadAdminReports("messages", message.id, "test-token"),
@@ -118,6 +141,7 @@ describe("loadAdminReports", () => {
       kind: "messages",
       reports: [message],
       selectedReport: messageDetail,
+      reportedUserCounts: counts,
     });
   });
 

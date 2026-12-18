@@ -7,6 +7,8 @@ vi.mock("@/lib/matchmaker-api", () => ({
 import {
   AdminReportsApiError,
   dismissAdminListingReport,
+  dismissAdminMessageReport,
+  dismissAdminRequestReport,
   getAdminListingReport,
   getAdminListingReports,
   getAdminMessageAttachment,
@@ -14,10 +16,14 @@ import {
   getAdminMessageReports,
   getAdminRequestReport,
   getAdminRequestReports,
+  getAdminUserReportCounts,
   getActiveReportTargets,
   getPlatformAdminStatus,
   removeAdminListing,
+  removeAdminMessageRequest,
+  removeAdminRequest,
   submitReport,
+  suspendAdminUser,
 } from "@/lib/reports-api";
 
 const ANIMAL_ID = "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e";
@@ -174,6 +180,11 @@ describe("submitReport", () => {
           display_name: "Reporter",
           username: "reporter",
         },
+        reported_user: {
+          id: "reported-id",
+          display_name: "Reported",
+          username: "reported",
+        },
         applicant_note: "Applicant note",
         owner_note: null,
         animal_name: "Milo",
@@ -229,6 +240,11 @@ describe("submitReport", () => {
           display_name: "Reporter",
           username: "reporter",
         },
+        reported_user: {
+          id: "reported-id",
+          display_name: "Reported",
+          username: "reported",
+        },
         animal_id: "animal-id",
         animal_name: "Milo",
         special_care_notes: null,
@@ -243,6 +259,11 @@ describe("submitReport", () => {
           id: "reporter-id",
           display_name: "Reporter",
           username: "reporter",
+        },
+        reported_user: {
+          id: "reported-id",
+          display_name: "Reported",
+          username: "reported",
         },
         applicant_note: "Applicant note",
         owner_note: "Owner note",
@@ -432,6 +453,11 @@ describe("submitReport", () => {
       };
       const detail = {
         ...report,
+        reported_user: {
+          id: "reported-id",
+          display_name: "Reported",
+          username: "reported",
+        },
         messages: [
           {
             id: "first-message",
@@ -586,5 +612,170 @@ describe("submitReport", () => {
       await submitReport({ type: "animal", id: ANIMAL_ID }, "   "),
     ).toMatchObject({ problem: "invalid-reason" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe("getAdminUserReportCounts", () => {
+    const USER_ID = "22222222-2222-4222-8222-222222222222";
+
+    it("loads a reported user's moderation counts across statuses", async () => {
+      const counts = {
+        user_id: USER_ID,
+        total: 5,
+        pending: 2,
+        resolved: 2,
+        dismissed: 1,
+      };
+      answer(200, counts);
+
+      await expect(
+        getAdminUserReportCounts(USER_ID, "test-token"),
+      ).resolves.toEqual(counts);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(String(url)).toMatch(
+        new RegExp(`/admin/users/${USER_ID}/report-counts$`),
+      );
+      expect(new Headers(init?.headers).get("Authorization")).toBe(
+        "Bearer test-token",
+      );
+    });
+
+    it("rejects non-admin 403 and invalid payloads", async () => {
+      answer(403);
+      await expect(
+        getAdminUserReportCounts(USER_ID, "test-token"),
+      ).rejects.toMatchObject({ status: 403 });
+
+      answer(200, { user_id: USER_ID, total: "5" });
+      await expect(
+        getAdminUserReportCounts(USER_ID, "test-token"),
+      ).rejects.toThrow("invalid data");
+    });
+
+    it("rejects invalid user IDs before calling the backend", async () => {
+      await expect(
+        getAdminUserReportCounts("not-a-uuid", "test-token"),
+      ).rejects.toThrow("invalid user ID");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("admin request and message report actions", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("dismisses request and message reports and maps 404/403 errors", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(dismissAdminRequestReport(ANIMAL_ID)).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[0][0]).toContain(
+      `/admin/reports/requests/${ANIMAL_ID}/dismiss`,
+    );
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(dismissAdminMessageReport(ANIMAL_ID)).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[1][0]).toContain(
+      `/admin/reports/messages/${ANIMAL_ID}/dismiss`,
+    );
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await expect(dismissAdminRequestReport(ANIMAL_ID)).rejects.toMatchObject({
+      name: "AdminReportsApiError",
+      status: 404,
+    });
+  });
+
+  it("removes a reported request from requests or messages tab", async () => {
+    const removal = {
+      application_id: record.id,
+      is_removed_by_admin: true,
+      admin_removal_reason: "Harassment",
+      status: "closed",
+    };
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(removal), { status: 200 }),
+    );
+    await expect(removeAdminRequest(ANIMAL_ID, " Harassment ")).resolves.toEqual(
+      removal,
+    );
+    expect(fetchMock.mock.calls[0][0]).toContain(
+      `/admin/reports/requests/${ANIMAL_ID}/remove`,
+    );
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(removal), { status: 200 }),
+    );
+    await expect(
+      removeAdminMessageRequest(ANIMAL_ID, "Harassment"),
+    ).resolves.toEqual(removal);
+    expect(fetchMock.mock.calls[1][0]).toContain(
+      `/admin/reports/messages/${ANIMAL_ID}/remove`,
+    );
+  });
+
+  it("rejects blank reasons and invalid ids before calling the backend", async () => {
+    await expect(removeAdminRequest("bad-id", "Reason")).rejects.toThrow(
+      "invalid report ID",
+    );
+    await expect(removeAdminMessageRequest(ANIMAL_ID, "   ")).rejects.toThrow(
+      "must not be blank",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reports unavailable, refused, and malformed request removals", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("down"));
+    await expect(removeAdminRequest(ANIMAL_ID, "Reason")).rejects.toThrow(
+      "service unavailable",
+    );
+
+    answer(422, { detail: "the removal reason must not be blank" });
+    await expect(
+      removeAdminMessageRequest(ANIMAL_ID, "Reason"),
+    ).rejects.toMatchObject({
+      name: "AdminReportsApiError",
+      status: 422,
+      detail: "the removal reason must not be blank",
+    });
+
+    answer(200, {
+      application_id: record.id,
+      is_removed_by_admin: false,
+      admin_removal_reason: "Harassment",
+      status: "closed",
+    });
+    await expect(removeAdminRequest(ANIMAL_ID, "Reason")).rejects.toThrow(
+      "invalid data",
+    );
+  });
+
+  it("suspends a reported user and validates errors and payload", async () => {
+    const userId = "22222222-2222-4222-8222-222222222222";
+    const suspension = { user_id: userId, is_suspended: true as const };
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(suspension), { status: 200 }),
+    );
+    await expect(suspendAdminUser(userId)).resolves.toEqual(suspension);
+    expect(fetchMock.mock.calls[0][0]).toContain(`/admin/users/${userId}/suspend`);
+
+    await expect(suspendAdminUser("not-a-uuid")).rejects.toThrow("invalid user ID");
+
+    fetchMock.mockRejectedValueOnce(new Error("down"));
+    await expect(suspendAdminUser(userId)).rejects.toThrow("service unavailable");
+
+    answer(409, { detail: "This user is already suspended" });
+    await expect(suspendAdminUser(userId)).rejects.toMatchObject({
+      name: "AdminReportsApiError",
+      status: 409,
+      detail: "This user is already suspended",
+    });
+
+    answer(200, { user_id: userId, is_suspended: false });
+    await expect(suspendAdminUser(userId)).rejects.toThrow("invalid data");
   });
 });

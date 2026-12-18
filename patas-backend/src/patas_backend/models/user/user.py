@@ -1,7 +1,13 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from patas_backend.models.user.errors import InvalidUser
+from patas_backend.models.events import DomainEvent
+from patas_backend.models.user.errors import (
+    CannotSuspendAdmin,
+    InvalidUser,
+    UserAlreadySuspended,
+)
+from patas_backend.models.user.events import UserSuspended
 from patas_backend.models.user.username import derive_username, validate_username
 
 MAX_BIO_LENGTH = 500
@@ -47,6 +53,7 @@ class User:
     email: str
     username: str
     is_platform_admin: bool = False
+    is_suspended: bool = False
     photo_url: str | None = None
     bio: str | None = None
 
@@ -57,6 +64,9 @@ class User:
         self.username = validate_username(self.username)
         self.photo_url = validate_photo_url(self.photo_url)
         self.bio = validate_bio(self.bio)
+        # Not a dataclass field: it is not part of the user's data, so asdict()
+        # and replace() never see it.
+        self._events: list[DomainEvent] = []
 
     @classmethod
     def provision(cls, *, id: UUID, name: str, email: str) -> "User":
@@ -73,6 +83,20 @@ class User:
     def revoke_platform_admin(self) -> None:
         """Make the user a regular user again. Only an operator does this."""
         self.is_platform_admin = False
+
+    def suspend(self) -> None:
+        """Suspend the user so they can no longer use the platform."""
+        if self.is_platform_admin:
+            raise CannotSuspendAdmin("Platform administrators cannot be suspended")
+        if self.is_suspended:
+            raise UserAlreadySuspended("This user is already suspended")
+        self.is_suspended = True
+        self._events.append(UserSuspended(user_id=self.id))
+
+    def pull_events(self) -> list[DomainEvent]:
+        """The events recorded since the last call; each is returned once."""
+        events, self._events = self._events, []
+        return events
 
     def change_name(self, name: str) -> None:
         """Change the user's name, enforcing domain invariants."""

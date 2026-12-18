@@ -8,10 +8,11 @@ import {
   canSend,
   fileProblem,
   formatFileSize,
+  handoverStep,
   isPhotoType,
-  findConversation,
   hasConversation,
   isChatMessage,
+  isConversationRequest,
   mergeMessages,
   messageProblem,
   withFetched,
@@ -67,26 +68,87 @@ function received(id: string): ReceivedRequest {
   };
 }
 
-describe("findConversation", () => {
-  it("finds a request I sent and marks me as the applicant", () => {
-    const mine = sent("r1");
-    expect(findConversation("r1", [mine], [received("r2")])).toEqual({
-      role: "applicant",
-      request: mine,
+describe("isConversationRequest", () => {
+  it("accepts a request I sent with me as the applicant", () => {
+    expect(
+      isConversationRequest({ role: "applicant", request: sent("r1") }),
+    ).toBe(true);
+  });
+
+  it("accepts a request I received with me as the owner", () => {
+    expect(isConversationRequest({ role: "owner", request: received("r2") })).toBe(
+      true,
+    );
+  });
+
+  it("refuses a request whose shape does not match the role", () => {
+    expect(isConversationRequest({ role: "owner", request: sent("r1") })).toBe(
+      false,
+    );
+  });
+
+  it("refuses an unknown role or something that is not an object", () => {
+    expect(isConversationRequest({ role: "admin", request: sent("r1") })).toBe(
+      false,
+    );
+    expect(isConversationRequest(null)).toBe(false);
+    expect(isConversationRequest("r1")).toBe(false);
+  });
+});
+
+describe("handoverStep (US-41: confirm from the request page)", () => {
+  const AT = "2026-12-01T10:00:00Z";
+
+  it("offers to confirm an accepted request nobody confirmed yet", () => {
+    expect(handoverStep({ role: "owner", request: received("r2") })).toEqual({
+      kind: "confirm",
+      otherSideConfirmed: false,
+    });
+    expect(handoverStep({ role: "applicant", request: sent("r1") })).toEqual({
+      kind: "confirm",
+      otherSideConfirmed: false,
     });
   });
 
-  it("finds a request I received and marks me as the owner", () => {
-    const theirs = received("r2");
-    expect(findConversation("r2", [sent("r1")], [theirs])).toEqual({
-      role: "owner",
-      request: theirs,
+  it("says the other side confirmed, so mine completes the adoption", () => {
+    const owner = { ...received("r2"), applicant_confirmed_at: AT };
+    const applicant = { ...sent("r1"), owner_confirmed_at: AT };
+
+    expect(handoverStep({ role: "owner", request: owner })).toEqual({
+      kind: "confirm",
+      otherSideConfirmed: true,
+    });
+    expect(handoverStep({ role: "applicant", request: applicant })).toEqual({
+      kind: "confirm",
+      otherSideConfirmed: true,
     });
   });
 
-  it("finds nothing for someone else's request", () => {
-    expect(findConversation("r9", [sent("r1")], [received("r2")])).toBeNull();
+  it("waits for the other side once I confirmed", () => {
+    const owner = { ...received("r2"), owner_confirmed_at: AT };
+    const applicant = { ...sent("r1"), applicant_confirmed_at: AT };
+
+    expect(handoverStep({ role: "owner", request: owner })).toEqual({
+      kind: "waiting",
+      waitingFor: "adopter",
+    });
+    expect(handoverStep({ role: "applicant", request: applicant })).toEqual({
+      kind: "waiting",
+      waitingFor: "owner",
+    });
   });
+
+  it.each(["open", "declined", "withdrawn", "closed", "adopted"])(
+    "has nothing to confirm on a request that is %s",
+    (status) => {
+      expect(
+        handoverStep({ role: "owner", request: { ...received("r2"), status } }),
+      ).toEqual({ kind: "none" });
+      expect(
+        handoverStep({ role: "applicant", request: { ...sent("r1"), status } }),
+      ).toEqual({ kind: "none" });
+    },
+  );
 });
 
 function message(id: string, sent_at: string, body = "Hi"): ChatMessage {

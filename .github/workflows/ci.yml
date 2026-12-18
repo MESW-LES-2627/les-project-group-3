@@ -191,6 +191,9 @@ jobs:
       - name: Gate Tests
         run: python3 -m unittest discover -s scripts/quality/tests
 
+      - name: Status Enum Sync Check
+        run: python3 scripts/quality/check_status_sync.py
+
       - name: Branch Coverage Floor
         run: |
           python3 scripts/quality/gate.py backend coverage/coverage-backend/coverage.json
@@ -206,7 +209,7 @@ jobs:
           uvx --from diff-cover==11.0.1 diff-cover coverage/coverage-frontend/cobertura-coverage.xml \
             --compare-branch="$BASE" --fail-under="$MIN"
 
-  # Reported, never blocking: nothing else waits for it (see docs/process/TESTING.md).
+  # Fails under the mutation floor in quality.json (see docs/process/TESTING.md).
   mutation:
     name: Mutation Testing (domain)
     runs-on: ubuntu-latest
@@ -235,10 +238,12 @@ jobs:
       - name: Mutation Score
         working-directory: ./patas-backend
         run: |
+          set -o pipefail
           uv run --no-sync --with mutmut==3.8.1 mutmut export-cicd-stats
           python3 ../scripts/quality/mutation.py mutants/mutmut-cicd-stats.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep Mutation Stats
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: mutation-stats

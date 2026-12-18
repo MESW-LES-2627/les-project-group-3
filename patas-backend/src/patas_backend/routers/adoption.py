@@ -18,9 +18,13 @@ from patas_backend.models.adoption import (
     ProfileSnapshot,
     ReceivedRequest,
     SentRequest,
+    TimelineActorRole,
+    TimelineEntry,
+    TimelineEntryKind,
 )
 from patas_backend.models.animal import AnimalNotAvailable
-from patas_backend.models.user import User
+from patas_backend.models.conversation import ConversationRole
+from patas_backend.models.user import AccountSuspended, User
 from patas_backend.services.adoption import AdoptionService
 
 router = APIRouter()
@@ -66,6 +70,8 @@ class ApplicationResponse(BaseModel):
     owner_note: str | None
     owner_confirmed_at: datetime | None
     applicant_confirmed_at: datetime | None
+    is_removed_by_admin: bool = False
+    admin_removal_reason: str | None = None
     created_at: datetime | None
 
     @classmethod
@@ -78,6 +84,8 @@ class ApplicationResponse(BaseModel):
             owner_note=application.owner_note,
             owner_confirmed_at=application.owner_confirmed_at,
             applicant_confirmed_at=application.applicant_confirmed_at,
+            is_removed_by_admin=application.is_removed_by_admin,
+            admin_removal_reason=application.admin_removal_reason,
             created_at=application.created_at,
         )
 
@@ -97,6 +105,8 @@ class SentRequestResponse(BaseModel):
     handover_checked: list[HandoverItem]
     # Set once the request was accepted: from then on it has a conversation.
     accepted_at: datetime | None
+    is_removed_by_admin: bool = False
+    admin_removal_reason: str | None = None
     created_at: datetime
 
     @classmethod
@@ -113,6 +123,8 @@ class SentRequestResponse(BaseModel):
             applicant_confirmed_at=request.applicant_confirmed_at,
             handover_checked=sorted(request.handover_checked),
             accepted_at=request.accepted_at,
+            is_removed_by_admin=request.is_removed_by_admin,
+            admin_removal_reason=request.admin_removal_reason,
             created_at=request.created_at,
         )
 
@@ -150,6 +162,8 @@ class ReceivedRequestResponse(BaseModel):
     handover_checked: list[HandoverItem]
     # Set once the request was accepted: from then on it has a conversation.
     accepted_at: datetime | None
+    is_removed_by_admin: bool = False
+    admin_removal_reason: str | None = None
     created_at: datetime
 
     @classmethod
@@ -174,7 +188,34 @@ class ReceivedRequestResponse(BaseModel):
             applicant_confirmed_at=request.applicant_confirmed_at,
             handover_checked=sorted(request.handover_checked),
             accepted_at=request.accepted_at,
+            is_removed_by_admin=request.is_removed_by_admin,
+            admin_removal_reason=request.admin_removal_reason,
             created_at=request.created_at,
+        )
+
+
+class MyRequestResponse(BaseModel):
+    # The request a page is about, and which side the caller is on (US-43).
+    role: ConversationRole
+    request: SentRequestResponse | ReceivedRequestResponse
+
+
+class TimelineEntryResponse(BaseModel):
+    # One chronological step in a request's history (US-26).
+    id: UUID
+    kind: TimelineEntryKind
+    actor_role: TimelineActorRole | None
+    note: str | None
+    created_at: datetime
+
+    @classmethod
+    def from_domain(cls, entry: TimelineEntry) -> "TimelineEntryResponse":
+        return cls(
+            id=entry.id,
+            kind=entry.kind,
+            actor_role=entry.actor_role,
+            note=entry.note,
+            created_at=entry.created_at,
         )
 
 
@@ -205,7 +246,7 @@ async def request_to_adopt(
     try:
         application = await service.request_to_adopt(applicant, animal_id, body.note)
     # OwnerCannotApply is an InvalidApplication, so it has to be caught first.
-    except OwnerCannotApply as error:
+    except (AccountSuspended, OwnerCannotApply) as error:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(error)) from error
     except InvalidApplication as error:
         raise HTTPException(
@@ -254,6 +295,43 @@ async def list_received_applications(
     """Every request for the caller's animals, newest first."""
     requests = await service.list_received_requests(owner)
     return [ReceivedRequestResponse.from_read_model(request) for request in requests]
+
+
+@router.get("/applications/{application_id}", response_model=MyRequestResponse)
+async def read_application(
+    application_id: UUID,
+    actor: Annotated[User, Depends(get_current_user)],
+    service: Annotated[AdoptionService, Depends(get_adoption_service)],
+) -> MyRequestResponse:
+    """One request seen from the caller's side. 404 to anyone else."""
+    request = await service.get_request(actor, application_id)
+    if request is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
+    if isinstance(request, ReceivedRequest):
+        return MyRequestResponse(
+            role=ConversationRole.OWNER,
+            request=ReceivedRequestResponse.from_read_model(request),
+        )
+    return MyRequestResponse(
+        role=ConversationRole.APPLICANT,
+        request=SentRequestResponse.from_read_model(request),
+    )
+
+
+@router.get(
+    "/applications/{application_id}/timeline",
+    response_model=list[TimelineEntryResponse],
+)
+async def list_application_timeline(
+    application_id: UUID,
+    actor: Annotated[User, Depends(get_current_user)],
+    service: Annotated[AdoptionService, Depends(get_adoption_service)],
+) -> list[TimelineEntryResponse]:
+    """US-26: chronological timeline of one request. 404 to anyone else."""
+    entries = await service.get_timeline(actor, application_id)
+    if entries is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
+    return [TimelineEntryResponse.from_domain(entry) for entry in entries]
 
 
 @router.post(

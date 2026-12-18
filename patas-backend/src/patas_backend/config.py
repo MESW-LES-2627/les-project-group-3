@@ -53,6 +53,12 @@ class Settings(BaseSettings):
         Field(validation_alias=AliasChoices("ABLY_API_KEY", "PATAS_ABLY_API_KEY")),
     ] = ""
 
+    # Where the site is, for the links in emails (US-33). No trailing slash needed.
+    site_url: Annotated[
+        str,
+        Field(validation_alias=AliasChoices("SITE_URL", "PATAS_SITE_URL")),
+    ] = "http://localhost:3000"
+
     # SMTP delivery. Defaults point at the local docker-compose Mailpit inbox.
     smtp_host: Annotated[
         str,
@@ -91,6 +97,14 @@ class Settings(BaseSettings):
             )
         ),
     ] = ""
+
+    # Per-client rate limits (Task #110, ADR 0050). Overridable via PATAS_RATE_LIMIT_*.
+    rate_limit_username_max: Annotated[int, Field(gt=0)] = 30
+    rate_limit_username_window_seconds: Annotated[int, Field(gt=0)] = 60
+    rate_limit_matchmaker_feed_max: Annotated[int, Field(gt=0)] = 30
+    rate_limit_matchmaker_feed_window_seconds: Annotated[int, Field(gt=0)] = 60
+    rate_limit_reports_max: Annotated[int, Field(gt=0)] = 5
+    rate_limit_reports_window_seconds: Annotated[int, Field(gt=0)] = 300
 
     @property
     def files_configured(self) -> bool:

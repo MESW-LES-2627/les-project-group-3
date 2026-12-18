@@ -32,6 +32,7 @@ export type SwipeFailure =
   | "not-available"
   | "no-profile"
   | "not-found"
+  | "rate-limited"
   | "unavailable";
 
 export type SwipeOutcome =
@@ -40,7 +41,11 @@ export type SwipeOutcome =
 
 export type SwipeFeedOutcome =
   | { ok: true; animals: SwipeAnimal[] }
-  | { ok: false; problem: "no-profile" | "unavailable"; message: string };
+  | {
+      ok: false;
+      problem: "no-profile" | "rate-limited" | "unavailable";
+      message: string;
+    };
 
 export type SavedAnimalsOutcome =
   | { ok: true; animals: SwipeAnimal[] }
@@ -51,6 +56,7 @@ export const SWIPE_MESSAGES: Record<SwipeFailure, string> = {
   "not-available": "This animal is no longer available.",
   "no-profile": "Save your Matchmaker profile before swiping.",
   "not-found": "This animal is no longer in your saved list.",
+  "rate-limited": "Too many requests. Please wait a moment and try again.",
   unavailable: "The service is unavailable, please try again.",
 };
 

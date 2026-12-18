@@ -7,15 +7,19 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from patas_backend.auth.dependencies import get_current_user
-from patas_backend.models.adoption import InvalidTransition
+from patas_backend.models.adoption import ApplicationStatus, InvalidTransition
+from patas_backend.models.adoption.errors import ApplicationUnauthorized
 from patas_backend.models.conversation import (
     MAX_FILE_BYTES,
+    ConversationRole,
+    ConversationSummary,
     FilesClosed,
     InvalidFile,
     InvalidMessage,
     MessageKind,
     MessageView,
 )
+from patas_backend.models.conversation.quick_request import QuickRequestKind
 from patas_backend.models.user import User
 from patas_backend.services.conversation import ConversationService
 from patas_backend.services.file_store import FilesUnavailable
@@ -29,6 +33,13 @@ class MessageBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     body: str
+
+
+class QuickRequestBody(BaseModel):
+    # Unknown fields are a 422: who sends is the caller, never sent.
+    model_config = ConfigDict(extra="forbid")
+
+    kind: QuickRequestKind
 
 
 class FileResponse(BaseModel):
@@ -80,12 +91,65 @@ class MessageResponse(BaseModel):
         )
 
 
+class LastMessageResponse(BaseModel):
+    kind: MessageKind
+    # None for a photo or PDF: never the file's name or key (ADR 0030).
+    body: str | None
+    sent_at: datetime
+
+
+class ConversationSummaryResponse(BaseModel):
+    # One row of the caller's Messages page (US-43).
+    application_id: UUID
+    animal_name: str
+    animal_photo_url: str | None
+    status: ApplicationStatus
+    my_role: ConversationRole
+    other_name: str
+    other_username: str
+    other_photo_url: str | None
+    accepted_at: datetime
+    last_message: LastMessageResponse | None
+
+    @classmethod
+    def from_read_model(
+        cls, summary: ConversationSummary
+    ) -> "ConversationSummaryResponse":
+        last = summary.last_message
+        return cls(
+            application_id=summary.application_id,
+            animal_name=summary.animal_name,
+            animal_photo_url=summary.animal_photo_url,
+            status=summary.status,
+            my_role=summary.my_role,
+            other_name=summary.other_name,
+            other_username=summary.other_username,
+            other_photo_url=summary.other_photo_url,
+            accepted_at=summary.accepted_at,
+            last_message=None
+            if last is None
+            else LastMessageResponse(
+                kind=last.kind, body=last.body, sent_at=last.sent_at
+            ),
+        )
+
+
 def get_conversation_service(request: Request) -> ConversationService:
     return ConversationService(
         request.app.state.session_factory,
         request.app.state.dispatcher,
         request.app.state.file_store,
     )
+
+
+@router.get("/me/conversations", response_model=list[ConversationSummaryResponse])
+async def list_my_conversations(
+    actor: Annotated[User, Depends(get_current_user)],
+    service: Annotated[ConversationService, Depends(get_conversation_service)],
+) -> list[ConversationSummaryResponse]:
+    """The caller's conversations, most recent activity first. Never anyone else's."""
+    summaries = await service.list_conversations(actor)
+    return [ConversationSummaryResponse.from_read_model(s) for s in summaries]
 
 
 @router.get(
@@ -135,6 +199,32 @@ async def post_message(
         # Also for someone who is neither side: to them the request does not exist.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
     # Sent only while the request is accepted, when files open.
+    return MessageResponse.from_view(view, files_open=True)
+
+
+@router.post(
+    "/applications/{application_id}/quick-requests",
+    response_model=MessageResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def send_quick_request(
+    application_id: UUID,
+    body: QuickRequestBody,
+    actor: Annotated[User, Depends(get_current_user)],
+    service: Annotated[ConversationService, Depends(get_conversation_service)],
+) -> MessageResponse:
+    """Owner sends a one-tap prompt while the request is accepted (US-23)."""
+    try:
+        view = await service.send_quick_request(actor, application_id, body.kind)
+    except ApplicationUnauthorized as error:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(error)) from error
+    except InvalidTransition as error:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {"code": "conversation_closed", "message": str(error)},
+        ) from error
+    if view is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
     return MessageResponse.from_view(view, files_open=True)
 
 

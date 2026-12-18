@@ -6,7 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
 from patas_backend.auth.dependencies import get_current_user
-from patas_backend.models.notification import NotificationKind, NotificationView
+from patas_backend.models.notification import (
+    NotificationKind,
+    NotificationView,
+)
+from patas_backend.models.notification.notification_view import ReportTarget
 from patas_backend.models.user import User
 from patas_backend.services.notifications import NotificationService
 
@@ -16,11 +20,14 @@ router = APIRouter()
 class NotificationResponse(BaseModel):
     id: UUID
     kind: NotificationKind
-    application_id: UUID
-    animal_name: str
-    # The other side of the request from the caller.
-    other_name: str
-    other_username: str
+    application_id: UUID | None
+    animal_id: UUID | None = None
+    report_id: UUID | None = None
+    report_target: ReportTarget | None = None
+    animal_name: str | None
+    # The other side of the request from the caller; None for moderation notices.
+    other_name: str | None
+    other_username: str | None
     created_at: datetime
     read_at: datetime | None
 
@@ -30,6 +37,9 @@ class NotificationResponse(BaseModel):
             id=view.id,
             kind=view.kind,
             application_id=view.application_id,
+            animal_id=view.animal_id,
+            report_id=view.report_id,
+            report_target=view.report_target,
             animal_name=view.animal_name,
             other_name=view.other_name,
             other_username=view.other_username,
@@ -78,3 +88,45 @@ async def open_notification(
         # Also for another person's notification: to the caller it does not exist.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Notification not found")
     return NotificationResponse.from_view(view)
+
+
+class UnreadCountResponse(BaseModel):
+    unread_count: int
+
+
+@router.post("/me/notifications/read", response_model=UnreadCountResponse)
+async def read_all_my_notifications(
+    user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[NotificationService, Depends(get_notification_service)],
+) -> UnreadCountResponse:
+    """Marks all of the caller's notifications read, also those not in the list."""
+    return UnreadCountResponse(unread_count=await service.read_all(user))
+
+
+@router.delete(
+    "/me/notifications/{notification_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_notification(
+    notification_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[NotificationService, Depends(get_notification_service)],
+) -> None:
+    """Deletes one of the caller's notifications for good."""
+    if not await service.delete(user, notification_id):
+        # Also for another person's notification: to the caller it does not exist.
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Notification not found")
+
+
+@router.post(
+    "/applications/{application_id}/notifications/read",
+    response_model=UnreadCountResponse,
+)
+async def read_conversation_notification(
+    application_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[NotificationService, Depends(get_notification_service)],
+) -> UnreadCountResponse:
+    """Entering a conversation reads its "new message" notification (US-42)."""
+    return UnreadCountResponse(
+        unread_count=await service.read_conversation(user, application_id)
+    )

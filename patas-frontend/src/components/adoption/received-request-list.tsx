@@ -5,9 +5,11 @@ import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { AnswerPanel } from "@/components/adoption/answer-panel";
-import { ConfirmHandoverButton } from "@/components/adoption/confirm-handover-button";
+import { HandoverConfirmation } from "@/components/adoption/handover-confirmation";
 import { OpenConversationLink } from "@/components/adoption/open-conversation-link";
+import { RequestTimeline } from "@/components/adoption/request-timeline";
 import { ReportButton } from "@/components/report-button";
+import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
 import { AnimalPhoto } from "@/components/animal/animal-photo";
 import {
   filterByStatus,
@@ -33,6 +35,10 @@ import {
   TIME_AWAY_OPTIONS,
 } from "@/lib/matchmaker-profile";
 import { personInitials } from "@/lib/profile";
+import {
+  timelineRefreshKey,
+  type LoadTimelineAction,
+} from "@/lib/timeline";
 import { personLabel } from "@/lib/username";
 
 const FILTERS: (ApplicationStatus | null)[] = [null, ...APPLICATION_STATUS];
@@ -45,6 +51,7 @@ type ReceivedRequestListProps = {
   requests: ReceivedRequest[];
   answer: AnswerAction;
   confirmHandover: ConfirmHandoverAction;
+  loadTimeline: LoadTimelineAction;
   report: ReportAction;
   activeReportTargets: ReportTarget[];
 };
@@ -73,6 +80,7 @@ export function ReceivedRequestList({
   requests,
   answer,
   confirmHandover,
+  loadTimeline,
   report,
   activeReportTargets,
 }: ReceivedRequestListProps) {
@@ -194,6 +202,15 @@ export function ReceivedRequestList({
                 </div>
               </div>
 
+              {request.is_removed_by_admin ? (
+                <div className="mt-4">
+                  <AdminRemovalNotice
+                    subject="request"
+                    reason={request.admin_removal_reason ?? null}
+                  />
+                </div>
+              ) : null}
+
               <p className="mt-4 text-sm font-medium text-forest">
                 Applicant&apos;s note
               </p>
@@ -305,22 +322,18 @@ export function ReceivedRequestList({
               {request.status === "accepted" ? (
                 <div className="mt-4 flex flex-col items-start gap-3 border-t border-line pt-4">
                   <OpenConversationLink applicationId={request.id} />
-                  {request.owner_confirmed_at ? (
-                    <p className="text-sm font-medium text-forest">
-                      You confirmed the handover. Waiting for the adopter to
-                      confirm.
-                    </p>
-                  ) : (
-                    <ConfirmHandoverButton
-                      applicationId={request.id}
-                      animalId={request.animal_id}
-                      animalName={request.animal_name}
-                      otherSideConfirmed={request.applicant_confirmed_at !== null}
-                      action={confirmHandover}
-                    />
-                  )}
+                  <HandoverConfirmation
+                    conversation={{ role: "owner", request }}
+                    action={confirmHandover}
+                  />
                 </div>
               ) : null}
+
+              <RequestTimeline
+                applicationId={request.id}
+                refreshKey={timelineRefreshKey(request)}
+                loadTimeline={loadTimeline}
+              />
             </li>
           ))}
         </ul>

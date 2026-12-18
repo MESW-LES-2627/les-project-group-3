@@ -1,3 +1,4 @@
+from collections.abc import Awaitable
 from datetime import datetime
 from typing import Annotated, Literal
 from urllib.parse import quote
@@ -7,10 +8,21 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from patas_backend.auth.dependencies import get_current_user, require_platform_admin
+from patas_backend.models.adoption import (
+    AdoptionApplication,
+    InvalidApplication,
+    InvalidTransition,
+)
 from patas_backend.models.animal import Animal, InvalidAnimal
-from patas_backend.models.report import ActiveReportExists, InvalidReport, Report
-from patas_backend.models.user import User
+from patas_backend.models.report import (
+    ActiveReportExists,
+    InvalidReport,
+    Report,
+    UserReportCounts,
+)
+from patas_backend.models.user import CannotSuspendAdmin, User, UserAlreadySuspended
 from patas_backend.services.file_store import FilesUnavailable
+from patas_backend.services.rate_limit import limit_reports
 from patas_backend.services.reports import ReportService
 
 router = APIRouter()
@@ -67,17 +79,20 @@ class ActiveReportTargetResponse(BaseModel):
     id: UUID
 
 
-class AdminReportReporterResponse(BaseModel):
+class AdminReportUserResponse(BaseModel):
     id: UUID
     display_name: str
     username: str | None
+
+
+AdminReportReporterResponse = AdminReportUserResponse
 
 
 class AdminReportSummaryResponse(BaseModel):
     id: UUID
     reason: str
     created_at: datetime
-    reporter: AdminReportReporterResponse
+    reporter: AdminReportUserResponse
 
 
 class ListingReportSummaryResponse(AdminReportSummaryResponse):
@@ -86,6 +101,7 @@ class ListingReportSummaryResponse(AdminReportSummaryResponse):
 
 
 class ListingReportDetailResponse(ListingReportSummaryResponse):
+    reported_user: AdminReportUserResponse
     special_care_notes: str | None
     other_details: str | None
     photo_urls: list[str] | None
@@ -95,6 +111,26 @@ class RemoveListingBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: str
+
+
+class RequestRemovalResponse(BaseModel):
+    application_id: UUID
+    is_removed_by_admin: bool
+    admin_removal_reason: str
+    status: str
+
+    @classmethod
+    def from_application(
+        cls, application: AdoptionApplication
+    ) -> "RequestRemovalResponse":
+        if application.admin_removal_reason is None:
+            raise ValueError("A removed request must have a removal reason")
+        return cls(
+            application_id=application.id,
+            is_removed_by_admin=application.is_removed_by_admin,
+            admin_removal_reason=application.admin_removal_reason,
+            status=application.status.value,
+        )
 
 
 class ListingRemovalResponse(BaseModel):
@@ -114,6 +150,7 @@ class ListingRemovalResponse(BaseModel):
 
 
 class RequestReportResponse(AdminReportSummaryResponse):
+    reported_user: AdminReportUserResponse
     applicant_note: str
     owner_note: str | None
     animal_name: str
@@ -143,7 +180,33 @@ class AdminMessageResponse(BaseModel):
 
 
 class MessageReportDetailResponse(MessageReportSummaryResponse):
+    reported_user: AdminReportUserResponse
     messages: list[AdminMessageResponse]
+
+
+class UserReportCountsResponse(BaseModel):
+    user_id: UUID
+    total: int
+    pending: int
+    resolved: int
+    dismissed: int
+
+    @classmethod
+    def from_counts(
+        cls, user_id: UUID, counts: UserReportCounts
+    ) -> "UserReportCountsResponse":
+        return cls(
+            user_id=user_id,
+            total=counts.total,
+            pending=counts.pending,
+            resolved=counts.resolved,
+            dismissed=counts.dismissed,
+        )
+
+
+class UserSuspensionResponse(BaseModel):
+    user_id: UUID
+    is_suspended: bool
 
 
 def get_report_service(request: Request) -> ReportService:
@@ -158,6 +221,7 @@ def get_report_service(request: Request) -> ReportService:
     "/reports",
     response_model=ReportResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_reports)],
 )
 async def submit_report(
     body: CreateReportBody,
@@ -302,6 +366,52 @@ async def get_pending_request_report(
     return RequestReportResponse(**report)
 
 
+async def _remove_request_response(
+    action: Awaitable[AdoptionApplication | None],
+    not_found_detail: str,
+) -> RequestRemovalResponse:
+    try:
+        application = await action
+    except (InvalidApplication, InvalidTransition) as error:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)
+        ) from error
+    if application is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, not_found_detail)
+    return RequestRemovalResponse.from_application(application)
+
+
+@router.post(
+    "/admin/reports/requests/{report_id}/remove",
+    response_model=RequestRemovalResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def remove_reported_request(
+    report_id: UUID,
+    body: RemoveListingBody,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> RequestRemovalResponse:
+    return await _remove_request_response(
+        service.remove_reported_request(report_id, body.reason),
+        "Pending request report not found",
+    )
+
+
+@router.post(
+    "/admin/reports/requests/{report_id}/dismiss",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def dismiss_request_report(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> None:
+    if not await service.dismiss_request_report(report_id):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending request report not found"
+        )
+
+
 @router.get(
     "/admin/reports/messages",
     response_model=list[MessageReportSummaryResponse],
@@ -333,6 +443,37 @@ async def get_pending_message_report(
     return MessageReportDetailResponse(**report)
 
 
+@router.post(
+    "/admin/reports/messages/{report_id}/remove",
+    response_model=RequestRemovalResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def remove_reported_message_request(
+    report_id: UUID,
+    body: RemoveListingBody,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> RequestRemovalResponse:
+    return await _remove_request_response(
+        service.remove_reported_message_request(report_id, body.reason),
+        "Pending message report not found",
+    )
+
+
+@router.post(
+    "/admin/reports/messages/{report_id}/dismiss",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def dismiss_message_report(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> None:
+    if not await service.dismiss_message_report(report_id):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Pending message report not found"
+        )
+
+
 @router.get(
     "/admin/reports/messages/{report_id}/files/{message_id}",
     dependencies=[Depends(require_platform_admin)],
@@ -360,6 +501,39 @@ async def open_admin_report_message_file(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.get(
+    "/admin/users/{user_id}/report-counts",
+    response_model=UserReportCountsResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def get_user_report_counts(
+    user_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> UserReportCountsResponse:
+    counts = await service.user_report_counts(user_id)
+    if counts is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    return UserReportCountsResponse.from_counts(user_id, counts)
+
+
+@router.post(
+    "/admin/users/{user_id}/suspend",
+    response_model=UserSuspensionResponse,
+    dependencies=[Depends(require_platform_admin)],
+)
+async def suspend_user(
+    user_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> UserSuspensionResponse:
+    try:
+        user = await service.suspend_user(user_id)
+    except (CannotSuspendAdmin, UserAlreadySuspended) as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    return UserSuspensionResponse(user_id=user.id, is_suspended=user.is_suspended)
 
 
 def _admin_inline(name: str) -> str:

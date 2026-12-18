@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-
+import { openNotificationAction } from "@/app/notifications/actions";
 import type { Toast } from "@/lib/live-events";
 
 export type ShownToast = Toast & { id: string };
@@ -9,10 +8,13 @@ export type ShownToast = Toast & { id: string };
 type Props = {
   toasts: readonly ShownToast[];
   onDismiss: (id: string) => void;
+  onOpen: (id: string) => void;
 };
 
-// The toasts of new messages, in a corner of every page. Screen readers announce them.
-export function ToastStack({ toasts, onDismiss }: Props) {
+// The toasts of new notifications, in a corner of every page. Screen readers announce
+// them. Opening one does what opening it in the notifications list does: it is marked
+// read and the person is taken to where it can be acted on (US-39).
+export function ToastStack({ toasts, onDismiss, onOpen }: Props) {
   return (
     <div
       role="status"
@@ -26,13 +28,17 @@ export function ToastStack({ toasts, onDismiss }: Props) {
         >
           <div className="flex-1">
             <p className="text-sm font-medium text-ink">{toast.text}</p>
-            <Link
-              href={toast.href}
-              onClick={() => onDismiss(toast.id)}
-              className="mt-1 inline-block text-sm font-semibold text-leaf underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            <form
+              action={openNotificationAction.bind(null, toast.notificationId)}
+              onSubmit={() => onOpen(toast.id)}
             >
-              Open conversation
-            </Link>
+              <button
+                type="submit"
+                className="mt-1 inline-block text-sm font-semibold text-leaf underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                Open
+              </button>
+            </form>
           </div>
           <button
             type="button"
