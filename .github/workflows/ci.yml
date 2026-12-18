@@ -240,6 +240,7 @@ jobs:
           python3 ../scripts/quality/mutation.py mutants/mutmut-cicd-stats.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep Mutation Stats
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: mutation-stats

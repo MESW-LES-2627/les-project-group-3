@@ -80,8 +80,9 @@ shows that the core journey works and can be measured later:
 1. **The complete journey works:** from finding an animal to a confirmed handover,
    checked by automated acceptance tests in CI (see
    [ACCEPTANCE_TESTS.md](../process/ACCEPTANCE_TESTS.md), AT-23).
-2. **No request is left in the dark:** every status change notifies the applicant, in
-   the app and by email.
+2. **No request is left in the dark:** every status change notifies the applicant in
+   the app, and a received, accepted or declined request or a new message also sends
+   an email.
 3. **The goals above can be measured:** publication, request, adoption and handover
    times are stored, so goals 1 and 2 can be read from the data once Patas runs.
 4. **Anyone can run it:** the MVP starts with Docker alone and is deployed to staging

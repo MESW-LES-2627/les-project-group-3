@@ -15,15 +15,16 @@ milestone *Iteration 4 · Ship*) on 17 December 2026.
 - **We kept the scope realistic.** We planned only the stories left to complete the core
   journey (adoption, conversation, notifications, moderation), and did not pull new
   ideas into the iteration halfway through.
-- **We delivered earlier.** Most stories were merged into `staging` before the last week,
-  which left room for integration checks, review and fixes at the end.
+- **Every merge had an approval.** All 11 pull requests merged into `staging` up to
+  17 December (#176 to #196) carry a teammate's approval on GitHub.
 
 ### What we'll do differently
 
 Each action says **how** we would do it, so we can tell whether it was done.
 
-- **Reviews piled up at the end.** On 17 December four pull requests (#189, #193, #195,
-  #196) were still waiting for a reviewer, and all 14 points of one lane were among them.
+- **Merges piled up at the end.** Only 4 of those 11 pull requests were merged before
+  14 December; the other 7 went in from 14 to 17 December, and on 17 December four more
+  (#189, #193, #195, #196) were still waiting for a reviewer.
   *How:* the author names a reviewer when opening the pull request, and the reviewer
   answers within one working day. At the stand-up, any pull request older than two days
   goes first.
@@ -31,23 +32,22 @@ Each action says **how** we would do it, so we can tell whether it was done.
   to be renumbered on the day of the merge. *How:* the ADR and migration numbers are
   checked against `staging` right before merging, not when the branch is created, and
   the person merging fixes a clash before pressing the button.
-- **Some estimates missed the review work.** US-45 (3 points) went through four rounds
-  of fixes found in review (listed in #189, Definition of Done item 10), so it took far
-  longer than a 3-point story. *How:* at planning, a story that touches security or authentication
+- **Some estimates missed the checking work.** US-45 (3 points) needed four fixes of
+  errors the author caught in the AI's code while developing (listed in #189, Definition
+  of Done item 10), so it took far longer than a 3-point story. *How:* at planning, a story that touches security or authentication
   gets one Fibonacci step more. At the end of the iteration we compare the points with
   the work each story actually took and note the biggest misses here.
 
 ### Puzzles
 
-- **How do we estimate work whose cost is in review, not in writing the code?** Our
-  points measure how big a story is, but the slowest stories were the ones with several
-  review rounds. Should review rounds count in the estimate, or should a story be
-  split once a review finds a design problem?
+- **How do we estimate work whose cost is in checking, not in writing the code?** Our
+  points measure how big a story is, but the slowest stories were the ones where the
+  generated code had to be checked and fixed several times. Should that checking count
+  in the estimate, or should a story be split once it finds a design problem?
 - **How do we keep reviews spread across the team?** Each pull request needs a teammate
-  other than the author to approve it. Of the 14 reviewed pull requests of this
-  iteration, one person approved 9, one teammate approved none, and 4 more were merged
-  with no review recorded. Should reviewers be assigned in turn instead of picked by
-  whoever is free, and should a rule stop a merge without an approval?
+  other than the author to approve it. Of the 11 pull requests merged by 17 December,
+  one person approved 7, another 3 and another 1, and one teammate approved none.
+  Should reviewers be assigned in turn instead of picked by whoever is free?
 - **Who decides when a polish item enters the iteration?** Quality-of-life changes kept
   coming up during the iteration, and they were decided by whoever was working on that
   page. We need a rule for when such an item goes to the backlog instead, and who decides.
