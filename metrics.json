@@ -933,5 +933,22 @@
       "diff_pct": null
     },
     "mutation_pct": 75.1
+  },
+  {
+    "date": "2026-12-18T09:22:46Z",
+    "branch": "main",
+    "commit": "f90e313",
+    "title": "Merge pull request #201 from MESW-LES-2627/staging",
+    "backend": {
+      "tests": 1400,
+      "branch_pct": 94.7,
+      "diff_pct": 99.0
+    },
+    "frontend": {
+      "tests": 667,
+      "branch_pct": 95.8,
+      "diff_pct": 98.0
+    },
+    "mutation_pct": 75.1
   }
 ]
