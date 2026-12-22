@@ -1001,5 +1001,22 @@
       "diff_pct": null
     },
     "mutation_pct": 75.1
+  },
+  {
+    "date": "2026-12-22T12:48:59Z",
+    "branch": "staging",
+    "commit": "65809d2",
+    "title": "Merge pull request #205 from MESW-LES-2627/feat/frontend-redesign",
+    "backend": {
+      "tests": 1400,
+      "branch_pct": 94.7,
+      "diff_pct": null
+    },
+    "frontend": {
+      "tests": 691,
+      "branch_pct": 95.9,
+      "diff_pct": 100.0
+    },
+    "mutation_pct": 75.1
   }
 ]
