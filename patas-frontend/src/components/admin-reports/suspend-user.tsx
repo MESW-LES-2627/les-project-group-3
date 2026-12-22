@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { suspendAdminUserAction } from "@/app/admin/reports/actions";
+import { buttonClass } from "@/components/ui/button-class";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { suspendUserConfirmation } from "@/lib/confirmation";
 
@@ -35,7 +36,7 @@ export function SuspendUser({
         type="button"
         onClick={() => setOpen(true)}
         disabled={pending}
-        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-red-700 bg-surface px-5 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800 disabled:opacity-60"
+        className={buttonClass("dangerOutline")}
       >
         Suspend user
       </button>

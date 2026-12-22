@@ -2,7 +2,10 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AuthPage } from "@/components/auth-page";
+import { Loading } from "@/components/ui/loading";
 import { ResendConfirmationForm } from "@/components/resend-confirmation-form";
+import { Notice } from "@/components/ui/notice";
 import { auth, chosenUsernames } from "@/lib/auth";
 import { LINK_PROBLEM_MESSAGES, linkProblemOf } from "@/lib/email-verification";
 
@@ -10,9 +13,6 @@ import { claimChosenUsername } from "./actions";
 import { ClaimChosenUsername } from "./claim-chosen-username";
 
 type ConfirmSearchParams = Promise<{ error?: string | string[] }>;
-
-const SUCCESS_BOX =
-  "rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900";
 
 // US-45 (ADR 0051): every confirmation link ends here. Better Auth has either
 // confirmed the address and signed the person in, or added ?error= to say why not.
@@ -34,17 +34,17 @@ async function ConfirmEmailContent({
   if (problem === "used") {
     return (
       <div className="flex flex-col gap-4">
-        <p role="status" className={SUCCESS_BOX}>
+        <Notice tone="ok" role="status">
           {LINK_PROBLEM_MESSAGES.used}
-        </p>
+        </Notice>
         {claim}
-        <p className="text-sm">
+        <p>
           {session ? (
-            <Link href="/animals" className="underline">
+            <Link href="/animals" className="link">
               Continue to the catalog
             </Link>
           ) : (
-            <Link href="/login" className="underline">
+            <Link href="/login" className="link">
               Log in
             </Link>
           )}
@@ -56,9 +56,9 @@ async function ConfirmEmailContent({
   if (problem) {
     return (
       <div className="flex flex-col gap-4">
-        <p role="alert" className="text-sm text-red-700">
+        <Notice tone="danger" role="alert">
           {LINK_PROBLEM_MESSAGES[problem]}
-        </p>
+        </Notice>
         <ResendConfirmationForm />
       </div>
     );
@@ -68,14 +68,14 @@ async function ConfirmEmailContent({
   if (!session?.user.emailVerified) {
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-neutral-700">
+        <p className="text-muted">
           Open the link we emailed you to confirm your address. If it is lost or
           has expired, ask for a new one.
         </p>
         <ResendConfirmationForm />
-        <p className="text-sm">
+        <p>
           Already confirmed?{" "}
-          <Link href="/login" className="underline">
+          <Link href="/login" className="link">
             Log in
           </Link>
         </p>
@@ -85,12 +85,12 @@ async function ConfirmEmailContent({
 
   return (
     <div className="flex flex-col gap-4">
-      <p role="status" className={SUCCESS_BOX}>
+      <Notice tone="ok" role="status">
         Your email address is confirmed. Welcome to Patas!
-      </p>
+      </Notice>
       {claim}
-      <p className="text-sm">
-        <Link href="/animals" className="underline">
+      <p>
+        <Link href="/animals" className="link">
           Continue to the catalog
         </Link>
       </p>
@@ -104,11 +104,10 @@ export default function ConfirmEmailPage({
   searchParams: ConfirmSearchParams;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-16">
-      <h1 className="text-2xl font-semibold">Confirm your email address</h1>
-      <Suspense fallback={<p>Loading…</p>}>
+    <AuthPage title="Confirm your email address" species="dog">
+      <Suspense fallback={<Loading>Loading…</Loading>}>
         <ConfirmEmailContent searchParams={searchParams} />
       </Suspense>
-    </main>
+    </AuthPage>
   );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import { FieldError } from "@/components/matchmaker/field-error";
 import {
   NOTE_MAX,
@@ -21,10 +22,7 @@ type RequestFormProps = {
   onSuccess?: () => void;
 };
 
-const BUTTON =
-  "inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-forest px-5 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60";
-const TEXTAREA =
-  "w-full rounded-xl border border-muted/75 bg-surface px-3 py-2.5 text-sm text-forest outline-none transition focus-visible:border-leaf focus-visible:ring-2 focus-visible:ring-leaf/30";
+const BUTTON = `shrink-0 ${buttonClass("accent")}`;
 
 type Failure = { problem: RequestProblem; message: string };
 
@@ -83,12 +81,12 @@ export function RequestForm({
       {failure?.problem === "no-profile" ? (
         <div
           role="alert"
-          className="mb-4 flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-5 flex flex-col items-start gap-3 rounded-xl bg-warn-soft p-4"
         >
-          <p className="flex items-start gap-2 text-sm text-forest">
+          <p className="flex items-start gap-2">
             <TriangleAlert
               aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-amber-700"
+              className="mt-0.5 size-5 shrink-0 text-warn"
             />
             {failure.message}
           </p>
@@ -104,7 +102,7 @@ export function RequestForm({
 
       <label
         htmlFor={`${id}-note`}
-        className="block text-sm font-medium text-forest"
+        className="block font-bold"
       >
         Tell the owner about you and your home
       </label>
@@ -116,7 +114,7 @@ export function RequestForm({
         onChange={(event) => setNote(event.target.value)}
         aria-invalid={fieldError !== null}
         aria-describedby={fieldError ? `${countId} ${errorId}` : countId}
-        className={`mt-2 ${TEXTAREA}`}
+        className="field mt-2"
       />
       <div className="mt-1 flex items-start justify-between gap-4">
         <div>
@@ -126,8 +124,8 @@ export function RequestForm({
           id={countId}
           className={
             trimmedLength > NOTE_MAX
-              ? "text-xs font-medium text-red-700"
-              : "text-xs text-muted"
+              ? "text-sm font-bold text-danger"
+              : "text-sm text-muted"
           }
         >
           {trimmedLength} / {NOTE_MAX}

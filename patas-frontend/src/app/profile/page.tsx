@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { Loading } from "@/components/ui/loading";
+import { PageBand, PageBody } from "@/components/ui/page-band";
 import { auth } from "@/lib/auth";
 import { backendUrl } from "@/lib/backend";
 import { ProfileForm } from "./profile-form";
@@ -48,39 +50,30 @@ async function ProfileContent() {
   const profile = await getProfile(token);
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
-      <ProfileForm
-        initialName={profile.name}
-        initialUsername={profile.username}
-        initialPhotoUrl={profile.photo_url}
-        initialBio={profile.bio}
-        email={profile.email}
-      />
-    </section>
+    <ProfileForm
+      initialName={profile.name}
+      initialUsername={profile.username}
+      initialPhotoUrl={profile.photo_url}
+      initialBio={profile.bio}
+      email={profile.email}
+    />
   );
 }
 
 export default function ProfilePage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14">
-      <div>
-        <p className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase text-leaf">
-          <span className="size-2 rounded-full bg-sunlight" />
-          Settings
+    <main className="flex flex-1 flex-col">
+      <PageBand title="Your profile" peek="dog">
+        <p>
+          Your name, username, photo and description help owners get to know you
+          when you ask to adopt.
         </p>
-        <h1 className="text-3xl font-bold text-forest sm:text-4xl">
-          Citizen profile
-        </h1>
-        <p className="mt-2 text-sm text-muted">
-          Manage your personal details. Your name, username, photo, and short
-          description help owners get to know you when you send an adoption
-          request.
-        </p>
-      </div>
-
-      <Suspense fallback={<p>Loading profile…</p>}>
-        <ProfileContent />
-      </Suspense>
+      </PageBand>
+      <PageBody width="reading">
+        <Suspense fallback={<Loading>Loading your profile…</Loading>}>
+          <ProfileContent />
+        </Suspense>
+      </PageBody>
     </main>
   );
 }

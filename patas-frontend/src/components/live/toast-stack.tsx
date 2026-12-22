@@ -1,5 +1,7 @@
 "use client";
 
+import { X } from "lucide-react";
+
 import { openNotificationAction } from "@/app/notifications/actions";
 import type { Toast } from "@/lib/live-events";
 
@@ -24,17 +26,17 @@ export function ToastStack({ toasts, onDismiss, onOpen }: Props) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="pointer-events-auto flex w-full items-start gap-3 rounded-2xl bg-surface p-4 shadow-lg ring-1 ring-line"
+          className="enamel pointer-events-auto flex w-full items-start gap-3 rounded-xl p-4 shadow-[0_16px_40px_-8px_rgb(20_32_74/0.55)] motion-safe:animate-rise-in"
         >
           <div className="flex-1">
-            <p className="text-sm font-medium text-ink">{toast.text}</p>
+            <p className="font-medium leading-6">{toast.text}</p>
             <form
               action={openNotificationAction.bind(null, toast.notificationId)}
               onSubmit={() => onOpen(toast.id)}
             >
               <button
                 type="submit"
-                className="mt-1 inline-block text-sm font-semibold text-leaf underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="mt-1 font-bold text-collar underline underline-offset-4"
               >
                 Open
               </button>
@@ -44,9 +46,9 @@ export function ToastStack({ toasts, onDismiss, onOpen }: Props) {
             type="button"
             onClick={() => onDismiss(toast.id)}
             aria-label="Dismiss"
-            className="rounded-lg px-2 text-lg leading-none text-muted hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            className="grid size-9 place-items-center rounded-lg hover:bg-white/10"
           >
-            ×
+            <X aria-hidden="true" className="size-5" />
           </button>
         </div>
       ))}

@@ -2,13 +2,12 @@
 
 import { useEffect, useId, useRef } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import { FieldError } from "@/components/matchmaker/field-error";
 import type { Confirmation } from "@/lib/confirmation";
 
-const CONFIRM =
-  "inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-5 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60";
-const CANCEL =
-  "inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-surface px-5 text-sm font-semibold text-muted transition hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60";
+const CONFIRM = buttonClass();
+const CANCEL = buttonClass("secondary");
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -71,13 +70,13 @@ export function ConfirmDialog({
           onCancel();
         }
       }}
-      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-2xl border border-line bg-surface p-6 text-left shadow-lg backdrop:bg-forest/40"
+      className="dialog w-[min(28rem,calc(100%-2rem))]"
     >
-      <h2 id={`${id}-title`} className="text-lg font-semibold text-forest">
+      <h2 id={`${id}-title`} className="font-sign text-3xl font-extrabold leading-none">
         {confirmation.title}
       </h2>
       {confirmation.message ? (
-        <p id={`${id}-message`} className="mt-2 text-sm text-muted">
+        <p id={`${id}-message`} className="mt-3 text-muted">
           {confirmation.message}
         </p>
       ) : null}

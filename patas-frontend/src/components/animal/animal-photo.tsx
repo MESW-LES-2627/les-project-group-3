@@ -1,19 +1,44 @@
-import { PawPrint } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+
+import { PeekingAnimal, standInFor } from "@/components/brand/animals";
+import { LogoMark } from "@/components/brand/logo";
 
 type Props = {
   // The animal's first photo (photo_url from the backend), or null.
   url: string | null;
   name: string;
-  // Size and shape of the box; the photo or the placeholder fills it.
+  // Chooses the drawing that stands in for a missing photo, where it is known.
+  species?: string;
+  // Size and shape of the box; the photo or the drawing fills it.
   className: string;
   // Where clicking the photo leads; without it the photo is not a link.
   href?: string;
 };
 
-// The animal's photo, or the same placeholder everywhere when it has none (ADR 0032).
-export function AnimalPhoto({ url, name, className, href }: Props) {
+function StandIn({ species }: { species?: string }) {
+  const drawing = standInFor(species);
+  if (!drawing) {
+    return (
+      <span className="grid size-full place-items-center bg-cobalt p-[18%]">
+        <LogoMark className="max-h-24 w-full max-w-24" />
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`flex size-full items-end justify-center overflow-hidden ${drawing.ground}`}
+    >
+      <PeekingAnimal
+        species={drawing.species}
+        className="-mb-px max-h-[92%] w-[94%] max-w-80"
+      />
+    </span>
+  );
+}
+
+// The animal's photo, or a drawing everywhere it has none (ADR 0032, ADR 0053).
+export function AnimalPhoto({ url, name, species, className, href }: Props) {
   const picture = url ? (
     <Image
       src={url}
@@ -28,10 +53,9 @@ export function AnimalPhoto({ url, name, className, href }: Props) {
     <span
       role={href ? undefined : "img"}
       aria-label={href ? undefined : `No photo of ${name} yet`}
-      className="flex size-full flex-col items-center justify-center gap-1 bg-leaf/5 text-xs text-muted"
+      className="block size-full"
     >
-      <PawPrint aria-hidden="true" className="size-6 text-leaf/60" />
-      <span aria-hidden="true">No photo yet</span>
+      <StandIn species={species} />
     </span>
   );
 
@@ -44,7 +68,7 @@ export function AnimalPhoto({ url, name, className, href }: Props) {
       href={href}
       aria-label={`Open ${name}'s profile`}
       draggable={false}
-      className={`block overflow-hidden focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-forest ${className}`}
+      className={`block overflow-hidden focus-visible:-outline-offset-4 ${className}`}
     >
       {picture}
     </Link>

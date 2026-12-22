@@ -79,14 +79,15 @@ export function NotificationsBell({ initialCount }: Props) {
     <Link
       href="/notifications"
       aria-label={badge ? `Notifications, ${count} unread` : undefined}
-      className="inline-flex items-center gap-1.5 rounded text-sm font-semibold text-forest transition hover:text-leaf focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
+      title="Notifications"
+      className="relative grid size-11 place-items-center rounded-lg transition-colors hover:bg-white/10"
     >
-      <Bell aria-hidden="true" className="size-4" />
-      <span className="sr-only sm:not-sr-only">Notifications</span>
+      <Bell aria-hidden="true" className="size-6" />
+      <span className="sr-only">Notifications</span>
       {badge && (
         <span
           aria-hidden="true"
-          className="rounded-full bg-forest px-1.5 py-0.5 text-xs leading-none font-semibold text-white"
+          className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-tongue px-1.5 py-1 text-center text-xs leading-none font-extrabold text-ink"
         >
           {badge}
         </span>

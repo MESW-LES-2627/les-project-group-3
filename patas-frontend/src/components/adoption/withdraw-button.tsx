@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { withdrawConfirmation, type WithdrawAction } from "@/lib/adoption";
 
@@ -43,7 +44,7 @@ export function WithdrawButton({
         type="button"
         onClick={() => setOpen(true)}
         disabled={pending}
-        className="inline-flex items-center justify-center rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted transition hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-50"
+        className={buttonClass("quiet")}
       >
         Withdraw
       </button>

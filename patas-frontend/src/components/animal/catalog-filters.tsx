@@ -2,6 +2,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { Fragment } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import {
   AGE_GROUP_OPTIONS,
   DISTRICT_OPTIONS,
@@ -22,12 +23,12 @@ function FilterSelect({
   options: readonly { value: string; label: string }[];
 }) {
   return (
-    <label className="flex flex-col gap-1.5 text-sm font-medium text-forest">
+    <label className="flex flex-col gap-1 font-bold">
       {label}
       <select
         name={name}
         defaultValue={value ?? ""}
-        className="w-full rounded-xl border border-muted/75 bg-surface px-3 py-2.5 text-sm text-forest outline-none focus-visible:border-leaf focus-visible:ring-2 focus-visible:ring-leaf/30"
+        className="field"
       >
         <option value="">Any</option>
         {options.map((option) => (
@@ -46,7 +47,7 @@ export function CatalogFilterForm({ filters }: { filters: CatalogFilters }) {
       action="/animals"
       scroll={false}
       aria-label="Filter animals"
-      className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-end"
+      className="mb-10 grid grid-cols-2 gap-x-3 gap-y-4 border-b border-line pb-8 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-end"
     >
       {/* A new key when the URL changes, so the selects show the applied
           filters after Clear or the back button too. */}
@@ -76,17 +77,17 @@ export function CatalogFilterForm({ filters }: { filters: CatalogFilters }) {
           options={DISTRICT_OPTIONS}
         />
       </Fragment>
-      <div className="flex items-center gap-4 sm:col-span-2 lg:col-span-1">
+      <div className="col-span-2 flex items-center gap-4 lg:col-span-1">
         <button
           type="submit"
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          className={buttonClass()}
         >
           Apply filters
         </button>
         {Object.keys(filters).length > 0 && (
           <Link
             href="/animals"
-            className="text-sm font-medium text-muted underline hover:text-forest"
+            className="link"
           >
             Clear filters
           </Link>

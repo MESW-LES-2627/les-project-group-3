@@ -11,7 +11,7 @@ export function FieldError({
   return (
     <p
       id={id}
-      className="mt-2 flex items-center gap-1.5 text-sm font-medium text-red-700"
+      className="mt-2 flex items-center gap-1.5 font-bold leading-snug text-danger"
     >
       <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
       {children}
