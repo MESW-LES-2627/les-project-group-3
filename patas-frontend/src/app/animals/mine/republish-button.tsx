@@ -2,6 +2,7 @@
 
 import { useId, useState, useTransition } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import { FieldError } from "@/components/matchmaker/field-error";
 import { republishAnimalAction } from "./actions";
 
@@ -28,7 +29,7 @@ export function RepublishButton({ animalId }: { animalId: string }) {
         onClick={handleRepublish}
         disabled={isPending}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="inline-flex items-center justify-center rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted transition hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-50"
+        className={buttonClass("secondary", "sm")}
       >
         {isPending ? "Republishing…" : "Republish"}
       </button>

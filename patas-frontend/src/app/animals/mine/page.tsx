@@ -1,14 +1,20 @@
+import { Eye, EyeOff } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import { AnimalPhoto } from "@/components/animal/animal-photo";
-import { animalStatusLabel } from "@/lib/adoption-status";
+import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Loading } from "@/components/ui/loading";
+import { PageBand, PageBody } from "@/components/ui/page-band";
+import { AnimalStatusTag } from "@/components/ui/status-tag";
+import { ageLabel, speciesLabel } from "@/lib/animal-profile";
 import { auth } from "@/lib/auth";
 import { backendUrl } from "@/lib/backend";
-import { personLabel } from "@/lib/username";
 import { RepublishButton } from "./republish-button";
 import { UnpublishButton } from "./unpublish-button";
 
@@ -52,7 +58,6 @@ function isAnimal(value: unknown): value is Animal {
   );
 }
 
-
 async function getMyAnimals(token: string): Promise<Animal[]> {
   const response = await fetch(`${backendUrl()}/me/animals`, {
     headers: {
@@ -78,133 +83,103 @@ async function MyAnimalList({ token }: { token: string }) {
 
   if (animals.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-        <p className="text-lg font-semibold text-forest">No animals listed yet</p>
-        <p className="mt-2 text-sm text-muted">
-          You haven&apos;t published any animals yet.
-        </p>
-        <div className="mt-6">
-          <Link
-            href="/animals/new"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-          >
+      <EmptyState
+        title="No animals listed yet"
+        species="cat"
+        action={
+          <Link href="/animals/new" className={buttonClass()}>
             Publish an animal
           </Link>
-        </div>
-      </div>
+        }
+      >
+        <p>You haven&apos;t published any animals yet.</p>
+      </EmptyState>
     );
   }
 
   return (
     <section aria-labelledby="my-animals-heading">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
-        <h2 id="my-animals-heading" className="text-xl font-semibold text-forest">
-          Your animal listings
-        </h2>
-        <p className="text-sm text-muted">
-          {animals.length} {animals.length === 1 ? "animal" : "animals"}
-        </p>
-      </div>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {animals.map((animal) => {
-          const isUnpublished = animal.adoption_status === "unavailable";
-          const isRemovedByAdmin = animal.is_removed_by_admin;
-          return (
-            <li
-              key={animal.id}
-              className="flex min-h-48 flex-col overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-leaf/40 hover:shadow-md"
-            >
-              <AnimalPhoto
-                url={animal.photo_url}
-                name={animal.name}
-                href={`/animals/${animal.id}`}
-                className="-mx-5 -mt-5 mb-5 h-48"
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded-full bg-leaf/10 px-3 py-1 text-xs font-semibold capitalize text-leaf">
-                  {animal.species}
-                </span>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${
-                    isUnpublished
-                      ? "bg-muted/15 text-muted"
-                      : "bg-sunlight/20 text-forest"
-                  }`}
-                >
-                  {animalStatusLabel(animal.adoption_status)}
-                </span>
-              </div>
-              {isRemovedByAdmin ? (
-                <div className="mt-3 flex flex-col gap-1">
-                  <span className="inline-flex w-fit rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
-                    Removed by administrator
-                  </span>
-                  {animal.admin_removal_reason ? (
-                    <p className="text-xs text-red-800">
-                      Reason: {animal.admin_removal_reason}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-              <h3 className="mt-5 text-2xl font-semibold text-forest">
-                <Link
-                  href={`/animals/${animal.id}`}
-                  className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                >
-                  {animal.name}
-                </Link>
-              </h3>
-              <p className="mt-1 text-xs text-muted">
-                Published by {personLabel(animal.owner_name, animal.owner_username)}
-              </p>
-              <div className="mt-2">
-
-                {animal.age_in_months !== null ? (
-                  <p className="text-sm text-muted">
-                    <span className="font-medium text-forest">Age</span>
-                    <span aria-hidden="true"> · </span>
-                    {animal.age_in_months} months
-                  </p>
-                ) : (
-                  <p className="text-sm text-muted">Age not listed</p>
-                )}
-              </div>
-              <div className="mt-auto flex items-center justify-between border-t border-line pt-4">
-                <span
-                  className={`text-xs ${
-                    isRemovedByAdmin ? "font-semibold text-red-800" : "text-muted"
-                  }`}
-                >
-                  {isRemovedByAdmin
-                    ? "Removed by administrator"
-                    : isUnpublished
-                      ? "Not visible in catalog"
-                      : "Visible in catalog"}
-                </span>
-                <div className="flex items-center gap-3">
-                  <Link
-                    href={`/animals/${animal.id}/edit`}
-                    aria-label={`Edit ${animal.name}`}
-                    className="text-sm font-semibold text-forest underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                  >
-                    Edit
-                  </Link>
-                  {!isRemovedByAdmin &&
-                    (isUnpublished ? (
-                      <RepublishButton animalId={animal.id} />
-                    ) : (
-                      <UnpublishButton
-                        animalId={animal.id}
-                        animalName={animal.name}
-                      />
-                    ))}
-                </div>
-              </div>
-            </li>
-          );
-        })}
+      <h2
+        id="my-animals-heading"
+        className="mb-5 font-sign text-3xl font-extrabold leading-none"
+      >
+        {animals.length} {animals.length === 1 ? "listing" : "listings"}
+      </h2>
+      <ul className="grid gap-5">
+        {animals.map((animal) => (
+          <MyAnimal key={animal.id} animal={animal} />
+        ))}
       </ul>
     </section>
+  );
+}
+
+// Whether other people can see the listing.
+function visibility(animal: Animal): string {
+  if (animal.is_removed_by_admin) return "Removed by administrator";
+  return animal.adoption_status === "unavailable"
+    ? "Not visible in catalog"
+    : "Visible in catalog";
+}
+
+function MyAnimal({ animal }: { animal: Animal }) {
+  const isUnpublished = animal.adoption_status === "unavailable";
+  return (
+    <li className="overflow-hidden rounded-2xl bg-surface shadow-card sm:grid sm:grid-cols-[14rem_minmax(0,1fr)]">
+      <AnimalPhoto
+        url={animal.photo_url}
+        name={animal.name}
+        species={animal.species}
+        href={`/animals/${animal.id}`}
+        className={`h-44 w-full sm:h-full ${isUnpublished ? "opacity-60" : ""}`}
+      />
+      <div className="flex flex-col gap-4 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <h3 className="min-w-0 break-words font-sign text-4xl font-extrabold leading-none">
+            <Link href={`/animals/${animal.id}`} className="hover:text-cobalt">
+              {animal.name}
+            </Link>
+          </h3>
+          <AnimalStatusTag status={animal.adoption_status} />
+        </div>
+        <p className="text-muted">
+          {speciesLabel(animal.species)},{" "}
+          {animal.age_in_months === null
+            ? "age not listed"
+            : ageLabel(animal.age_in_months)}
+        </p>
+        {animal.is_removed_by_admin ? (
+          <AdminRemovalNotice
+            reason={animal.admin_removal_reason}
+            announce={false}
+          />
+        ) : null}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <span className="flex items-center gap-2 font-bold">
+            {isUnpublished || animal.is_removed_by_admin ? (
+              <EyeOff aria-hidden="true" className="size-5 text-muted" />
+            ) : (
+              <Eye aria-hidden="true" className="size-5 text-ok" />
+            )}
+            {visibility(animal)}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/animals/${animal.id}/edit`}
+              aria-label={`Edit ${animal.name}`}
+              className={buttonClass("quiet", "sm")}
+            >
+              Edit
+            </Link>
+            {animal.is_removed_by_admin ? null : isUnpublished ? (
+              <RepublishButton animalId={animal.id} />
+            ) : (
+              <UnpublishButton animalId={animal.id} animalName={animal.name} />
+            )}
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -219,35 +194,25 @@ async function AuthenticatedMyAnimalList() {
   return <MyAnimalList token={token} />;
 }
 
-export default async function MyAnimalsPage() {
+export default function MyAnimalsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14">
-      <section className="flex flex-col justify-between gap-6 border-b border-line pb-8 sm:flex-row sm:items-end">
-        <div className="max-w-2xl">
-          <p className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase text-leaf">
-            <span className="size-2 rounded-full bg-sunlight" />
-            Owner dashboard
-          </p>
-          <h1 className="text-4xl font-semibold text-forest sm:text-5xl">
-            My animals
-          </h1>
-          <p className="mt-3 max-w-xl text-base leading-7 text-muted">
-            Manage all the animals you have registered, including active listings and
-            unpublished or administrator-removed listings.
-          </p>
-        </div>
-        <div>
-          <Link
-            href="/animals/new"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-          >
+    <main className="flex flex-1 flex-col">
+      <PageBand
+        title="My animals"
+        peek="rabbit"
+        action={
+          <Link href="/animals/new" className={buttonClass("accent")}>
             Publish an animal
           </Link>
-        </div>
-      </section>
-      <Suspense fallback={<p>Loading your animals…</p>}>
-        <AuthenticatedMyAnimalList />
-      </Suspense>
+        }
+      >
+        <p>Everything you have published, including what others cannot see.</p>
+      </PageBand>
+      <PageBody width="reading">
+        <Suspense fallback={<Loading>Loading your animals…</Loading>}>
+          <AuthenticatedMyAnimalList />
+        </Suspense>
+      </PageBody>
     </main>
   );
 }

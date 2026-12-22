@@ -318,3 +318,48 @@ export const OPTIONAL_ANIMAL_FIELDS = [
   "special_care_notes",
   "other_details",
 ] as const;
+
+function counted(count: number, unit: string): string {
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
+// The age as people say it: "8 months", "2 years", "2 years 6 months".
+export function ageLabel(months: number): string {
+  if (months < 1) {
+    return "Under 1 month";
+  }
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  return [
+    years > 0 ? counted(years, "year") : null,
+    rest > 0 ? counted(rest, "month") : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" ");
+}
+
+export function speciesLabel(species: string): string {
+  if (species === "other") {
+    return "Other animal";
+  }
+  return SPECIES_OPTIONS.find((s) => s.value === species)?.label ?? species;
+}
+
+export function sizeLabel(size: string): string {
+  return SIZE_OPTIONS.find((s) => s.value === size)?.label ?? size;
+}
+
+// What a person asks first: what it is, how old, where. Leaves out what nobody said.
+export function animalSummary(animal: {
+  species: string;
+  age_in_months: number | null;
+  district: string | null;
+}): string {
+  return [
+    speciesLabel(animal.species),
+    animal.age_in_months === null ? null : ageLabel(animal.age_in_months),
+    animal.district === null ? null : districtLabel(animal.district),
+  ]
+    .filter((part) => part !== null)
+    .join(", ");
+}
