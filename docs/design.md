@@ -288,7 +288,7 @@ Calling all five directly inside `AdoptionService` or `ConversationService` woul
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** We use the **Observer** pattern (GoF) via [`EventDispatcher`](../patas-backend/src/patas_backend/services/events.py#L13-L84). Domain aggregates record immutable [`DomainEvent`](../patas-backend/src/patas_backend/models/events.py#L4-L6) instances and expose them through [`pull_events()`](../patas-backend/src/patas_backend/models/adoption/application.py#L244-L247). Services pass those events to the dispatcher in two phases ([`services/adoption.py`](../patas-backend/src/patas_backend/services/adoption.py#L99-L100)): `dispatch()` notifies in-transaction observers inside the database transaction (using a breadth-first queue so cascading events like `NotificationAdded` are also handled), and `publish()` notifies best-effort after-commit observers once the transaction succeeds, logging any errors instead of raising. All observer wiring is centralized in [`create_app()`](../patas-backend/src/patas_backend/main.py#L97-L108).
+**Pattern and rationale.** We use the **Observer** pattern (GoF) via [`EventDispatcher`](../patas-backend/src/patas_backend/services/events.py#L13-L84). Domain aggregates record immutable [`DomainEvent`](../patas-backend/src/patas_backend/models/events.py#L4-L6) instances and expose them through [`pull_events()`](../patas-backend/src/patas_backend/models/adoption/application.py#L244-L247). Services pass those events to the dispatcher in two phases ([`services/adoption.py`](../patas-backend/src/patas_backend/services/adoption.py#L99-L100)): `dispatch()` notifies in-transaction observers inside the database transaction (using a breadth-first queue so cascading events like `NotificationAdded` are also handled), and `publish()` notifies best-effort after-commit observers once the transaction succeeds, logging any errors instead of raising. All observer wiring is centralized in [`create_app()`](../patas-backend/src/patas_backend/main.py#L101-L112).
 
 **Mapping to the implementation.**
 
@@ -299,7 +299,7 @@ Calling all five directly inside `AdoptionService` or `ConversationService` woul
 | Event producers | [`AdoptionApplication.pull_events()`](../patas-backend/src/patas_backend/models/adoption/application.py#L244-L247) (and `Animal`, `User`) | Record events internally during state transitions and hand them to use-case services once, without knowing which observers exist. |
 | Concrete observers (in-transaction) | [`adoption_handlers.py`](../patas-backend/src/patas_backend/services/adoption_handlers.py#L55-L111), [`timeline_handlers.py`](../patas-backend/src/patas_backend/services/timeline_handlers.py#L61-L176), [`notification_handlers.py`](../patas-backend/src/patas_backend/services/notification_handlers.py#L77-L251) | Run inside the caller's `AsyncSession` so animal status updates, timeline entries, and notifications commit or roll back atomically. Handlers can return follow-up events (such as `NotificationAdded`). |
 | Concrete observers (after-commit) | [`LiveAnnouncer`](../patas-backend/src/patas_backend/services/live.py#L79-L204), [`NotificationEmailer`](../patas-backend/src/patas_backend/services/notification_emails.py#L204-L251) | Run after commit with isolated error logging, pushing live notices to Ably and enqueuing notification emails without risking a rollback. |
-| Wiring / composition root | [`create_app()`](../patas-backend/src/patas_backend/main.py#L97-L108) | Registers all five observer groups in one place, keeping registration order explicit (consistency handlers before timeline and notifications). |
+| Wiring / composition root | [`create_app()`](../patas-backend/src/patas_backend/main.py#L101-L112) | Registers all five observer groups in one place, keeping registration order explicit (consistency handlers before timeline and notifications). |
 
 **Illustration:**
 
@@ -348,39 +348,40 @@ Two alternatives were considered:
 - **Calling `boto3` directly in `ConversationService` and `ReportService`:** Saves one class, but duplicates bucket config, `asyncio.to_thread()` calls, and `ClientError` handling across services, and makes tests depend on monkeypatching `boto3`.
 - **Using an async S3 library directly (e.g., `aioboto3`) without `FileStore`:** Avoids `asyncio.to_thread()`, but still couples services to S3 request/response shapes and error types, and ties tests to an S3 client library.
 
-### 5.6. Freezing adopter profile answers on application submission - Memento
+### 5.6. Relaying authentication emails from the frontend to the backend - Remote Proxy
 
 #### Problem in context
 
-When a user submits an adoption request, the animal owner reviews the applicant's seven Matchmaker lifestyle answers (`housing`, `activity`, `time_away`, `experience`, `has_children`, `has_dogs`, `has_cats`). However, the applicant can edit or delete their [`MatchmakerProfile`](../patas-backend/src/patas_backend/models/matchmaker_profile/matchmaker_profile.py#L78-L96) at any time, and the profile also includes a private `district` that must not be shared with owners.
+Authentication runs in the Next.js server (`patas-frontend`) via Better Auth, which must send password-reset and email-confirmation messages. However, SMTP credentials and mail delivery live in `patas-backend` so the platform has a single email configuration and sender.
 
-Linking an [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L75) directly to the live `MatchmakerProfile` would silently alter past applications whenever the user updates their profile, break when a profile is deleted, or risk exposing `district`.
+Having Better Auth call SMTP directly would duplicate mail credentials and transport logic across both services. Letting `createAuth()` build HTTP requests, attach the shared secret header, and parse status codes would couple authentication flows to backend transport details and make auth tests depend on a running HTTP server.
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** We use a snapshot variant of the **Memento** pattern (GoF). At submission time, [`AdoptionService.request_to_adopt()`](../patas-backend/src/patas_backend/services/adoption.py#L87-L97) captures an immutable [`ProfileSnapshot`](../patas-backend/src/patas_backend/models/adoption/profile_snapshot.py#L8-L59) from `MatchmakerProfile` via [`ProfileSnapshot.of()`](../patas-backend/src/patas_backend/models/adoption/profile_snapshot.py#L25-L35) and hands it to [`AdoptionApplication.request()`](../patas-backend/src/patas_backend/models/adoption/application.py#L82-L108). Unlike a rollback Memento, Patas never restores `MatchmakerProfile` from a snapshot; it preserves the applicant's state at submission time while omitting `district`.
+**Pattern and rationale.** We use the **Remote Proxy** variant of the **Proxy** pattern (GoF). Better Auth depends only on a local TypeScript [`EmailSender`](../patas-frontend/src/lib/email-sender.ts#L11-L13) interface. In production, [`BackendEmailSender`](../patas-frontend/src/lib/email-sender.ts#L45-L80) acts as a local stand-in for the backend's SMTP sender: it serializes the `EmailMessage` to JSON, attaches `X-Internal-Email-Secret`, and posts it to `POST /internal/emails`, where [`send_internal_email()`](../patas-backend/src/patas_backend/routers/internal_emails.py#L22-L67) verifies the secret and delegates to [`SmtpEmailSender.send()`](../patas-backend/src/patas_backend/services/email.py#L92-L132).
 
 **Mapping to the implementation.**
 
 | Pattern role | Concrete implementation | Explanation |
 | --- | --- | --- |
-| Originator | [`MatchmakerProfile`](../patas-backend/src/patas_backend/models/matchmaker_profile/matchmaker_profile.py#L78-L96) | Holds the adopter's mutable lifestyle answers plus their private `district`. |
-| Memento (snapshot) | [`ProfileSnapshot`](../patas-backend/src/patas_backend/models/adoption/profile_snapshot.py#L8-L59) | Frozen dataclass storing the seven public answers captured by `of()`, plus `to_json()` / `from_json()` for `jsonb` persistence. |
-| Caretaker | [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py#L48-L108) | Stores `applicant_profile: ProfileSnapshot` without modifying it, keeping submitted answers stable for the owner. |
-| Coordinator | [`AdoptionService.request_to_adopt()`](../patas-backend/src/patas_backend/services/adoption.py#L87-L97) | Loads `MatchmakerProfile`, creates the snapshot via `ProfileSnapshot.of(profile)`, and passes it to `AdoptionApplication.request()`. |
+| Subject (interface) | [`EmailSender`](../patas-frontend/src/lib/email-sender.ts#L11-L13) | Declares `send(message: EmailMessage): Promise<void>` in `patas-frontend`, mirroring the backend [`EmailSender`](../patas-backend/src/patas_backend/services/email.py#L84-L89) contract. |
+| Remote Proxy | [`BackendEmailSender`](../patas-frontend/src/lib/email-sender.ts#L45-L80) | Implements `EmailSender` by forwarding calls over HTTP (`POST /internal/emails`) with `X-Internal-Email-Secret` and translating non-OK responses into errors. |
+| Real Subject (remote) | [`send_internal_email()`](../patas-backend/src/patas_backend/routers/internal_emails.py#L22-L67) and [`SmtpEmailSender`](../patas-backend/src/patas_backend/services/email.py#L92-L132) | Authenticates the internal request using `hmac.compare_digest()`, validates `EmailMessage`, and delivers the email over SMTP via `aiosmtplib`. |
+| Client | [`createAuth()`](../patas-frontend/src/lib/auth.ts#L46-L122) and [`deliverEmail()`](../patas-frontend/src/lib/email-sender.ts#L87-L99) | Sends password-reset and email-confirmation emails through `EmailSender` without knowing whether delivery is remote HTTP or in-memory. |
+| Test Double | [`InMemoryEmailSender`](../patas-frontend/src/lib/email-sender.ts#L18-L32) | Implements `EmailSender` in memory so auth tests verify outbound messages without HTTP or SMTP. |
 
 **Illustration:**
 
-[![Profile Snapshot Memento pattern](design/other_diagrams/5_6.png)](design/other_diagrams/5_6.png)
+[![Authentication Email Remote Proxy pattern](design/other_diagrams/5_6.png)](design/other_diagrams/5_6.png)
 
 #### Consequences and alternatives
 
-`ProfileSnapshot` guarantees that later edits or deletions of `MatchmakerProfile` never change submitted applications, and enforces the privacy rule by excluding `district` in one place. The trade-off is extra storage per application (a small `jsonb` column) and keeping the seven answer fields in sync with `MatchmakerAnswers` (documented as a Data Clumps smell in Section 6.2).
+`BackendEmailSender` keeps SMTP configuration in one service (`patas-backend`), hides HTTP serialization and secret headers from Better Auth, and lets tests swap in `InMemoryEmailSender` cleanly. The trade-offs are an extra network hop for auth emails, a shared secret (`INTERNAL_EMAIL_SECRET`) to manage between frontend and backend, and handling remote failures (which `deliverEmail()` catches and logs so auth routes do not fail with HTTP 500 or leak account existence).
 
 Two alternatives were considered:
 
-- **Foreign key from `AdoptionApplication` to `MatchmakerProfile`:** Avoids duplicating answer fields, but mutates historical applications whenever the user edits their profile and blocks or breaks profile deletion.
-- **Versioned `MatchmakerProfile` rows in PostgreSQL:** Keeps full edit history without `jsonb`, but adds extra tables, joins, and version management that are unnecessary when only the submission-time answers matter.
+- **Direct SMTP client in `patas-frontend` (e.g., Nodemailer):** Removes the `/internal/emails` hop, but duplicates SMTP credentials, TLS settings, and mail-provider logic across two codebases.
+- **Inline `fetch()` calls inside `createAuth()`:** Avoids the `EmailSender` interface and proxy class, but mixes HTTP transport and secret handling into Better Auth hooks and makes auth flows harder to test without mocking global `fetch`.
 
 ### 5.7. Isolating the domain from HTTP and persistence - Layered Architecture
 
@@ -392,16 +393,16 @@ Mixing FastAPI route handlers, transaction management, business rules, and SQL q
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** We use the **Layered Architecture** pattern from Eric Evans, *Domain-Driven Design: Tackling Complexity in the Heart of Software* (2003, Chapter 4, "Layered Architecture", pp. 68-74). Its main goal is to isolate the **Domain Layer** so business concepts and rules stay free of presentation and technical details. Patas splits the backend into Evans's four layers: the **User Interface / Presentation Layer** (FastAPI routers, backed by the Next.js UI), a thin **Application Layer** (use-case services managing transactions and events), a pure Python **Domain Layer** (entities, value objects, state machine, and compatibility rules with no FastAPI or SQLAlchemy imports), and an **Infrastructure Layer** (repositories and external gateways for PostgreSQL, R2, SMTP, and Ably).
+**Pattern and rationale.** We use the **Layered Architecture** pattern from Eric Evans, *Domain-Driven Design: Tackling Complexity in the Heart of Software* (2003, Chapter 4, "Layered Architecture", pp. 68-74), which was presented in class and approved by the professor for this report. Its main goal is to isolate the **Domain Layer** so business concepts and rules stay free of presentation and technical details. Patas splits the backend into Evans's four layers: the **User Interface / Presentation Layer** (FastAPI routers, backed by the Next.js UI), a thin **Application Layer** (use-case services managing transactions and events), a pure Python **Domain Layer** (entities, value objects, state machine, and compatibility rules with no FastAPI or SQLAlchemy imports), and an **Infrastructure Layer** (repositories and external gateways for PostgreSQL, R2, SMTP, and Ably).
 
 **Mapping to the implementation.**
 
 | Pattern role | Concrete implementation | Explanation |
 | --- | --- | --- |
-| User Interface (Presentation Layer) | [`routers/animals.py`](../patas-backend/src/patas_backend/routers/animals.py), [`routers/adoption.py`](../patas-backend/src/patas_backend/routers/adoption.py), [`routers/conversation.py`](../patas-backend/src/patas_backend/routers/conversation.py), [`auth/api.py`](../patas-backend/src/patas_backend/auth/api.py) | Exposes the HTTP API to the Next.js UI, validates Pydantic payloads, enforces JWT auth dependencies, and maps domain exceptions to HTTP status codes. |
+| User Interface (Presentation Layer) | [`routers/animals.py`](../patas-backend/src/patas_backend/routers/animals.py), [`routers/adoption.py`](../patas-backend/src/patas_backend/routers/adoption.py), [`routers/conversation.py`](../patas-backend/src/patas_backend/routers/conversation.py), [`routers/internal_emails.py`](../patas-backend/src/patas_backend/routers/internal_emails.py), [`auth/api.py`](../patas-backend/src/patas_backend/auth/api.py) | Exposes the HTTP API to the Next.js UI, validates Pydantic payloads, enforces JWT auth dependencies, and maps domain exceptions to HTTP status codes. |
 | Application Layer | [`AnimalService`](../patas-backend/src/patas_backend/services/animals.py), [`AdoptionService`](../patas-backend/src/patas_backend/services/adoption.py), [`ConversationService`](../patas-backend/src/patas_backend/services/conversation.py), [`EventDispatcher`](../patas-backend/src/patas_backend/services/events.py) | Coordinates use cases, database transactions (`session_factory.begin()`), row locking, and domain event dispatching without holding business rules. |
-| Domain Layer | [`Animal`](../patas-backend/src/patas_backend/models/animal/animal.py), [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py), [`ApplicationState`](../patas-backend/src/patas_backend/models/adoption/state.py), [`FitGraphStrategy`](../patas-backend/src/patas_backend/models/compatibility/fit_graph_strategy.py) | Pure Python entities, value objects, invariants, and state transitions with zero FastAPI or SQLAlchemy dependencies. |
-| Infrastructure Layer | [`AnimalRepository`](../patas-backend/src/patas_backend/models/animal/repository.py), [`AdoptionApplicationRepository`](../patas-backend/src/patas_backend/models/adoption/repository.py), [`R2FileStore`](../patas-backend/src/patas_backend/services/file_store.py), [`SmtpEmailSender`](../patas-backend/src/patas_backend/services/email.py), [`AblyPublisher`](../patas-backend/src/patas_backend/services/live.py) | Provides technical capabilities supporting the upper layers: PostgreSQL persistence via `AsyncSession`, R2 storage, SMTP email, and Ably pub/sub. |
+| Domain Layer | [`Animal`](../patas-backend/src/patas_backend/models/animal/animal.py), [`AdoptionApplication`](../patas-backend/src/patas_backend/models/adoption/application.py), [`ApplicationState`](../patas-backend/src/patas_backend/models/adoption/state.py), [`FitGraphStrategy`](../patas-backend/src/patas_backend/models/compatibility/fit_graph_strategy.py) | Pure Python entities, value objects, invariants, and state transitions inside `models/*` (excluding `repository.py`), with zero FastAPI or SQLAlchemy dependencies. |
+| Infrastructure Layer | [`AnimalRepository`](../patas-backend/src/patas_backend/models/animal/repository.py), [`AdoptionApplicationRepository`](../patas-backend/src/patas_backend/models/adoption/repository.py), [`PhotoStorage`](../patas-backend/src/patas_backend/services/storage.py), [`R2FileStore`](../patas-backend/src/patas_backend/services/file_store.py), [`SmtpEmailSender`](../patas-backend/src/patas_backend/services/email.py), [`AblyPublisher`](../patas-backend/src/patas_backend/services/live.py) | Provides technical capabilities supporting the upper layers: PostgreSQL persistence via `AsyncSession`, R2 storage, SMTP email, and Ably pub/sub. |
 
 **Illustration:**
 
@@ -409,7 +410,7 @@ Mixing FastAPI route handlers, transaction management, business rules, and SQL q
 
 #### Consequences and alternatives
 
-Isolating the Domain Layer keeps business rules unit-testable in memory without FastAPI or PostgreSQL, lets HTTP schemas and SQL queries evolve independently, and gives the team a clear structure for new features. The main drawbacks are extra data-passing boilerplate across layers (e.g., the long parameter forwarding noted in Section 6.4) and minor shortcuts at boundaries (routers calling `PhotoStorage` directly and Pydantic response models reading domain objects via `from_domain()`).
+Isolating the Domain Layer keeps business rules unit-testable in memory without FastAPI or PostgreSQL, lets HTTP schemas and SQL queries evolve independently, and gives the team a clear structure for new features. The main drawbacks are extra data-passing boilerplate across layers (e.g., the long parameter forwarding noted in Section 6.4) and minor boundary shortcuts where routers read domain objects via `from_domain()` or call infrastructure gateways directly (`PhotoStorage` for presigned uploads and `EmailSender` in `/internal/emails`).
 
 Two alternatives were considered:
 
@@ -561,16 +562,16 @@ Not implemented yet.
 
 **Location and evidence.**
 
-This is a **Long Function** smell in [`create_app()`](../patas-backend/src/patas_backend/main.py#L52-L128). In 77 lines, this single function performs six distinct setup responsibilities:
+This is a **Long Function** smell in [`create_app()`](../patas-backend/src/patas_backend/main.py#L54-L132). In 79 lines, this single function performs six distinct setup responsibilities:
 
-1. Creating the SQLAlchemy async engine and choosing `AblyPublisher` vs `NullPublisher` (lines 62-68).
-2. Defining an inline `lifespan()` async context manager that runs Alembic migrations on startup and shuts down `queue`, `live`, and `engine` on exit (lines 70-86).
-3. Instantiating `FastAPI` and populating `app.state` with settings, engine, session factory, email sender, email queue, and file store (lines 88-94).
-4. Creating `EventDispatcher` and registering five groups of domain event handlers in order (lines 97-108).
-5. Configuring `JwtVerifier` with `RemoteJwksKeyProvider` (lines 109-113).
-6. Mounting all 12 HTTP routers (lines 115-126).
+1. Creating the SQLAlchemy async engine and choosing `AblyPublisher` vs `NullPublisher` (lines 66-71).
+2. Defining an inline `lifespan()` async context manager that runs Alembic migrations on startup and shuts down `queue`, `live`, and `engine` on exit (lines 73-89).
+3. Instantiating `FastAPI` and populating `app.state` with settings, rate limiter (`RateLimiter`), engine, session factory, email sender, email queue, and file store (lines 91-98).
+4. Creating `EventDispatcher` and registering five groups of domain event handlers in order (lines 101-112).
+5. Configuring `JwtVerifier` with `RemoteJwksKeyProvider` (lines 113-117).
+6. Mounting all 12 HTTP routers (lines 119-130).
 
-As a concrete sign of tangled scope, the nested `lifespan()` function at line 84 closes over `queue`, even though `queue` is not assigned until line 93.
+As a concrete sign of tangled scope, the nested `lifespan()` function at line 87 closes over `queue`, even though `queue` is not assigned until line 97.
 
 **Design consequences.**
 
@@ -578,7 +579,7 @@ Mixing low-level infrastructure setup (Alembic config, DB engine, email queue, f
 
 **Possible refactoring.**
 
-Apply **Extract Function** to break `create_app()` into focused private helpers inside [`main.py`](../patas-backend/src/patas_backend/main.py#L52-L128):
+Apply **Extract Function** to break `create_app()` into focused private helpers inside [`main.py`](../patas-backend/src/patas_backend/main.py#L54-L132):
 
 1. Extract `_build_lifespan(settings, queue, live, engine)` so the lifecycle context manager receives its dependencies explicitly instead of capturing variables defined later.
 2. Extract `_build_dispatcher(session_factory, live, queue, settings)` to group the five event-handler registrations and keep their required ordering self-contained.
