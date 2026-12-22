@@ -11,7 +11,7 @@ export function HeaderNav() {
   const current = currentLink(usePathname(), ALL_LINKS);
 
   return (
-    <nav aria-label="Main navigation" className="hidden sm:flex sm:gap-6">
+    <nav aria-label="Main navigation" className="hidden gap-1 sm:flex">
       {PUBLIC_LINKS.map((link) => {
         const here = current?.href === link.href;
         return (
@@ -19,11 +19,7 @@ export function HeaderNav() {
             key={link.href}
             href={link.href}
             aria-current={here ? "page" : undefined}
-            className={`relative rounded text-sm transition after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 after:rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest ${
-              here
-                ? "font-semibold text-forest after:bg-forest"
-                : "font-medium text-muted after:bg-transparent hover:text-forest"
-            }`}
+            className="flex min-h-10 items-center rounded-lg px-3 font-bold transition-colors hover:bg-white/10 aria-[current=page]:bg-white aria-[current=page]:text-cobalt"
           >
             {link.label}
           </Link>
