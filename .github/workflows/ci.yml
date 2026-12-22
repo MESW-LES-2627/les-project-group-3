@@ -272,11 +272,14 @@ jobs:
           node-version: 20
 
       # Production dependencies only: the development ones never reach the deploy.
+      # CVE-2026-137940: Pillow 13.0.0 can crash in ImageMath, which Patas never calls.
+      # No fixed version exists yet. Remove the exception when one does (ADR 0021).
       - name: Backend Vulnerabilities (pip-audit)
         working-directory: ./patas-backend
         run: |
           uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt
-          uvx pip-audit==2.10.1 -r requirements.txt --disable-pip --no-deps
+          uvx pip-audit==2.10.1 -r requirements.txt --disable-pip --no-deps \
+            --ignore-vuln CVE-2026-137940
 
       - name: Frontend Vulnerabilities (pnpm audit)
         working-directory: ./patas-frontend
