@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   handoverConfirmation,
@@ -41,18 +42,17 @@ export function ConfirmHandoverButton({
   }
 
   return (
-    <div className="flex flex-col items-start gap-2">
-      {otherSideConfirmed && (
-        <p className="text-sm font-medium text-leaf">
-          The other side has confirmed the handover. Confirm to complete the
-          adoption.
-        </p>
-      )}
+    <div className="flex flex-col items-start gap-4 max-sm:items-center">
+      <p className="text-lg font-bold leading-snug">
+        {otherSideConfirmed
+          ? "The other side has confirmed the handover. Confirm to complete the adoption."
+          : "Nobody has confirmed the handover yet. The adoption is complete when you both do."}
+      </p>
       <button
         type="button"
         onClick={() => setOpen(true)}
         disabled={pending}
-        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-5 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60"
+        className={buttonClass()}
       >
         Confirm handover
       </button>

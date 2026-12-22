@@ -51,26 +51,26 @@ export function HandoverChecklist({
   const summary = `Handover checklist: ${checkedCount(checked)} of ${HANDOVER_ITEM_KEYS.length} done`;
   const body = (
     <>
-      <p className="mt-3 text-sm text-muted">
+      <p className="mt-2 text-[0.9375rem] leading-snug text-muted">
         {editable
           ? "You can confirm the handover without ticking everything."
           : "The adoption is complete: the checklist can no longer be changed."}
       </p>
-      <ul className="mt-3 grid gap-4 text-sm text-forest">
+      <ul className="mt-4 grid gap-5 text-[0.9375rem]">
         {HANDOVER_CHECKLIST.map((item) => (
           <li key={item.key}>
-            <label className="flex items-start gap-3 font-semibold">
+            <label className="flex cursor-pointer items-start gap-3 text-base font-bold leading-snug has-disabled:cursor-default">
               <input
                 type="checkbox"
                 checked={checked.includes(item.key)}
                 disabled={!editable || (pending && pendingKey === item.key)}
                 onChange={(event) => toggle(item.key, event.target.checked)}
-                className="mt-1 size-4 accent-forest"
+                className="mt-0.5 size-5 shrink-0"
               />
               {item.title}
             </label>
-            <div className="mt-1 grid gap-1 pl-7 text-muted">
-              <p className="text-xs font-semibold uppercase tracking-wide">
+            <div className="mt-1 grid gap-1 pl-8 leading-snug text-muted">
+              <p className="font-bold text-cobalt">
                 {BASIS_LABEL[item.basis]}
               </p>
               {item.rule ? <p>{item.rule}</p> : null}
@@ -84,25 +84,25 @@ export function HandoverChecklist({
         ))}
       </ul>
       {error ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+        <p role="alert" className="mt-3 font-bold text-danger">
           {error}
         </p>
       ) : null}
-      <p className="mt-4 text-xs text-muted">{HANDOVER_DISCLAIMER}</p>
+      <p className="mt-5 text-sm leading-snug text-muted">{HANDOVER_DISCLAIMER}</p>
     </>
   );
 
   if (!collapsible) {
     return (
       <div>
-        <p className="text-sm font-semibold text-forest">{summary}</p>
+        <p className="font-bold leading-snug">{summary}</p>
         {body}
       </div>
     );
   }
   return (
-    <details open className="rounded-xl bg-leaf/5 p-4">
-      <summary className="cursor-pointer text-sm font-semibold text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+    <details open className="rounded-xl bg-sky p-4">
+      <summary className="cursor-pointer font-bold">
         {summary}
       </summary>
       {body}
