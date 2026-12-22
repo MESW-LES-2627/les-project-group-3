@@ -1,0 +1,58 @@
+# Design: the enamel house plate
+
+Portuguese houses carry blue and white enamel plates: the number, the name, "Cuidado com o
+cão". Patas gives an animal an address, so every animal's name is on one of these plates.
+The reasons are in [ADR 0053](../docs/architecture/adr/0053-visual-identity.md).
+
+Tokens and shared classes live in `src/app/globals.css`. Use them, not raw hex values.
+
+## Colour
+
+| Token | Use |
+|---|---|
+| `cobalt`, `cobalt-deep` | Enamel: header, page bands, plates, primary buttons, what is selected |
+| `porcelain` | The page |
+| `surface` | Cards and fields |
+| `sky` | Quiet panels, hover, the other person's messages |
+| `ink`, `muted` | Text |
+| `collar` | The one action on cobalt, requests to adopt, open or reserved |
+| `tongue` | Unread counts and drawings |
+| `ok`, `warn`, `danger` | State only, always with an icon or words |
+
+## Type
+
+Sofia Sans for text; Sofia Sans Extra Condensed (`font-sign`) for names and headings, set
+tight. Sentence case everywhere: no all-caps labels and no small label above a heading.
+
+## Signature: the plate and its screws
+
+`NamePlate` scales with its font size. Both screws in means settled. During a handover the
+left screw is the owner's confirmation and the right one the adopter's; the plate hangs
+crooked until both are in. The words beside it always say the same thing.
+
+This is the only thing that moves for show. Other motion answers what a person did, and
+all of it respects `prefers-reduced-motion`.
+
+## Building blocks
+
+| Need | Use |
+|---|---|
+| Anything pressable | `buttonClass(variant, size)` |
+| Page opening | `PageBand`, then `PageBody` |
+| Tabs that are pages | `LinkTabs` |
+| A message with a tone | `Notice` |
+| Nothing to show | `EmptyState`, with the next step |
+| Waiting | `Loading` |
+| A status | `AnimalStatusTag`, `RequestStatusTag` |
+| An animal's picture | `AnimalPhoto`; pass `species` so a drawing can stand in |
+| Text fields and selects | the `field` class |
+
+## Drawings
+
+`components/brand/animals.tsx` has a dog, a cat and a rabbit that look over an edge, so they
+always sit on the bottom of their box. The cat is navy: keep it off cobalt.
+
+## Floor
+
+Body text at 4.5:1 or more, one visible focus ring (yellow on cobalt, cobalt elsewhere),
+targets of at least 40 px, and no sideways scroll at 390 px.
