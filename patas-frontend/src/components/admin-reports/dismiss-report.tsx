@@ -7,6 +7,7 @@ import {
   dismissAdminMessageReportAction,
   dismissAdminRequestReportAction,
 } from "@/app/admin/reports/actions";
+import { buttonClass } from "@/components/ui/button-class";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { dismissReportConfirmation } from "@/lib/confirmation";
 
@@ -49,7 +50,7 @@ export function DismissReport({
         type="button"
         onClick={() => setOpen(true)}
         disabled={pending}
-        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-surface px-5 text-sm font-semibold text-muted transition hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60"
+        className={buttonClass("secondary")}
       >
         Dismiss report
       </button>

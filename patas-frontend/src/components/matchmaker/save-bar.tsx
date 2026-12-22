@@ -1,4 +1,5 @@
 import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
+import { buttonClass } from "@/components/ui/button-class";
 
 // `announce` is true only for the result of an action (saved, deleted, failed):
 // those are read out by screen readers; the running count and status are not.
@@ -30,17 +31,17 @@ export function SaveBar({
   const failed = message.tone === "error";
 
   return (
-    <div className="sticky bottom-0 z-10 border-t border-line bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:col-span-2">
+    <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-porcelain px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 sm:mx-0 sm:px-0 lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className={`flex min-w-0 items-center text-sm font-medium ${
-            failed ? "text-red-700" : "text-forest"
+          className={`flex min-w-0 items-center font-bold leading-snug ${
+            failed ? "text-danger" : "text-ink"
           }`}
         >
           {Icon && (
             <Icon
               aria-hidden="true"
-              className={`mr-2 size-4 shrink-0 ${failed ? "" : "text-leaf"}`}
+              className={`mr-2 size-5 shrink-0 ${failed ? "" : "text-ok"}`}
             />
           )}
           <p>{message.announce ? null : message.text}</p>
@@ -52,7 +53,7 @@ export function SaveBar({
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60"
+          className={buttonClass()}
         >
           {pending && (
             <LoaderCircle

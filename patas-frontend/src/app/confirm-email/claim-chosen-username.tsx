@@ -26,7 +26,7 @@ export function ClaimChosenUsername({ username, action }: Props) {
   }, [action]);
 
   if (!result) {
-    return <p className="text-sm text-neutral-700">Saving your username @{username}…</p>;
+    return <p className="text-muted">Saving your username @{username}…</p>;
   }
   return <ChosenUsernameNotice result={result} />;
 }

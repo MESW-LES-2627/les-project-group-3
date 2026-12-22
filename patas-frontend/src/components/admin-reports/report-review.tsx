@@ -12,10 +12,21 @@ import type {
   AdminRequestReport,
   AdminUserReportCounts,
 } from "@/lib/reports-api";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LinkTabs } from "@/components/ui/link-tabs";
+import { Loading } from "@/components/ui/loading";
+import { Notice } from "@/components/ui/notice";
 import { DismissReport } from "@/components/admin-reports/dismiss-report";
 import { RemoveListing } from "@/components/admin-reports/remove-listing";
 import { RemoveRequest } from "@/components/admin-reports/remove-request";
 import { SuspendUser } from "@/components/admin-reports/suspend-user";
+
+// The same fixed locale and Portuguese time as the notifications page.
+const WHEN = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Europe/Lisbon",
+});
 
 export type AdminReportsTab = "listings" | "requests" | "messages";
 
@@ -28,9 +39,7 @@ const TABS: { id: AdminReportsTab; label: string }[] = [
 export function ReportsLoading({ tab }: { tab: AdminReportsTab }) {
   const label = tab === "messages" ? "messages" : tab;
   return (
-    <p role="status" className="text-sm text-muted">
-      Loading {label} reports...
-    </p>
+    <Loading>{`Loading ${label} reports...`}</Loading>
   );
 }
 
@@ -59,34 +68,23 @@ export function ReportReview({
 }) {
   return (
     <>
-      <nav
-        aria-label="Report categories"
-        className="mb-8 grid grid-cols-3 gap-1 border-b border-line"
-      >
-        {TABS.map((item) => (
-          <Link
-            key={item.id}
-            href={`/admin/reports?tab=${item.id}`}
-            aria-current={tab === item.id ? "page" : undefined}
-            className={`-mb-px flex min-h-11 items-center justify-center border-b-2 px-2 text-center text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
-              tab === item.id
-                ? "border-forest text-forest"
-                : "border-transparent text-muted hover:text-forest"
-            }`}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
+      <LinkTabs
+        label="Report categories"
+        tabs={TABS.map((item) => ({
+          href: `/admin/reports?tab=${item.id}`,
+          label: item.label,
+          current: tab === item.id,
+        }))}
+      />
 
       {unauthorized ? (
-        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+        <Notice tone="danger" role="alert">
           You are not authorized to review reports.
-        </p>
+        </Notice>
       ) : error ? (
-        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+        <Notice tone="danger" role="alert">
           {error}
-        </p>
+        </Notice>
       ) : tab === "listings" ? (
         <ListingsPanel
           reports={listings}
@@ -120,7 +118,7 @@ function ListingsPanel({
   reportedUserCounts?: AdminUserReportCounts;
 }) {
   if (reports.length === 0) {
-    return <EmptyState label="listing" />;
+    return <EmptyQueue label="listing" />;
   }
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
@@ -152,7 +150,7 @@ function RequestsPanel({
   reportedUserCounts?: AdminUserReportCounts;
 }) {
   if (reports.length === 0) {
-    return <EmptyState label="request" />;
+    return <EmptyQueue label="request" />;
   }
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
@@ -184,7 +182,7 @@ function MessagesPanel({
   reportedUserCounts?: AdminUserReportCounts;
 }) {
   if (reports.length === 0) {
-    return <EmptyState label="message" />;
+    return <EmptyQueue label="message" />;
   }
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
@@ -226,16 +224,16 @@ function ReportList({
   ) => string;
 }) {
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    <ul className="h-fit divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-card">
       {reports.map((report) => (
         <li key={report.id}>
           <Link
             href={`/admin/reports?tab=${tab}&report=${encodeURIComponent(report.id)}`}
             aria-current={selectedId === report.id ? "true" : undefined}
-            className="block p-4 transition hover:bg-leaf/5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-forest"
+            className="group block p-4 transition-colors hover:bg-sky focus-visible:-outline-offset-4 aria-[current=true]:bg-cobalt aria-[current=true]:text-white"
           >
-            <p className="font-semibold text-forest">{report.reason}</p>
-            <p className="mt-1 text-sm text-muted">
+            <p className="text-lg font-bold leading-tight">{report.reason}</p>
+            <p className="mt-1 text-muted group-aria-[current=true]:text-white">
               {tab === "listings"
                 ? "Listing"
                 : tab === "requests"
@@ -243,14 +241,14 @@ function ReportList({
                   : "Conversation"}
               : {targetName(report)}
             </p>
-            <p className="mt-1 text-sm text-muted">
+            <p className="mt-1 text-muted group-aria-[current=true]:text-white">
               {report.reporter.display_name} (@{report.reporter.username})
             </p>
             <time
-              className="mt-2 block text-xs text-muted"
+              className="mt-2 block text-sm text-muted group-aria-[current=true]:text-white/85"
               dateTime={report.created_at}
             >
-              {report.created_at}
+              {WHEN.format(new Date(report.created_at))}
             </time>
           </Link>
         </li>
@@ -267,14 +265,14 @@ function MessageDetail({
   reportedUserCounts?: AdminUserReportCounts;
 }) {
   return (
-    <article className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+    <article className="min-w-0 rounded-2xl bg-surface p-5 shadow-card sm:p-7">
       <ReportMetadata
         report={report}
         reportedUser={report.reported_user}
         reportedUserCounts={reportedUserCounts}
       />
       <section className="mt-6 border-t border-line pt-5">
-        <h3 className="text-lg font-semibold text-forest">{report.animal_name}</h3>
+        <h3 className="font-sign text-3xl font-extrabold leading-none">{report.animal_name}</h3>
         {report.messages.length === 0 ? (
           <p className="mt-4 text-sm text-muted">
             No messages in this conversation.
@@ -284,7 +282,7 @@ function MessageDetail({
             {report.messages.map((message) => (
               <li
                 key={message.id}
-                className="rounded-lg border border-line bg-background p-4"
+                className="rounded-xl bg-porcelain p-4"
               >
                 <MessageContent message={message} animalName={report.animal_name} />
               </li>
@@ -317,18 +315,18 @@ function MessageContent({
 }) {
   return (
     <>
-      <p className="text-sm text-ink">
-        <span className="font-semibold">From:</span>{" "}
+      <p className="text-ink">
+        <span className="font-bold">From:</span>{" "}
         {message.sender.display_name} (@{message.sender.username})
       </p>
       <time
-        className="mt-1 block text-xs text-muted"
+        className="mt-1 block text-sm text-muted"
         dateTime={message.sent_at}
       >
-        {message.sent_at}
+        {WHEN.format(new Date(message.sent_at))}
       </time>
       {message.kind === "text" ? (
-        <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-ink">
+        <p className="mt-3 whitespace-pre-wrap leading-6">
           {message.body}
         </p>
       ) : (
@@ -353,23 +351,23 @@ function AttachmentContent({
   const kindLabel = message.kind === "photo" ? "Photo" : "Document";
   return (
     <div className="mt-3">
-      <p className="text-sm text-ink">
-        <span className="font-semibold">Kind:</span> {kindLabel}
+      <p className="text-ink">
+        <span className="font-bold">Kind:</span> {kindLabel}
       </p>
       {message.file_name && (
-        <p className="mt-1 text-sm text-ink">
-          <span className="font-semibold">File name:</span> {message.file_name}
+        <p className="mt-1 text-ink">
+          <span className="font-bold">File name:</span> {message.file_name}
         </p>
       )}
       {message.file_size !== null && (
-        <p className="mt-1 text-sm text-ink">
-          <span className="font-semibold">File size:</span> {message.file_size}{" "}
+        <p className="mt-1 text-ink">
+          <span className="font-bold">File size:</span> {message.file_size}{" "}
           bytes
         </p>
       )}
       {message.content_type && (
-        <p className="mt-1 text-sm text-ink">
-          <span className="font-semibold">File type:</span>{" "}
+        <p className="mt-1 text-ink">
+          <span className="font-bold">File type:</span>{" "}
           {message.content_type}
         </p>
       )}
@@ -378,18 +376,18 @@ function AttachmentContent({
           data={url}
           type={message.content_type ?? undefined}
           aria-label={`${animalName} conversation photo`}
-          className="mt-3 aspect-[4/3] w-full max-w-xl rounded-lg bg-leaf/5 object-contain"
+          className="mt-3 aspect-[4/3] w-full max-w-xl rounded-lg bg-sky object-contain"
         >
           <p role="status" className="p-3 text-sm text-muted">
             Photo preview unavailable.{" "}
-            <a className="font-semibold text-forest underline" href={url}>
+            <a className="link" href={url}>
               Open photo
             </a>
           </p>
         </object>
       ) : (
         <a
-          className="mt-3 inline-flex font-semibold text-forest underline"
+          className="mt-3 inline-flex link"
           href={url}
           download={message.file_name ?? undefined}
         >
@@ -408,19 +406,19 @@ function ListingDetail({
   reportedUserCounts?: AdminUserReportCounts;
 }) {
   return (
-    <article className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+    <article className="min-w-0 rounded-2xl bg-surface p-5 shadow-card sm:p-7">
       <ReportMetadata
         report={report}
         reportedUser={report.reported_user}
         reportedUserCounts={reportedUserCounts}
       />
       <section className="mt-6 border-t border-line pt-5">
-        <h3 className="text-lg font-semibold text-forest">{report.animal_name}</h3>
+        <h3 className="font-sign text-3xl font-extrabold leading-none">{report.animal_name}</h3>
         <OptionalText label="Special care notes" value={report.special_care_notes} />
         <OptionalText label="Other details" value={report.other_details} />
         {report.photo_urls.length > 0 && (
           <div className="mt-5">
-            <h4 className="mb-3 text-sm font-semibold text-forest">Photos</h4>
+            <h4 className="mb-3 font-bold">Photos</h4>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {report.photo_urls.map((url, index) => (
                 <li key={`${url}-${index}`}>
@@ -458,18 +456,18 @@ function RequestDetail({
   reportedUserCounts?: AdminUserReportCounts;
 }) {
   return (
-    <article className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+    <article className="min-w-0 rounded-2xl bg-surface p-5 shadow-card sm:p-7">
       <ReportMetadata
         report={report}
         reportedUser={report.reported_user}
         reportedUserCounts={reportedUserCounts}
       />
       <section className="mt-6 border-t border-line pt-5">
-        <h3 className="text-lg font-semibold text-forest">{report.animal_name}</h3>
+        <h3 className="font-sign text-3xl font-extrabold leading-none">{report.animal_name}</h3>
         <OptionalText label="Applicant note" value={report.applicant_note} />
         <OptionalText label="Owner note" value={report.owner_note} />
-        <p className="mt-4 text-sm text-ink">
-          <span className="font-semibold">Request status:</span>{" "}
+        <p className="mt-4 text-ink">
+          <span className="font-bold">Request status:</span>{" "}
           {report.application_status}
         </p>
       </section>
@@ -500,19 +498,19 @@ function ReportMetadata({
 }) {
   return (
     <header>
-      <h2 className="text-xl font-semibold text-forest">{report.reason}</h2>
-      <p className="mt-3 text-sm text-ink">
-        <span className="font-semibold">Reported user:</span>{" "}
+      <h2 className="font-sign text-4xl font-extrabold leading-none">{report.reason}</h2>
+      <p className="mt-3 text-ink">
+        <span className="font-bold">Reported user:</span>{" "}
         {reportedUser.display_name}
         {reportedUser.username ? ` (@${reportedUser.username})` : ""}
       </p>
       {reportedUserCounts && (
         <section
           aria-label="Reported user moderation history"
-          className="mt-3 rounded-lg border border-line bg-background p-3 text-sm text-ink"
+          className="mt-3 rounded-xl bg-sky p-4"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-semibold text-forest">
+            <p className="font-bold text-ink">
               Reports against this user across the platform
             </p>
             <span className="group relative inline-flex items-center">
@@ -520,14 +518,14 @@ function ReportMetadata({
                 type="button"
                 aria-label="What do Resolved and Dismissed mean?"
                 aria-describedby={`report-status-tooltip-${report.id}`}
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-line bg-surface text-xs font-semibold text-muted transition hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="inline-flex size-7 items-center justify-center rounded-full border border-line bg-surface text-sm font-bold text-muted transition hover:border-cobalt hover:text-ink"
               >
                 ?
               </button>
               <span
                 id={`report-status-tooltip-${report.id}`}
                 role="tooltip"
-                className="pointer-events-none invisible absolute bottom-full left-1/2 z-10 mb-2 w-72 -translate-x-1/2 rounded-lg border border-line bg-forest px-3 py-2 text-xs font-normal leading-5 text-white opacity-0 shadow-md transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+                className="pointer-events-none invisible absolute bottom-full left-1/2 z-10 mb-2 w-72 -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-sm font-normal leading-5 text-white opacity-0 shadow-md transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
               >
                 <strong>Resolved:</strong> wrongdoing was confirmed and a
                 moderation action was taken (removing a listing or request, or
@@ -540,34 +538,34 @@ function ReportMetadata({
           </div>
           <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
             <div>
-              <dt className="inline font-semibold">Total:</dt>{" "}
+              <dt className="inline font-bold">Total:</dt>{" "}
               <dd className="inline">{reportedUserCounts.total}</dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Pending:</dt>{" "}
+              <dt className="inline font-bold">Pending:</dt>{" "}
               <dd className="inline">{reportedUserCounts.pending}</dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Resolved:</dt>{" "}
+              <dt className="inline font-bold">Resolved:</dt>{" "}
               <dd className="inline">{reportedUserCounts.resolved}</dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Dismissed:</dt>{" "}
+              <dt className="inline font-bold">Dismissed:</dt>{" "}
               <dd className="inline">{reportedUserCounts.dismissed}</dd>
             </div>
           </dl>
-          <p className="mt-2 text-xs text-muted">
+          <p className="mt-2 text-sm text-muted">
             Resolved means moderation action was taken; dismissed means no wrongdoing was found.
           </p>
         </section>
       )}
-      <p className="mt-3 text-sm text-ink">
-        <span className="font-semibold">Reported by:</span>{" "}
+      <p className="mt-3 text-ink">
+        <span className="font-bold">Reported by:</span>{" "}
         {report.reporter.display_name} (@{report.reporter.username})
       </p>
-      <p className="mt-2 text-sm text-ink">
-        <span className="font-semibold">Submitted:</span>{" "}
-        <time dateTime={report.created_at}>{report.created_at}</time>
+      <p className="mt-2 text-ink">
+        <span className="font-bold">Submitted:</span>{" "}
+        <time dateTime={report.created_at}>{WHEN.format(new Date(report.created_at))}</time>
       </p>
     </header>
   );
@@ -578,23 +576,20 @@ function OptionalText({ label, value }: { label: string; value: string | null })
     return null;
   }
   return (
-    <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-ink">
-      <span className="font-semibold">{label}:</span> {value}
+    <p className="mt-4 whitespace-pre-wrap leading-6">
+      <span className="font-bold">{label}:</span> {value}
     </p>
   );
 }
 
-function EmptyState({ label }: { label: "listing" | "request" | "message" }) {
-  return (
-    <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-sm text-muted">
-      No pending {label} reports.
-    </p>
-  );
+// A queue with nothing in it is good news.
+function EmptyQueue({ label }: { label: "listing" | "request" | "message" }) {
+  return <EmptyState title={`No pending ${label} reports.`} species="rabbit" />;
 }
 
 function SelectionPrompt() {
   return (
-    <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-sm text-muted">
+    <p className="h-fit rounded-2xl bg-sky p-6 text-muted">
       Select a report to review its details.
     </p>
   );

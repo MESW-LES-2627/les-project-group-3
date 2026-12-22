@@ -20,9 +20,20 @@ type OptionCardGroupProps<T extends string> = {
   optional?: boolean;
 };
 
+// Answers of a word or two sit side by side even on a phone; the ones with an
+// explanation need the whole width there.
+function columns(options: readonly { description?: string }[]): string {
+  const short = options.every((option) => !option.description);
+  if (options.length === 4) {
+    return `${short ? "grid-cols-2" : ""} sm:grid-cols-2 xl:grid-cols-4`;
+  }
+  return `${short ? "grid-cols-3" : ""} sm:grid-cols-3`;
+}
+
 // One question, answered by picking a card. Native radio inputs sit under the cards
 // (visually hidden, still focusable), so the arrow keys, Space and screen readers
-// work without any custom keyboard code.
+// work without any custom keyboard code. The picked card turns to enamel and gets a
+// check, so it never rests on colour alone.
 export function OptionCardGroup<T extends string>({
   name,
   legend,
@@ -48,68 +59,69 @@ export function OptionCardGroup<T extends string>({
     <fieldset
       ref={fieldset}
       aria-describedby={error ? errorId : undefined}
-      className="min-w-0"
+      className="relative min-w-0"
     >
-      <legend className="mb-3 text-base font-semibold text-forest">
+      <legend
+        className={`mb-3 text-lg font-bold leading-tight ${onClear ? "pr-16" : ""}`}
+      >
         {legend}
       </legend>
       {onClear && (
-        // Hidden rather than removed, so the cards don't shift.
+        // Beside the question, out of the flow, so the cards never shift.
         <button
           type="button"
           onClick={clear}
           disabled={value === null}
           aria-label={`Clear ${legend.toLowerCase()}`}
-          className={`-mt-2 mb-3 text-sm font-medium text-leaf underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+          className={`absolute right-0 top-0 rounded font-bold leading-tight text-cobalt underline-offset-4 hover:underline ${
             value === null ? "invisible" : ""
           }`}
         >
           Clear
         </button>
       )}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div
+        className={`grid gap-2 sm:gap-3 ${columns(options)}`}
+      >
         {options.map((option) => {
           // Annotated: TypeScript cannot use a lookup by a generic key as a component.
           const Icon: LucideIcon | undefined = icons?.[option.value];
+          const picked = value === option.value;
           return (
             <label key={option.value} className="relative flex cursor-pointer">
               <input
                 type="radio"
                 name={name}
                 value={option.value}
-                checked={value === option.value}
+                checked={picked}
                 onChange={() => onChange(option.value)}
                 required={!optional}
                 className="peer sr-only"
               />
               <span
-                className={`flex w-full flex-col gap-2 rounded-2xl border bg-surface p-4 pr-12 shadow-sm transition-[background-color,border-color,box-shadow] duration-150 ease-out-expo motion-reduce:transition-none peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest peer-checked:border-leaf peer-checked:bg-leaf-tint peer-checked:shadow-md peer-checked:ring-1 peer-checked:ring-leaf peer-not-checked:hover:border-leaf ${
-                  invalid ? "border-red-700" : "border-muted/75"
+                className={`flex w-full flex-col gap-1.5 rounded-xl border-[1.5px] px-3 py-4 transition-colors sm:px-4 duration-150 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt motion-reduce:transition-none ${
+                  picked
+                    ? "enamel-choice border-cobalt"
+                    : `bg-surface hover:border-cobalt ${invalid ? "border-danger" : "border-field"}`
                 }`}
               >
                 {Icon && (
-                  <span className="grid size-10 place-items-center rounded-xl bg-leaf/10 text-leaf">
-                    <Icon
-                      aria-hidden="true"
-                      className="size-5"
-                      strokeWidth={1.75}
-                    />
-                  </span>
+                  <Icon
+                    aria-hidden="true"
+                    className={`mb-1 size-7 ${picked ? "text-collar" : "text-cobalt"}`}
+                  />
                 )}
-                <span className="font-semibold text-forest">
+                <span className="flex items-start justify-between gap-1.5 font-bold leading-tight">
                   {option.label}
+                  {picked ? (
+                    <Check aria-hidden="true" className="size-4 shrink-0" />
+                  ) : null}
                 </span>
                 {option.description && (
-                  <span className="text-sm leading-5 text-muted">
+                  <span className={`text-[0.9375rem] leading-snug ${picked ? "text-white" : "text-muted"}`}>
                     {option.description}
                   </span>
                 )}
-              </span>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-3 grid size-6 scale-75 place-items-center rounded-full bg-leaf text-white opacity-0 transition duration-150 ease-out-expo peer-checked:scale-100 peer-checked:opacity-100 motion-reduce:transition-none"
-              >
-                <Check className="size-3.5" strokeWidth={3} />
               </span>
             </label>
           );

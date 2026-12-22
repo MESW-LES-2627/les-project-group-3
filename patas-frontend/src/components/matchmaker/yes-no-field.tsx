@@ -41,19 +41,19 @@ export function YesNoField({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <span
           aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-xl bg-leaf/10 text-leaf"
+          className="shrink-0 text-cobalt"
         >
-          <Icon className="size-5" strokeWidth={1.75} />
+          <Icon className="size-7" />
         </span>
         <span
           aria-hidden="true"
-          className="min-w-0 flex-1 basis-48 text-base font-medium text-forest"
+          className="min-w-0 flex-1 basis-48 text-lg font-bold leading-tight"
         >
           {question}
         </span>
         <div
-          className={`inline-flex rounded-xl border bg-surface p-1 shadow-sm ${
-            invalid ? "border-red-700" : "border-muted/75"
+          className={`inline-flex gap-1 rounded-xl border-[1.5px] bg-surface p-1 ${
+            invalid ? "border-danger" : "border-field"
           }`}
         >
           {CHOICES.map((choice) => (
@@ -67,7 +67,7 @@ export function YesNoField({
                 required
                 className="peer sr-only"
               />
-              <span className="grid min-h-10 min-w-16 place-items-center rounded-lg px-4 text-sm font-semibold text-forest transition-[background-color,color] duration-150 ease-out-expo peer-checked:bg-forest peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest peer-not-checked:hover:bg-leaf/10 motion-reduce:transition-none">
+              <span className="grid min-h-10 min-w-16 place-items-center rounded-lg px-4 font-bold transition-colors duration-150 peer-checked:bg-cobalt peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt peer-not-checked:hover:bg-sky motion-reduce:transition-none">
                 {choice.label}
               </span>
             </label>

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { FieldError } from "@/components/matchmaker/field-error";
+import { buttonClass } from "@/components/ui/button-class";
 import {
   REPORT_MESSAGES,
   reportReasonIsValid,
@@ -10,14 +11,8 @@ import {
   type ReportTarget,
 } from "@/lib/reporting";
 
-const BUTTON =
-  "inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
-const CANCEL =
-  `${BUTTON} border border-line bg-surface text-muted hover:border-forest hover:text-forest`;
-const SUBMIT =
-  `${BUTTON} bg-red-700 text-white hover:bg-red-800 focus-visible:outline-red-800`;
-const TEXTAREA =
-  "w-full rounded-xl border border-muted/75 bg-surface px-3 py-2.5 text-sm text-forest outline-none transition focus-visible:border-red-700 focus-visible:ring-2 focus-visible:ring-red-700/20";
+const CANCEL = buttonClass("secondary");
+const SUBMIT = buttonClass("danger");
 
 const TARGET_LABELS = {
   animal: "animal listing",
@@ -101,18 +96,18 @@ export function ReportModal({
           cancel();
         }
       }}
-      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-2xl border border-line bg-surface p-6 text-left shadow-lg backdrop:bg-forest/40"
+      className="dialog w-[min(30rem,calc(100%-2rem))]"
     >
-      <h2 id={`${id}-title`} className="text-lg font-semibold text-forest">
+      <h2 id={`${id}-title`} className="font-sign text-3xl font-extrabold leading-none">
         Report this {label}
       </h2>
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-3 text-muted">
         Describe why this {label} should be reviewed.
       </p>
       <form className="mt-5" onSubmit={submit} noValidate aria-busy={pending}>
         <label
           htmlFor={`${id}-reason`}
-          className="block text-sm font-medium text-forest"
+          className="block font-bold"
         >
           Reason
         </label>
@@ -128,7 +123,7 @@ export function ReportModal({
           }}
           aria-invalid={error !== null}
           aria-describedby={error ? errorId : undefined}
-          className={`mt-2 ${TEXTAREA}`}
+          className="field mt-2"
         />
         {error ? (
           <div role="alert">

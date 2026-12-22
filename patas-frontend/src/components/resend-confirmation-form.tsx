@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
+import { Notice } from "@/components/ui/notice";
 import { authClient } from "@/lib/auth-client";
 import {
   CONFIRM_EMAIL_PATH,
@@ -42,34 +44,31 @@ export function ResendConfirmationForm({ email }: Props) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
       {!email && (
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1.5 font-bold">
           Email
           <input
             name="email"
             type="email"
             required
             autoComplete="email"
-            className="rounded border border-neutral-400 px-3 py-2"
+            className="field"
           />
         </label>
       )}
       {sent && (
-        <p
-          role="status"
-          className="rounded border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-800"
-        >
+        <Notice tone="ok" role="status">
           {RESEND_CONFIRMATION}
-        </p>
+        </Notice>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <Notice tone="danger" role="alert">
           {error}
-        </p>
+        </Notice>
       )}
       <button
         type="submit"
         disabled={pending}
-        className="rounded border border-neutral-900 px-3 py-2 text-sm disabled:opacity-50"
+        className={buttonClass("secondary")}
       >
         {pending ? "Sending link…" : "Send me a new link"}
       </button>

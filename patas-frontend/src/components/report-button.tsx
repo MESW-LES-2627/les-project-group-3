@@ -3,6 +3,7 @@
 import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import { ReportModal } from "@/components/report-modal";
 import type { ReportAction, ReportTarget } from "@/lib/reporting";
 
@@ -26,7 +27,7 @@ export function ReportButton({
         type="button"
         onClick={() => setOpen(true)}
         disabled={submitted}
-        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 transition hover:border-red-500 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60"
+        className={buttonClass("quietDanger", "sm")}
       >
         <TriangleAlert aria-hidden="true" className="size-4" />
         {submitted ? "Report submitted" : "Report"}

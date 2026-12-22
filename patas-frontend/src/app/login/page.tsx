@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AuthPage } from "@/components/auth-page";
+import { Loading } from "@/components/ui/loading";
 import { RedirectIfAuthenticated } from "@/components/redirect-if-authenticated";
+import { Notice } from "@/components/ui/notice";
 import { LoginForm } from "./login-form";
 
 type LoginSearchParams = Promise<{ reset?: string | string[] }>;
@@ -16,12 +19,9 @@ async function ResetBanner({
     return null;
   }
   return (
-    <p
-      role="status"
-      className="rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
-    >
+    <Notice tone="ok" role="status">
       Your password has been reset. Log in with your new password.
-    </p>
+    </Notice>
   );
 }
 
@@ -31,32 +31,31 @@ export default function LoginPage({
   searchParams: LoginSearchParams;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-16">
-      <Suspense fallback={<p>Loading…</p>}>
+    <AuthPage title="Log in" species="dog">
+      <Suspense fallback={<Loading>Loading…</Loading>}>
         <RedirectIfAuthenticated>
-          <h1 className="text-2xl font-semibold">Log in</h1>
           <ResetBanner searchParams={searchParams} />
           <LoginForm />
-          <div className="flex flex-col gap-2 text-sm">
+          <div className="flex flex-col gap-2">
             <p>
-              <Link href="/forgot-password" className="underline">
+              <Link href="/forgot-password" className="link">
                 Forgot your password?
               </Link>
             </p>
             <p>
-              <Link href="/confirm-email" className="underline">
+              <Link href="/confirm-email" className="link">
                 Need a new link to confirm your email?
               </Link>
             </p>
             <p>
               New here?{" "}
-              <Link href="/register" className="underline">
+              <Link href="/register" className="link">
                 Create an account
               </Link>
             </p>
           </div>
         </RedirectIfAuthenticated>
       </Suspense>
-    </main>
+    </AuthPage>
   );
 }

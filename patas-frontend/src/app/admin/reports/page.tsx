@@ -8,6 +8,7 @@ import {
   ReportsLoading,
   type AdminReportsTab,
 } from "@/components/admin-reports/report-review";
+import { PageBand, PageBody } from "@/components/ui/page-band";
 import { auth } from "@/lib/auth";
 import { loadAdminReports } from "@/lib/admin-reports";
 
@@ -96,18 +97,15 @@ export default function AdminReportsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
-      <header className="mb-10 max-w-2xl">
-        <h1 className="text-3xl font-semibold text-forest sm:text-4xl">
-          Pending reports
-        </h1>
-        <p className="mt-3 text-base leading-7 text-muted">
-          Review reports submitted by the Patas community.
-        </p>
-      </header>
-      <Suspense fallback={<ReportsLoading tab="listings" />}>
-        <AdminReportsPageContent searchParams={searchParams} />
-      </Suspense>
+    <main className="flex flex-1 flex-col">
+      <PageBand title="Pending reports">
+        <p>Review reports submitted by the Patas community.</p>
+      </PageBand>
+      <PageBody>
+        <Suspense fallback={<ReportsLoading tab="listings" />}>
+          <AdminReportsPageContent searchParams={searchParams} />
+        </Suspense>
+      </PageBody>
     </main>
   );
 }
