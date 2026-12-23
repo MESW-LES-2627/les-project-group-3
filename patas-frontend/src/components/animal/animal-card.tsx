@@ -20,7 +20,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 export function AnimalCard({ animal }: { animal: CatalogAnimal }) {
   const waiting = animal.adoption_status === "available";
   return (
-    <li className="plate-host relative flex flex-col overflow-hidden rounded-2xl bg-surface shadow-card has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-cobalt">
+    <li className="plate-host relative flex flex-col overflow-hidden rounded-2xl bg-surface shadow-card has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-petrol">
       <div className="relative">
         <AnimalPhoto
           url={animal.photo_url}
@@ -35,7 +35,7 @@ export function AnimalCard({ animal }: { animal: CatalogAnimal }) {
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col px-4 pb-4">
+      <div className="flex flex-1 flex-col px-card pb-card">
         <h3 className="-mt-5 mb-3 max-w-full">
           <Link
             href={`/animals/${animal.id}`}

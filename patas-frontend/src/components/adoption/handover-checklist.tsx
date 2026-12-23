@@ -70,7 +70,7 @@ export function HandoverChecklist({
               {item.title}
             </label>
             <div className="mt-1 grid gap-1 pl-8 leading-snug text-muted">
-              <p className="font-bold text-cobalt">
+              <p className="font-bold text-petrol">
                 {BASIS_LABEL[item.basis]}
               </p>
               {item.rule ? <p>{item.rule}</p> : null}
@@ -101,7 +101,7 @@ export function HandoverChecklist({
     );
   }
   return (
-    <details open className="rounded-xl bg-sky p-4">
+    <details open className="rounded-xl bg-mist p-panel">
       <summary className="cursor-pointer font-bold">
         {summary}
       </summary>

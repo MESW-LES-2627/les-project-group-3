@@ -146,7 +146,7 @@ export function AnswerPanel({
       noValidate
       aria-labelledby={titleId}
       aria-busy={pending}
-      className="w-full rounded-xl bg-porcelain p-4 sm:p-5"
+      className="w-full rounded-xl bg-porcelain p-panel"
     >
       <h4 id={titleId} className="font-sign text-2xl font-extrabold leading-none">
         {copy.question}

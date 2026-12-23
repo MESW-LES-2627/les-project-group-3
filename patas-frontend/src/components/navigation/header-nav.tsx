@@ -19,7 +19,7 @@ export function HeaderNav() {
             key={link.href}
             href={link.href}
             aria-current={here ? "page" : undefined}
-            className="flex min-h-10 items-center rounded-lg px-3 font-bold transition-colors hover:bg-white/10 aria-[current=page]:bg-white aria-[current=page]:text-cobalt"
+            className="flex min-h-10 items-center rounded-lg px-3 font-bold transition-colors hover:bg-white/10 aria-[current=page]:bg-white aria-[current=page]:text-petrol"
           >
             {link.label}
           </Link>

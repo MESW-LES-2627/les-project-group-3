@@ -21,7 +21,7 @@ export function HandoverDemo() {
   const [screws, setScrews] = useState({ left: true, right: false });
 
   return (
-    <div className="flex flex-col items-center gap-10 rounded-3xl bg-sky px-5 py-12 sm:px-10">
+    <div className="flex flex-col items-center gap-10 rounded-3xl bg-mist px-5 py-12 sm:px-10">
       <NamePlate
         screws={screws}
         className="text-[clamp(4.25rem,17vw,6.25rem)] lg:text-[5rem] xl:text-[6.25rem]"
@@ -33,7 +33,7 @@ export function HandoverDemo() {
           {SIDES.map(({ key, label }) => (
             <label
               key={key}
-              className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl bg-surface px-4 font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt"
+              className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl bg-surface px-4 font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-petrol"
             >
               <input
                 type="checkbox"

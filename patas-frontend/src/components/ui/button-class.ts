@@ -4,13 +4,13 @@ const BASE =
   "inline-flex items-center justify-center gap-2 rounded-[0.625rem] text-center font-bold leading-tight transition-[background-color,border-color,color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0";
 
 const VARIANTS = {
-  primary: "bg-cobalt text-white hover:bg-cobalt-deep",
-  // The one thing to do on a cobalt ground, and the request to adopt.
-  accent: "bg-collar text-ink hover:bg-collar-deep",
+  primary: "bg-petrol text-white hover:bg-petrol-deep",
+  // The one thing to do on a petrol ground, and the request to adopt.
+  accent: "bg-apricot text-ink hover:bg-apricot-deep",
   secondary:
-    "border-[1.5px] border-field bg-surface text-ink hover:border-cobalt hover:text-cobalt",
+    "border-[1.5px] border-field bg-surface text-ink hover:border-petrol hover:text-petrol",
   onEnamel: "border-[1.5px] border-white/70 text-white hover:border-white hover:bg-white/10",
-  quiet: "text-cobalt hover:bg-sky",
+  quiet: "text-petrol hover:bg-mist",
   quietDanger: "text-danger hover:bg-danger-soft",
   danger: "bg-danger text-white hover:bg-danger-deep",
   dangerOutline:

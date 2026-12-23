@@ -69,7 +69,7 @@ export default function ProfilePage() {
           when you ask to adopt.
         </p>
       </PageBand>
-      <PageBody width="reading">
+      <PageBody>
         <Suspense fallback={<Loading>Loading your profile…</Loading>}>
           <ProfileContent />
         </Suspense>

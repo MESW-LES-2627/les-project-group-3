@@ -64,7 +64,7 @@ export default function HomePage() {
   return (
     <main className="flex flex-1 flex-col">
       <section className="enamel overflow-hidden">
-        <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-12">
+        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:pb-section sm:pt-12">
           <h1 className="max-w-4xl font-sign text-[clamp(3.75rem,11vw,7.5rem)] font-extrabold leading-[0.86] tracking-[-0.01em]">
             Every animal needs an address.
           </h1>
@@ -104,7 +104,7 @@ export default function HomePage() {
               <li key={step.title} className="flex gap-5">
                 <span
                   aria-hidden="true"
-                  className="w-7 shrink-0 font-sign text-5xl font-extrabold leading-[0.85] text-cobalt"
+                  className="w-7 shrink-0 font-sign text-5xl font-extrabold leading-[0.85] text-petrol"
                 >
                   {index + 1}
                 </span>
@@ -123,9 +123,9 @@ export default function HomePage() {
 
       <section
         aria-labelledby="matchmaker-heading"
-        className="overflow-hidden bg-collar"
+        className="overflow-hidden bg-mist"
       >
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pt-14 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:pt-16">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pt-16 sm:flex-row sm:items-end sm:justify-between sm:px-6">
           <div className="max-w-xl sm:pb-16">
             <h2
               id="matchmaker-heading"

@@ -59,7 +59,7 @@ export function StatusFilter({
           type="button"
           aria-pressed={status === active}
           onClick={() => choose(status)}
-          className="min-h-10 rounded-lg border-[1.5px] border-field bg-surface px-3.5 text-[0.9375rem] font-bold transition-colors hover:border-cobalt aria-pressed:border-cobalt aria-pressed:bg-cobalt aria-pressed:text-white"
+          className="min-h-10 rounded-lg border-[1.5px] border-field bg-surface px-3.5 text-[0.9375rem] font-bold transition-colors hover:border-petrol aria-pressed:border-petrol aria-pressed:bg-petrol aria-pressed:text-white"
         >
           {status === null ? "All" : applicationStatusLabel(status)}
         </button>

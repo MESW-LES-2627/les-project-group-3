@@ -44,7 +44,7 @@ const KIND_STYLE: Record<
   { Icon: LucideIcon; icon: string; dot: string }
 > = {
   strength: { Icon: Check, icon: "text-ok", dot: "bg-ok" },
-  concern: { Icon: TriangleAlert, icon: "text-warn", dot: "bg-collar" },
+  concern: { Icon: TriangleAlert, icon: "text-warn", dot: "bg-warn" },
   unknown: { Icon: CircleQuestionMark, icon: "text-muted", dot: "bg-field" },
 };
 
@@ -228,7 +228,7 @@ function ModeSwitch({
       <span
         aria-hidden="true"
         style={{ transform: `translateX(${MODES.indexOf(mode) * 100}%)` }}
-        className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-cobalt transition-transform duration-300 ease-out-expo motion-reduce:transition-none"
+        className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-petrol transition-transform duration-300 ease-out-expo motion-reduce:transition-none"
       />
       {MODES.map((option) => (
         <button
@@ -238,7 +238,7 @@ function ModeSwitch({
           disabled={pending}
           onClick={() => option !== mode && onChange(option)}
           className={`relative min-h-10 rounded-lg px-4 text-[0.9375rem] font-bold transition-colors disabled:cursor-wait ${
-            mode === option ? "text-white" : "hover:text-cobalt"
+            mode === option ? "text-white" : "hover:text-petrol"
           }`}
         >
           {MODE_LABEL[option]}

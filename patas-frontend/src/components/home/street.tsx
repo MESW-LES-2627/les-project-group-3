@@ -7,11 +7,11 @@ import type { CatalogAnimal } from "@/lib/catalog-api";
 
 // The house fronts, in order, so neighbours never match.
 const FRONTS = [
-  { wall: "bg-collar", roof: "M0 60V34L100 4l100 30v26Z", fill: "#ffc02e" },
+  { wall: "bg-apricot", roof: "M0 60V34L100 4l100 30v26Z", fill: "#ffb38a" },
   { wall: "bg-white", roof: "M0 60V22h22V10h36v12h84V10h36v12h22v38Z", fill: "#fff" },
-  { wall: "bg-tongue", roof: "M0 60V40C36 40 50 6 100 6s64 34 100 34v20Z", fill: "#ff8fa3" },
-  { wall: "bg-sky", roof: "M0 60V28h200v32Z", fill: "#e1e9fb" },
-  { wall: "bg-collar", roof: "M0 60V22h22V10h36v12h84V10h36v12h22v38Z", fill: "#ffc02e" },
+  { wall: "bg-tongue", roof: "M0 60V40C36 40 50 6 100 6s64 34 100 34v20Z", fill: "#f7a3a8" },
+  { wall: "bg-mist", roof: "M0 60V28h200v32Z", fill: "#dcebec" },
+  { wall: "bg-apricot", roof: "M0 60V22h22V10h36v12h84V10h36v12h22v38Z", fill: "#ffb38a" },
   { wall: "bg-white", roof: "M0 60V34L100 4l100 30v26Z", fill: "#fff" },
 ] as const;
 
@@ -46,7 +46,7 @@ export function Street({ animals }: { animals: readonly CatalogAnimal[] }) {
                   <path d={front.roof} fill={front.fill} />
                 </svg>
                 <span
-                  className={`flex flex-col items-center px-5 pt-2 ${front.wall}`}
+                  className={`flex flex-col items-center px-4 pt-2 ${front.wall}`}
                   // Every second house is a little taller, like a real street.
                   style={{ paddingBottom: index % 2 === 0 ? "2.25rem" : "4rem" }}
                 >
@@ -57,7 +57,7 @@ export function Street({ animals }: { animals: readonly CatalogAnimal[] }) {
                     className="aspect-[4/5] w-full rounded-t-full border-[6px] border-white outline-2 outline-ink/15"
                   />
                   <span className="relative -mt-3 block max-w-full">
-                    <NamePlate className="text-4xl">{animal.name}</NamePlate>
+                    <NamePlate className="text-3xl">{animal.name}</NamePlate>
                   </span>
                   <span className="mt-2.5 block text-[0.9375rem] font-medium leading-tight">
                     {animalSummary(animal)}
@@ -84,10 +84,10 @@ export function Pavement() {
           height="28"
           patternUnits="userSpaceOnUse"
         >
-          <rect width="56" height="28" fill="#f4f7fb" />
+          <rect width="56" height="28" fill="#f5f8f8" />
           <path
             d="M0 9c14 0 14-9 28-9s14 9 28 9v10c-14 0-14-9-28-9S14 19 0 19Z"
-            fill="#14204a"
+            fill="#10272e"
           />
         </pattern>
       </defs>

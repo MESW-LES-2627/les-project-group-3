@@ -127,7 +127,7 @@ export default function RequestsPage({ searchParams }: Props) {
           Follow the requests you sent and see who wants to adopt your animals.
         </p>
       </PageBand>
-      <PageBody width="reading">
+      <PageBody>
         <Suspense fallback={<Loading>Loading your requests…</Loading>}>
           <RequestsContent searchParams={searchParams} />
         </Suspense>

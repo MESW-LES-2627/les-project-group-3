@@ -193,7 +193,7 @@ async function AnimalDetail({ params }: Props) {
         </Notice>
       ) : null}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-x-12">
+      <div className="grid gap-stack lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-x-12">
         <PhotoGallery
           name={animal.name}
           species={animal.species}
@@ -247,7 +247,7 @@ async function AnimalDetail({ params }: Props) {
           </div>
         </div>
 
-        <div className="grid content-start gap-10 lg:col-start-1 lg:row-start-2">
+        <div className="grid content-start gap-section lg:col-start-1 lg:row-start-2">
           <div id="fit" className="scroll-mt-6 empty:hidden">
             <FitSection
               animalId={animal.id}
@@ -318,7 +318,7 @@ async function AnimalDetail({ params }: Props) {
 
 export default function AnimalDetailPage({ params }: Props) {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-6 sm:px-6 sm:py-8">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-stack px-4 py-8 sm:px-6">
       <BackLink href="/animals">Back to animals</BackLink>
       <Suspense fallback={<Loading>Loading animal profile…</Loading>}>
         <AnimalDetail params={params} />

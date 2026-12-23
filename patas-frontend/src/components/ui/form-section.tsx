@@ -11,10 +11,10 @@ export function FormSection({
   children: ReactNode;
 }) {
   return (
-    <section className="py-12 first:pt-0">
+    <section className="py-section first:pt-0">
       <h2 className="font-sign text-4xl font-extrabold leading-none">{title}</h2>
       <p className="mt-2 max-w-prose text-muted">{why}</p>
-      <div className="mt-7">{children}</div>
+      <div className="mt-stack">{children}</div>
     </section>
   );
 }

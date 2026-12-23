@@ -35,7 +35,7 @@ export function ProfileSummary({
   return (
     <aside
       aria-label="Your profile so far"
-      className={`sticky top-0 z-10 -mx-4 bg-porcelain px-4 py-3 sm:-mx-6 sm:px-6 lg:top-6 lg:mx-0 lg:rounded-2xl lg:bg-collar lg:p-6 ${className ?? ""}`}
+      className={`sticky top-0 z-10 -mx-4 bg-porcelain px-4 py-3 sm:-mx-6 sm:px-6 lg:top-6 lg:mx-0 lg:rounded-2xl lg:bg-mist lg:p-card ${className ?? ""}`}
     >
       <h2 className="mb-4 hidden font-sign text-3xl font-extrabold leading-none lg:block">
         Your profile
@@ -58,7 +58,7 @@ export function ProfileSummary({
             <span
               key={key}
               className={`h-2 flex-1 rounded-full transition-colors duration-200 ease-out-expo motion-reduce:transition-none ${
-                draft[key] === null ? "bg-line lg:bg-white/70" : "bg-cobalt"
+                draft[key] === null ? "bg-line lg:bg-white" : "bg-petrol"
               }`}
             />
           ))}

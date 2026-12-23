@@ -300,7 +300,7 @@ export function ChatThread({
               disabled={pending}
               aria-label="Attach a photo or PDF"
               title="Attach a photo or PDF"
-              className="grid size-12 shrink-0 place-items-center rounded-lg text-cobalt transition-colors hover:bg-sky disabled:opacity-55"
+              className="grid size-12 shrink-0 place-items-center rounded-lg text-petrol transition-colors hover:bg-mist disabled:opacity-55"
             >
               <Paperclip aria-hidden="true" className="size-5" />
             </button>
@@ -347,8 +347,8 @@ export function ChatThread({
   );
 }
 
-const BUBBLE_MINE = "rounded-br-sm bg-cobalt text-white";
-const BUBBLE_THEIRS = "rounded-bl-sm bg-sky text-ink";
+const BUBBLE_MINE = "rounded-br-sm bg-petrol text-white";
+const BUBBLE_THEIRS = "rounded-bl-sm bg-mist text-ink";
 
 // What one message shows: its text, a photo, a document, or that its file is gone.
 function MessageContent({

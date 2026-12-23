@@ -63,7 +63,7 @@ export function MatchmakerSavedList({ initialAnimals, remove, request }: Props) 
           {error}
         </Notice>
       )}
-      <ul className="grid gap-8 lg:grid-cols-2">
+      <ul className="grid gap-stack lg:grid-cols-2">
         {animals.map((animal) => (
           <li
             key={animal.id}
@@ -76,7 +76,7 @@ export function MatchmakerSavedList({ initialAnimals, remove, request }: Props) 
               href={`/animals/${animal.id}`}
               className="h-56 w-full"
             />
-            <div className="flex flex-1 flex-col px-5 pb-6">
+            <div className="flex flex-1 flex-col px-card pb-card">
               <div className="flex items-start justify-between gap-4">
                 <h2 className="relative -mt-5 min-w-0">
                   <Link

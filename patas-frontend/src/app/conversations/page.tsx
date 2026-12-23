@@ -55,7 +55,7 @@ async function ConversationsContent() {
 
   const { active, ended } = groupConversations(result.conversations);
   return (
-    <div className="grid gap-10">
+    <div className="grid gap-section">
       <ConversationSection id="active" title="Active" conversations={active} />
       <ConversationSection id="ended" title="Ended" conversations={ended} />
     </div>
@@ -101,7 +101,7 @@ export default function ConversationsPage() {
       <PageBand title="Messages" peek="dog">
         <p>Every conversation about your requests, the most recent first.</p>
       </PageBand>
-      <PageBody width="reading">
+      <PageBody>
         <Suspense fallback={<Loading>Loading your conversations…</Loading>}>
           <ConversationsContent />
         </Suspense>

@@ -35,7 +35,7 @@ export async function AdoptionSection({
   return (
     <section
       aria-labelledby="adoption-heading"
-      className="mt-7 rounded-2xl bg-surface p-5 shadow-card sm:p-6"
+      className="mt-stack rounded-2xl bg-surface p-card shadow-card"
     >
       <h2 id="adoption-heading" className="font-sign text-3xl font-extrabold leading-none">
         Adopt {animalName}

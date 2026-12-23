@@ -60,15 +60,15 @@ export function RequestTimeline({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
-        className="flex w-full items-center justify-between gap-2 min-h-11 rounded-lg text-left font-bold transition-colors hover:text-cobalt"
+        className="flex w-full items-center justify-between gap-2 min-h-11 rounded-lg text-left font-bold transition-colors hover:text-petrol"
       >
         <span className="inline-flex items-center gap-2">
-          <Clock aria-hidden="true" className="size-5 text-cobalt" />
+          <Clock aria-hidden="true" className="size-5 text-petrol" />
           Request timeline
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`size-5 text-cobalt transition-transform motion-reduce:transition-none ${
+          className={`size-5 text-petrol transition-transform motion-reduce:transition-none ${
             open ? "rotate-180" : ""
           }`}
         />
@@ -100,7 +100,7 @@ export function RequestTimeline({
                 <li key={entry.id} className="relative">
                   <span
                     aria-hidden="true"
-                    className="absolute -left-[1.6875rem] top-1.5 size-3 rounded-full bg-cobalt outline-3 outline-surface"
+                    className="absolute -left-[1.6875rem] top-1.5 size-3 rounded-full bg-petrol outline-3 outline-surface"
                   />
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                     <p className="font-bold leading-snug">

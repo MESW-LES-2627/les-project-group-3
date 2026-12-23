@@ -49,7 +49,7 @@ async function SavedProfileForm() {
 // Placeholder wording: the team still has to agree on it (ADR 0034).
 function VisitorNote() {
   return (
-    <Notice className="mb-10 max-w-3xl">
+    <Notice className="mb-section max-w-3xl">
       Your answers stay only in this browser and are forgotten when you close
       it. Nothing is saved on our servers.{" "}
       <Link href="/register" className="link">

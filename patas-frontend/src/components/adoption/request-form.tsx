@@ -81,7 +81,7 @@ export function RequestForm({
       {failure?.problem === "no-profile" ? (
         <div
           role="alert"
-          className="mb-5 flex flex-col items-start gap-3 rounded-xl bg-warn-soft p-4"
+          className="mb-5 flex flex-col items-start gap-3 rounded-xl bg-warn-soft p-panel"
         >
           <p className="flex items-start gap-2">
             <TriangleAlert

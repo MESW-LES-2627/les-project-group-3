@@ -26,7 +26,7 @@ export function ToastStack({ toasts, onDismiss, onOpen }: Props) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="enamel pointer-events-auto flex w-full items-start gap-3 rounded-xl p-4 shadow-[0_16px_40px_-8px_rgb(20_32_74/0.55)] motion-safe:animate-rise-in"
+          className="enamel pointer-events-auto flex w-full items-start gap-3 rounded-xl p-4 shadow-[0_16px_40px_-8px_rgb(16_39_46/0.55)] motion-safe:animate-rise-in"
         >
           <div className="flex-1">
             <p className="font-medium leading-6">{toast.text}</p>
@@ -36,7 +36,7 @@ export function ToastStack({ toasts, onDismiss, onOpen }: Props) {
             >
               <button
                 type="submit"
-                className="mt-1 font-bold text-collar underline underline-offset-4"
+                className="mt-1 font-bold text-apricot underline underline-offset-4"
               >
                 Open
               </button>

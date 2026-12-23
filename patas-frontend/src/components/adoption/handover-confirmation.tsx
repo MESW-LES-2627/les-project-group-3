@@ -24,7 +24,7 @@ export function HandoverConfirmation({
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-x-10 gap-y-7 rounded-2xl bg-sky px-5 py-7 sm:flex-row sm:px-8">
+    <div className="flex w-full flex-col items-center gap-stack rounded-2xl bg-mist p-card sm:flex-row">
       <NamePlate
         screws={{
           left: done || request.owner_confirmed_at !== null,

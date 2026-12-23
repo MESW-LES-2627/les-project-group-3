@@ -122,7 +122,7 @@ export function ProfileForm({
   }
 
   return (
-    <form action={formAction} onSubmit={submit} className="flex max-w-2xl flex-col gap-8">
+    <form action={formAction} onSubmit={submit} className="flex max-w-2xl flex-col gap-stack">
       <input type="hidden" name="photo_url" value={photoUrl ?? ""} />
 
       {state.error && (
@@ -150,7 +150,7 @@ export function ProfileForm({
 
           <div className="flex flex-wrap items-center gap-3">
             <label
-              className={`cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt ${buttonClass("secondary", "sm")}`}>
+              className={`cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-petrol ${buttonClass("secondary", "sm")}`}>
               <span>
                 {uploading
                   ? "Uploading…"

@@ -7,13 +7,13 @@ export function AdoptionGuidelines({ open = false }: { open?: boolean }) {
   return (
     <details
       open={open}
-      className="group rounded-2xl bg-surface shadow-[0_1px_2px_rgb(20_32_74/0.12)]"
+      className="group rounded-2xl bg-surface shadow-[0_1px_2px_rgb(16_39_46/0.12)]"
     >
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-5 py-3 font-bold hover:text-cobalt [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-5 py-3 font-bold hover:text-petrol [&::-webkit-details-marker]:hidden">
         Before the handover: {ADOPTION_GUIDELINES.length} suggested steps
         <ChevronDown
           aria-hidden="true"
-          className="size-5 shrink-0 text-cobalt transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          className="size-5 shrink-0 text-petrol transition-transform group-open:rotate-180 motion-reduce:transition-none"
         />
       </summary>
       <ol className="grid gap-x-10 gap-y-6 px-5 pb-6 pt-2 sm:grid-cols-2">
@@ -21,7 +21,7 @@ export function AdoptionGuidelines({ open = false }: { open?: boolean }) {
           <li key={step.title} className="flex gap-4">
             <span
               aria-hidden="true"
-              className="w-6 shrink-0 font-sign text-4xl font-extrabold leading-[0.85] text-cobalt"
+              className="w-6 shrink-0 font-sign text-4xl font-extrabold leading-[0.85] text-petrol"
             >
               {index + 1}
             </span>

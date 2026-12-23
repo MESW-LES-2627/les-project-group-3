@@ -96,7 +96,7 @@ async function NotificationsContent({ searchParams }: Props) {
             <li
               key={item.id}
               className={`flex items-start gap-1 pr-2 transition-colors sm:pr-3 ${
-                unread ? "bg-sky" : "hover:bg-porcelain"
+                unread ? "bg-mist" : "hover:bg-porcelain"
               }`}
             >
               <form
@@ -110,7 +110,7 @@ async function NotificationsContent({ searchParams }: Props) {
                   <span
                     aria-hidden="true"
                     className={`mt-1.5 size-3 shrink-0 rounded-full ${
-                      unread ? "bg-cobalt" : "bg-transparent"
+                      unread ? "bg-petrol" : "bg-transparent"
                     }`}
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -137,7 +137,7 @@ async function NotificationsContent({ searchParams }: Props) {
                       type="submit"
                       aria-label={`Mark as read: ${notificationText(item)}`}
                       title="Mark as read"
-                      className="grid size-10 place-items-center rounded-lg text-muted transition-colors hover:bg-white hover:text-cobalt"
+                      className="grid size-10 place-items-center rounded-lg text-muted transition-colors hover:bg-white hover:text-petrol"
                     >
                       <Check aria-hidden="true" className="size-5" />
                     </button>
@@ -148,7 +148,7 @@ async function NotificationsContent({ searchParams }: Props) {
                     type="submit"
                     aria-label={`Delete: ${notificationText(item)}`}
                     title="Delete"
-                    className="grid size-10 place-items-center rounded-lg text-muted transition-colors hover:bg-white hover:text-cobalt"
+                    className="grid size-10 place-items-center rounded-lg text-muted transition-colors hover:bg-white hover:text-petrol"
                   >
                     <Trash2 aria-hidden="true" className="size-5" />
                   </button>
@@ -169,7 +169,7 @@ export default function NotificationsPage({ searchParams }: Props) {
       <PageBand title="Notifications" peek="dog">
         <p>What happened to your requests, listings, and reports, newest first.</p>
       </PageBand>
-      <PageBody width="reading">
+      <PageBody>
         <Suspense fallback={<Loading>Loading your notifications…</Loading>}>
           <NotificationsContent searchParams={searchParams} />
         </Suspense>

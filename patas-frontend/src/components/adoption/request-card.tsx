@@ -39,7 +39,7 @@ export function RequestCard({
   children,
 }: RequestCardProps) {
   return (
-    <li className="grid gap-5 rounded-2xl bg-surface p-5 shadow-card sm:p-7">
+    <li className="grid gap-5 rounded-2xl bg-surface p-card shadow-card">
       <div className="flex items-start gap-4 sm:gap-6">
         <AnimalPhoto
           url={request.animal_photo_url}
@@ -52,7 +52,7 @@ export function RequestCard({
             <h3 className="min-w-0 break-words font-sign text-4xl font-extrabold leading-none sm:text-5xl">
               <Link
                 href={`/animals/${request.animal_id}`}
-                className="hover:text-cobalt"
+                className="hover:text-petrol"
               >
                 {request.animal_name}
               </Link>

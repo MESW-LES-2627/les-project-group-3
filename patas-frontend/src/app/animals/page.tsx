@@ -146,7 +146,7 @@ function AnimalList({
       >
         {total} {total === 1 ? "animal" : "animals"}
       </h2>
-      <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-stack sm:grid-cols-2 lg:grid-cols-3">
         {animals.map((animal) => (
           <AnimalCard key={animal.id} animal={animal} />
         ))}

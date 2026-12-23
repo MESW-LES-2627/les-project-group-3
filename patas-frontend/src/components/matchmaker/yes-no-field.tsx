@@ -41,7 +41,7 @@ export function YesNoField({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <span
           aria-hidden="true"
-          className="shrink-0 text-cobalt"
+          className="shrink-0 text-petrol"
         >
           <Icon className="size-7" />
         </span>
@@ -67,7 +67,7 @@ export function YesNoField({
                 required
                 className="peer sr-only"
               />
-              <span className="grid min-h-10 min-w-16 place-items-center rounded-lg px-4 font-bold transition-colors duration-150 peer-checked:bg-cobalt peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt peer-not-checked:hover:bg-sky motion-reduce:transition-none">
+              <span className="grid min-h-10 min-w-16 place-items-center rounded-lg px-4 font-bold transition-colors duration-150 peer-checked:bg-petrol peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-petrol peer-not-checked:hover:bg-mist motion-reduce:transition-none">
                 {choice.label}
               </span>
             </label>
