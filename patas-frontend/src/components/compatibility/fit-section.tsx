@@ -29,7 +29,7 @@ export async function FitSection({
   }
   if (session) {
     return (
-      <div className="mt-6 border-t border-line pt-5">
+      <div className="rounded-2xl bg-mist p-card">
         <FitCard
           animalId={animalId}
           animalName={animalName}
@@ -40,7 +40,7 @@ export async function FitSection({
   }
   const answers = await readVisitorAnswers();
   return (
-    <div className="mt-6 border-t border-line pt-5">
+    <div className="rounded-2xl bg-mist p-card">
       {answers ? (
         <FitCard
           animalId={animalId}
@@ -48,15 +48,15 @@ export async function FitSection({
           action={visitorFitAction}
         />
       ) : (
-        <p className="text-sm text-muted">
+        <p>
           <Link
             href="/matchmaker"
-            className="font-semibold text-forest underline"
+            className="link"
           >
             Answer the Matchmaker quiz
           </Link>{" "}
           to see how well {animalName} fits your home. No account needed.{" "}
-          <Link href="/login" className="font-semibold text-forest underline">
+          <Link href="/login" className="link">
             Log in
           </Link>{" "}
           if you already have one.

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 
+import { FormSection } from "@/components/ui/form-section";
 import {
   DISTRICT_OPTIONS,
   isDistrict,
@@ -87,24 +88,6 @@ type MatchmakerProfileFormProps = {
   // Off for a visitor: the district only orders the swipe feed, which needs an account.
   askDistrict?: boolean;
 };
-
-function FormSection({
-  title,
-  why,
-  children,
-}: {
-  title: string;
-  why: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="py-10 first:pt-0">
-      <h2 className="text-xl font-semibold text-forest">{title}</h2>
-      <p className="mt-1 max-w-prose text-sm leading-6 text-muted">{why}</p>
-      <div className="mt-6">{children}</div>
-    </section>
-  );
-}
 
 export function MatchmakerProfileForm({
   saved,
@@ -235,7 +218,7 @@ export function MatchmakerProfileForm({
               <div className="sm:max-w-xs">
                 <label
                   htmlFor={districtId}
-                  className="mb-3 block text-base font-semibold text-forest"
+                  className="mb-2 block text-lg font-bold leading-tight"
                 >
                   Your district
                 </label>
@@ -249,7 +232,7 @@ export function MatchmakerProfileForm({
                     )
                   }
                   aria-describedby={`${districtId}-hint`}
-                  className="w-full rounded-xl border border-muted/75 bg-surface px-3 py-2.5 text-sm text-forest outline-none focus-visible:border-leaf focus-visible:ring-2 focus-visible:ring-leaf/30"
+                  className="field"
                 >
                   <option value="">Not specified</option>
                   {DISTRICT_OPTIONS.map((option) => (
@@ -258,7 +241,7 @@ export function MatchmakerProfileForm({
                     </option>
                   ))}
                 </select>
-                <p id={`${districtId}-hint`} className="mt-2 text-sm text-muted">
+                <p id={`${districtId}-hint`} className="mt-2 text-[0.9375rem] leading-snug text-muted">
                   Optional and private: puts nearby animals first among equally good matches.
                 </p>
               </div>

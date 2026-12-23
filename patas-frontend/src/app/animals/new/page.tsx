@@ -6,6 +6,8 @@ import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 
 import { AnimalForm } from "@/components/animal/animal-form";
+import { Loading } from "@/components/ui/loading";
+import { PageBand, PageBody } from "@/components/ui/page-band";
 
 import { publishAnimalAction } from "./actions";
 
@@ -23,26 +25,24 @@ async function RequireSession({ children }: { children: React.ReactNode }) {
 
 export default function NewAnimalPage() {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
-      <header className="mb-10 max-w-2xl">
-        <h1 className="text-3xl font-semibold text-forest sm:text-4xl">
-          Tell us about the animal
-        </h1>
-        <p className="mt-3 text-base leading-7 text-muted">
-          Share the animal&apos;s needs and personality to help people find a
-          good fit. Name and species are required; all other profile details are
-          optional.
+    <main className="flex flex-1 flex-col">
+      <PageBand title="Tell us about the animal" peek="rabbit">
+        <p>
+          Its needs and personality help people find a good fit. Only the name
+          and species are required.
         </p>
-      </header>
-      <Suspense fallback={<p>Loading…</p>}>
-        <RequireSession>
-          <AnimalForm
-            action={publishAnimalAction}
-            submitLabel="Publish animal"
-            pendingLabel="Publishing…"
-          />
-        </RequireSession>
-      </Suspense>
+      </PageBand>
+      <PageBody>
+        <Suspense fallback={<Loading>Loading the form…</Loading>}>
+          <RequireSession>
+            <AnimalForm
+              action={publishAnimalAction}
+              submitLabel="Publish animal"
+              pendingLabel="Publishing…"
+            />
+          </RequireSession>
+        </Suspense>
+      </PageBody>
     </main>
   );
 }

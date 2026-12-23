@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -25,11 +24,14 @@ import { HandoverConfirmation } from "@/components/adoption/handover-confirmatio
 import { MarkConversationRead } from "@/components/notifications/mark-conversation-read";
 import { ReportButton } from "@/components/report-button";
 import { SidePanel } from "@/components/adoption/side-panel";
+import { BackLink } from "@/components/ui/back-link";
+import { Loading } from "@/components/ui/loading";
+import { Notice } from "@/components/ui/notice";
+import { RequestStatusTag } from "@/components/ui/status-tag";
 import { submitReportAction } from "@/app/reports/actions";
 import { getRequest } from "@/lib/adoption-api";
 import { showsGuidelines } from "@/lib/adoption-guidelines";
 import { canTick, showsChecklist } from "@/lib/handover-checklist";
-import { applicationStatusLabel } from "@/lib/adoption-status";
 import { auth } from "@/lib/auth";
 import { canSend, hasConversation } from "@/lib/conversation";
 import { getMessages } from "@/lib/conversation-api";
@@ -59,9 +61,9 @@ async function ConversationContent({ params }: Props) {
   const result = await getRequest(id);
   if (result.kind === "unavailable") {
     return (
-      <p className="text-sm text-muted">
+      <Notice tone="warn">
         This conversation is not available right now, please try again later.
-      </p>
+      </Notice>
     );
   }
 
@@ -102,24 +104,24 @@ async function ConversationContent({ params }: Props) {
 
   return (
     <>
-      <div className="grid gap-3 border-b border-line pb-5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-2xl font-semibold text-forest sm:text-3xl">
-            {request.animal_name}
-          </h1>
-          <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
-            {applicationStatusLabel(request.status)}
-          </span>
-          <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-            <p className="text-sm text-muted">{who}</p>
-            {messages !== null ? (
-              <ReportButton
-                target={reportTarget}
-                action={submitReportAction}
-                initiallySubmitted={hasActiveReport}
-              />
-            ) : null}
+      <div className="grid gap-stack">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <h1 className="min-w-0 break-words font-sign text-5xl font-extrabold leading-[0.95] sm:text-6xl">
+                {request.animal_name}
+              </h1>
+              <RequestStatusTag status={request.status} />
+            </div>
+            <p className="mt-2 text-lg text-muted">{who}</p>
           </div>
+          {messages !== null ? (
+            <ReportButton
+              target={reportTarget}
+              action={submitReportAction}
+              initiallySubmitted={hasActiveReport}
+            />
+          ) : null}
         </div>
         {request.is_removed_by_admin ? (
           <AdminRemovalNotice
@@ -127,13 +129,13 @@ async function ConversationContent({ params }: Props) {
             reason={request.admin_removal_reason ?? null}
           />
         ) : null}
-        {showsGuidelines(request.status) ? <AdoptionGuidelines /> : null}
         {/* US-41: the "other side confirmed" notification leads here, so the
             handover can be confirmed here as on the Requests page. */}
         <HandoverConfirmation
           conversation={conversation}
           action={confirmHandoverAction}
         />
+        {showsGuidelines(request.status) ? <AdoptionGuidelines /> : null}
       </div>
 
       {/* US-42: entering the conversation reads its message notification. Outside the
@@ -145,7 +147,7 @@ async function ConversationContent({ params }: Props) {
         />
       ) : null}
       {messages === null ? null : messages.kind === "ok" ? (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-0">
+        <div className="flex flex-col gap-stack lg:flex-row lg:items-start">
           <ChatThread
             // A new status mounts a fresh chat from the refreshed messages, so a
             // file closed by the request ending shows as no longer available.
@@ -165,9 +167,9 @@ async function ConversationContent({ params }: Props) {
           ) : null}
         </div>
       ) : (
-        <p className="text-sm text-muted">
+        <Notice tone="warn">
           The conversation is not available right now, please try again later.
-        </p>
+        </Notice>
       )}
 
       {log === null || log.kind === "not-found" ? null : log.kind === "ok" ? (
@@ -180,9 +182,9 @@ async function ConversationContent({ params }: Props) {
           remove={deleteLogEntryAction}
         />
       ) : (
-        <p className="text-sm text-muted">
+        <Notice tone="warn">
           Your log is not available right now, please try again later.
-        </p>
+        </Notice>
       )}
     </>
   );
@@ -190,16 +192,11 @@ async function ConversationContent({ params }: Props) {
 
 export default function ConversationPage({ params }: Props) {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-10 sm:px-6 sm:py-14">
-      <Link
-        href="/requests"
-        className="self-start text-sm font-semibold text-leaf underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-      >
-        ← Requests
-      </Link>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-stack px-4 py-8 sm:px-6">
+      <BackLink href="/requests">Requests</BackLink>
 
       <Suspense
-        fallback={<p className="text-sm text-muted">Loading the conversation…</p>}
+        fallback={<Loading>Loading the conversation…</Loading>}
       >
         <ConversationContent params={params} />
       </Suspense>

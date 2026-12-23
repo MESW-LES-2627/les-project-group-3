@@ -1,36 +1,49 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f5f7f2;
-  --foreground: #183b32;
-}
+/* The enamel house plate (docs: patas-frontend/DESIGN.md, ADR 0053). Colours are named
+   after what they are in that world; green, red and amber only ever mean a state. */
+@theme {
+  --shadow-card:
+    0 1px 2px rgb(16 39 46 / 0.12), 0 8px 20px -12px rgb(16 39 46 / 0.3);
+  /* One spacing scale for every page (DESIGN.md): inside a small panel, inside a card,
+     between cards, between sections. */
+  --spacing-panel: 1rem;
+  --spacing-card: clamp(1.25rem, 4vw, 1.5rem);
+  --spacing-stack: 1.5rem;
+  --spacing-section: 3rem;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-ink: var(--foreground);
-  --color-forest: #183b32;
-  --color-leaf: #2f7157;
-  /* A faint leaf tint on a white base, for a selected card. Mixed with white (not
-     transparent) so it never sits on the page's grey-green background. */
-  --color-leaf-tint: color-mix(in srgb, var(--color-leaf) 4%, white);
-  --color-muted: #64746c;
-  --color-line: #dce5dc;
-  --color-sunlight: #f2bd56;
+  --color-petrol: #0f4c5c;
+  --color-petrol-deep: #0a3846;
+  --color-porcelain: #f5f8f8;
   --color-surface: #ffffff;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-phrase-flash: phrase-flash 700ms var(--ease-out-expo) 1;
-  --animate-ring-fill: ring-fill 900ms var(--ease-out-expo) 1;
-  --animate-rise-in: rise-in 400ms var(--ease-out-expo) backwards;
+  --color-mist: #dcebec;
+  --color-ink: #10272e;
+  --color-muted: #465c63;
+  --color-line: #cddcde;
+  /* Edges of things you can type in or press: 3:1 against white. */
+  --color-field: #6a858c;
+  --color-apricot: #ffb38a;
+  --color-apricot-deep: #f99c6b;
+  --color-tongue: #f7a3a8;
 
-  /* Starts the score ring empty; with no "to", it eases into the offset the circle
-     already has, so the score itself stays in the component. */
-  @keyframes ring-fill {
-    from {
-      stroke-dashoffset: var(--ring-empty);
-    }
-  }
+  --color-ok: #146c45;
+  --color-ok-soft: #dcf3e6;
+  --color-warn: #7a4d00;
+  --color-warn-soft: #fff1cc;
+  --color-danger: #b01e2e;
+  --color-danger-deep: #8c1523;
+  --color-danger-soft: #fde8ea;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* A plate settling on its screws: overshoots twice, then rests. */
+  --ease-swing: linear(
+    0, 0.27 9%, 0.95 21%, 1.24 29%, 1.27 33%, 1.2 38%, 0.97 50%, 0.92 56%,
+    0.93 61%, 1.01 74%, 1.02 80%, 1
+  );
+
+  --animate-phrase-flash: phrase-flash 700ms var(--ease-out-expo) 1;
+  --animate-rise-in: rise-in 400ms var(--ease-out-expo) backwards;
+  --animate-hang: hang 1100ms var(--ease-swing) backwards;
 
   @keyframes rise-in {
     from {
@@ -39,9 +52,15 @@
     }
   }
 
+  @keyframes hang {
+    from {
+      transform: rotate(-9deg);
+    }
+  }
+
   @keyframes phrase-flash {
     from {
-      background-color: color-mix(in srgb, var(--color-leaf) 30%, transparent);
+      background-color: white;
     }
     to {
       background-color: transparent;
@@ -49,101 +68,302 @@
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@theme inline {
+  --font-sans: var(--font-sofia), ui-sans-serif, system-ui, sans-serif;
+  --font-sign: var(--font-sofia-sign), var(--font-sofia), sans-serif;
 }
 
-/* Browser surfaces that would otherwise keep the platform defaults. */
-:root {
-  accent-color: var(--color-leaf);
+@layer base {
+  :root {
+    accent-color: var(--color-petrol);
+    scrollbar-color: var(--color-field) transparent;
+  }
+
+  body {
+    background: var(--color-porcelain);
+    color: var(--color-ink);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+
+  /* One focus ring for the whole app; apricot where the ground is petrol. */
+  :focus-visible {
+    outline: 3px solid var(--focus-ring, var(--color-petrol));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-apricot);
+    color: var(--color-ink);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-petrol);
+  }
+
+  ::placeholder {
+    color: var(--color-muted);
+    opacity: 1;
+  }
 }
 
-::selection {
-  background: color-mix(in srgb, var(--color-leaf) 25%, white);
-  color: var(--color-forest);
-}
+@layer components {
+  /* Ground made of enamel: header, page bands, menus. */
+  .enamel {
+    --focus-ring: var(--color-apricot);
+    background-color: var(--color-petrol);
+    color: white;
+  }
 
-input,
-textarea {
-  caret-color: var(--color-leaf);
-}
+  /* The signature. A name on a house plate, held by up to two screws. */
+  .plate {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    border-radius: 0.55em;
+    padding: 0.3em 1em 0.34em;
+    background: linear-gradient(#17647a, var(--color-petrol) 42%);
+    color: white;
+    font-family: var(--font-sign);
+    font-weight: 800;
+    line-height: 1.02;
+    box-shadow: 0 0.35em 0.7em -0.3em rgb(16 39 46 / 0.55);
+    transition: transform 1100ms var(--ease-swing);
+  }
 
-/* Task #175: the header menus slide out from their button and back. Opening eases
-   out slowly; closing is quicker, so the page is never kept waiting. The panel stays
-   mounted (inert while closed), so both ways can be animated. */
-.menu-panel {
-  transform-origin: top right;
-  opacity: 0;
-  transform: translateY(-10px) scale(0.97);
-  visibility: hidden;
-  transition:
-    opacity 180ms ease-in,
-    transform 180ms ease-in,
-    visibility 0s linear 180ms;
-}
+  .plate::before {
+    content: "";
+    position: absolute;
+    inset: 0.13em;
+    border: max(1.5px, 0.045em) solid white;
+    border-radius: 0.44em;
+    pointer-events: none;
+  }
 
-.menu-panel[data-open="true"] {
-  opacity: 1;
-  transform: none;
-  visibility: visible;
-  transition:
-    opacity 260ms var(--ease-out-expo),
-    transform 420ms var(--ease-out-expo),
-    visibility 0s;
-}
+  .plate-screw {
+    position: absolute;
+    top: 50%;
+    width: 0.3em;
+    height: 0.3em;
+    margin-top: -0.15em;
+    border-radius: 999px;
+    background: linear-gradient(
+        var(--slot, 35deg),
+        transparent 42%,
+        var(--color-ink) 42% 58%,
+        transparent 58%
+      ),
+      #e8f0f1;
+    transition:
+      transform 500ms var(--ease-out-expo),
+      opacity 200ms linear;
+  }
 
-/* The tiles follow the panel one after another; the delays are set per tile. */
-.menu-tile {
-  opacity: 0;
-  transform: translateY(6px);
-  transition:
-    opacity 150ms ease-in,
-    transform 150ms ease-in;
-}
+  .plate-screw:first-of-type {
+    left: 0.36em;
+  }
 
-.menu-panel[data-open="true"] .menu-tile {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 300ms var(--ease-out-expo),
-    transform 400ms var(--ease-out-expo);
-  transition-delay: var(--tile-delay, 0ms);
-}
+  .plate-screw:last-of-type {
+    right: 0.36em;
+    --slot: 110deg;
+  }
 
-.menu-paw,
-.menu-chevron {
-  transition: transform 400ms var(--ease-out-expo);
-}
+  /* The hole where a screw is still missing. */
+  .plate-screw[data-in="false"] {
+    background: var(--color-ink);
+    transform: scale(0.75) rotate(-180deg);
+  }
 
-.menu-button[data-open="true"] .menu-paw {
-  transform: rotate(-20deg) scale(1.1);
-}
+  .plate[data-hung="left"] {
+    transform-origin: 0.5em 50%;
+    transform: rotate(6deg);
+  }
 
-.menu-button[data-open="true"] .menu-chevron {
-  transform: rotate(180deg);
+  .plate[data-hung="right"] {
+    transform-origin: calc(100% - 0.5em) 50%;
+    transform: rotate(-6deg);
+  }
+
+  .plate[data-hung="none"] {
+    transform: translateY(0.18em) rotate(-3deg);
+  }
+
+  /* Knocking on a card nudges its plate. */
+  .plate-host:hover .plate[data-hung="both"] {
+    transform: rotate(-2deg);
+  }
+
+  /* Picked answers turn to enamel. */
+  .enamel-choice {
+    background-color: var(--color-petrol);
+    box-shadow:
+      inset 0 0 0 3px var(--color-petrol),
+      inset 0 0 0 4.5px white;
+    color: white;
+  }
+
+  .field {
+    /* A field inside a bold label still shows what was typed in regular. */
+    font-weight: 400;
+    line-height: 1.5;
+    width: 100%;
+    min-height: 3rem;
+    border: 1.5px solid var(--color-field);
+    border-radius: 0.625rem;
+    background-color: var(--color-surface);
+    padding: 0.6rem 0.85rem;
+    color: var(--color-ink);
+    font-size: 1rem;
+    transition: border-color 150ms;
+  }
+
+  .field:hover:not(:disabled) {
+    border-color: var(--color-petrol);
+  }
+
+  .field:focus-visible {
+    border-color: var(--color-petrol);
+    outline: 3px solid color-mix(in srgb, var(--color-petrol) 28%, transparent);
+    outline-offset: 0;
+  }
+
+  .field[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+
+  .field:disabled {
+    border-color: var(--color-line);
+    background-color: var(--color-porcelain);
+    color: var(--color-muted);
+  }
+
+  select.field {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%230f4c5c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+  }
+
+  /* A link inside a sentence. */
+  .link {
+    color: var(--color-petrol);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.2em;
+  }
+
+  .link:hover {
+    text-decoration-thickness: 3px;
+  }
+
+  .enamel .link {
+    color: white;
+  }
+
+  .dialog {
+    margin: auto;
+    border-radius: 1rem;
+    background: var(--color-surface);
+    padding: var(--spacing-card);
+    color: var(--color-ink);
+    text-align: left;
+    box-shadow: 0 24px 60px -12px rgb(16 39 46 / 0.45);
+  }
+
+  .dialog::backdrop {
+    background: rgb(16 39 46 / 0.6);
+  }
+
+  .dialog[open] {
+    animation: rise-in 260ms var(--ease-out-expo);
+  }
+
+  /* Task #175: the header menus slide out from their button and back. Opening eases
+     out slowly; closing is quicker, so the page is never kept waiting. The panel stays
+     mounted (inert while closed), so both ways can be animated. */
+  .menu-panel {
+    transform-origin: top right;
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+    visibility: hidden;
+    transition:
+      opacity 160ms ease-in,
+      transform 160ms ease-in,
+      visibility 0s linear 160ms;
+  }
+
+  .menu-panel[data-open="true"] {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition:
+      opacity 220ms var(--ease-out-expo),
+      transform 380ms var(--ease-out-expo),
+      visibility 0s;
+  }
+
+  /* The dog looks over the edge of the open menu. */
+  .menu-peek {
+    transform: translateY(100%);
+    transition: transform 160ms ease-in;
+  }
+
+  .menu-panel[data-open="true"] .menu-peek {
+    transform: none;
+    transition: transform 700ms var(--ease-out-expo) 140ms;
+  }
+
+  .menu-chevron {
+    transition: transform 400ms var(--ease-out-expo);
+  }
+
+  [data-open="true"] > .menu-chevron {
+    transform: rotate(180deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .menu-panel,
-  .menu-tile {
-    transform: none;
-    transition:
-      opacity 120ms linear,
-      visibility 0s linear 120ms;
-  }
-
-  .menu-panel[data-open="true"],
-  .menu-panel[data-open="true"] .menu-tile {
+  .menu-panel[data-open="true"] {
     transform: none;
     transition:
       opacity 120ms linear,
       visibility 0s;
-    transition-delay: 0ms;
   }
 
-  .menu-button[data-open="true"] .menu-paw,
-  .menu-button[data-open="true"] .menu-chevron {
+  .menu-peek,
+  .menu-panel[data-open="true"] .menu-peek,
+  .menu-chevron,
+  .plate,
+  .plate-screw {
+    transition: none;
+  }
+
+  .menu-peek {
     transform: none;
+  }
+
+  .plate-host:hover .plate[data-hung="both"] {
+    transform: none;
+  }
+
+  .dialog[open] {
+    animation: none;
   }
 }

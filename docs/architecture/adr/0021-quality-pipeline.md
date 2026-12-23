@@ -53,6 +53,14 @@ before, the `tee` into the run summary hid the script's exit code, so not even a
 no mutants could fail the job. To block a merge, the job must also be added to the
 required checks of the `staging` and `main` rules, which only an administrator can do.
 
+**Note, 2026-12-22 (Pillow exception).** The audit ignores one vulnerability,
+CVE-2026-137940: a crash in Pillow's `ImageMath` divide and modulo. Pillow 13.0.0 is the
+latest version and has no fix, and the failed audit blocked every deploy. Patas never uses
+`ImageMath`, no other Pillow module calls it, and the crafted TIFF that triggers it is not
+an accepted photo format. Any other vulnerability still fails the audit. Remove
+`--ignore-vuln` from `ci.yml` when a fixed version is released, and stop and review it if
+the code starts using `ImageMath`.
+
 ## Alternatives not taken
 
 * **Codecov or SonarCloud.** They give coverage history, but not the test count, the

@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Paperclip } from "lucide-react";
+import { FileText, Paperclip, SendHorizontal } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   type KeyboardEvent,
 } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import {
   FILE_TYPES,
   MESSAGE_MAX,
@@ -218,15 +219,15 @@ export function ChatThread({
   return (
     <section
       aria-label="Conversation"
-      className="flex h-[32rem] min-w-0 flex-1 flex-col rounded-2xl bg-surface ring-1 ring-line"
+      className="flex h-[36rem] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface shadow-card max-lg:flex-none"
     >
       <ol
         ref={listRef}
         aria-live="polite"
-        className="flex flex-1 flex-col gap-3 overflow-y-auto p-4"
+        className="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:p-6"
       >
         {messages.length === 0 ? (
-          <li className="m-auto text-sm text-muted">
+          <li className="m-auto text-center text-lg text-muted">
             No messages yet. Say hello!
           </li>
         ) : (
@@ -242,8 +243,10 @@ export function ChatThread({
                   mine={mine}
                   applicationId={applicationId}
                 />
-                <span className="text-xs text-muted">
-                  {mine ? "You" : message.sender_name} ·{" "}
+                <span className="text-sm text-muted">
+                  <span className="font-bold">
+                    {mine ? "You" : message.sender_name}
+                  </span>{" "}
                   <time dateTime={message.sent_at}>
                     {WHEN.format(new Date(message.sent_at))}
                   </time>
@@ -257,7 +260,7 @@ export function ChatThread({
       {canSend ? (
         <form
           onSubmit={submit}
-          className="grid gap-2 border-t border-line p-3"
+          className="grid gap-2.5 border-t border-line p-3 sm:p-4"
         >
           {isOwner && sendQuickRequest ? (
             <div
@@ -271,7 +274,7 @@ export function ChatThread({
                   type="button"
                   disabled={pending}
                   onClick={() => submitQuickRequest(option.kind)}
-                  className="rounded-full bg-background px-3 py-1.5 text-xs font-medium text-forest ring-1 ring-line transition hover:bg-surface disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                  className={buttonClass("secondary", "sm")}
                 >
                   {option.label}
                 </button>
@@ -297,7 +300,7 @@ export function ChatThread({
               disabled={pending}
               aria-label="Attach a photo or PDF"
               title="Attach a photo or PDF"
-              className="grid size-11 shrink-0 place-items-center rounded-xl text-muted ring-1 ring-line transition hover:bg-background hover:text-ink disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              className="grid size-12 shrink-0 place-items-center rounded-lg text-petrol transition-colors hover:bg-mist disabled:opacity-55"
             >
               <Paperclip aria-hidden="true" className="size-5" />
             </button>
@@ -309,23 +312,26 @@ export function ChatThread({
               rows={2}
               maxLength={MESSAGE_MAX + 200}
               placeholder="Write a message…"
-              className="min-h-11 flex-1 resize-none rounded-xl bg-background px-3 py-2 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              className="field min-h-12 min-w-0 flex-1 resize-none"
             />
             <button
               type="submit"
               disabled={pending}
-              className="rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-white transition hover:bg-forest/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              className={`max-sm:px-3.5 ${buttonClass()}`}
             >
-              {pending ? "Sending…" : "Send"}
+              <SendHorizontal aria-hidden="true" className="size-5" />
+              <span className="max-sm:sr-only">
+                {pending ? "Sending…" : "Send"}
+              </span>
             </button>
           </div>
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span role="alert" className="font-medium text-red-700">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span role="alert" className="font-bold text-danger">
               {error}
             </span>
             <span
               className={
-                draft.trim().length > MESSAGE_MAX ? "text-red-700" : "text-muted"
+                draft.trim().length > MESSAGE_MAX ? "text-danger" : "text-muted"
               }
             >
               {draft.trim().length} / {MESSAGE_MAX}
@@ -333,7 +339,7 @@ export function ChatThread({
           </div>
         </form>
       ) : (
-        <p className="border-t border-line p-4 text-sm text-muted">
+        <p className="border-t border-line p-5 text-muted">
           {SEND_MESSAGES.closed}
         </p>
       )}
@@ -341,8 +347,8 @@ export function ChatThread({
   );
 }
 
-const BUBBLE_MINE = "rounded-br-sm bg-forest text-white";
-const BUBBLE_THEIRS = "rounded-bl-sm bg-background text-ink ring-1 ring-line";
+const BUBBLE_MINE = "rounded-br-sm bg-petrol text-white";
+const BUBBLE_THEIRS = "rounded-bl-sm bg-mist text-ink";
 
 // What one message shows: its text, a photo, a document, or that its file is gone.
 function MessageContent({
@@ -359,7 +365,7 @@ function MessageContent({
   if (message.kind === "text" || file === null) {
     return (
       <p
-        className={`whitespace-pre-wrap break-words rounded-2xl px-4 py-2 text-sm ${bubble}`}
+        className={`whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 leading-6 [overflow-wrap:anywhere] ${bubble}`}
       >
         {message.body}
       </p>
@@ -368,8 +374,8 @@ function MessageContent({
   if (!file.available) {
     // Rule (b): the request ended without an adoption.
     return (
-      <p className="rounded-2xl bg-background px-4 py-2 text-sm italic text-muted ring-1 ring-line">
-        {file.name} · File no longer available
+      <p className="rounded-2xl bg-porcelain px-4 py-2.5 text-muted">
+        {file.name}: file no longer available
       </p>
     );
   }
@@ -380,7 +386,7 @@ function MessageContent({
         href={url}
         target="_blank"
         rel="noopener"
-        className={`block overflow-hidden rounded-2xl p-1 ${bubble} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest`}
+        className={`block overflow-hidden rounded-2xl p-1 ${bubble}`}
       >
         <Image
           src={url}
@@ -398,13 +404,13 @@ function MessageContent({
       href={url}
       target="_blank"
       rel="noopener"
-      className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm ${bubble} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest`}
+      className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${bubble}`}
     >
       <FileText aria-hidden="true" className="size-6 shrink-0" />
       <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium">{file.name}</span>
-        <span className="text-xs opacity-80">
-          PDF · {formatFileSize(file.size)} · Open
+        <span className="truncate font-bold underline underline-offset-4">{file.name}</span>
+        <span className="text-sm">
+          Open PDF, {formatFileSize(file.size)}
         </span>
       </span>
     </a>

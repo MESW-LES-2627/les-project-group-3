@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { AnimalPhoto } from "@/components/animal/animal-photo";
-import { applicationStatusLabel } from "@/lib/adoption-status";
+import { RequestStatusTag } from "@/components/ui/status-tag";
 import { canSend } from "@/lib/conversation";
 import {
   lastActivity,
@@ -30,44 +30,39 @@ export function ConversationRow({ conversation }: Props) {
     <li>
       <Link
         href={`/requests/${conversation.application_id}`}
-        className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-sm transition hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        className="group flex items-center gap-4 px-4 py-4 transition-colors hover:bg-mist focus-visible:-outline-offset-4 sm:gap-5 sm:px-5"
       >
         {/* The name is in the text next to it, so the photo adds nothing to read out. */}
         <div aria-hidden className="shrink-0">
           <AnimalPhoto
             url={conversation.animal_photo_url}
             name={conversation.animal_name}
-            className="size-14 rounded-xl"
+            className="size-16 rounded-xl sm:size-20"
           />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-base font-semibold text-forest">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <span className="min-w-0 truncate font-sign text-3xl font-extrabold leading-none group-hover:text-petrol">
               {conversation.animal_name}
             </span>
-            <span className="text-sm text-ink">
-              {personLabel(
-                conversation.other_name,
-                conversation.other_username,
-              )}
-            </span>
-            <span className="text-xs text-muted">
+            <time dateTime={when} className="text-sm text-muted">
+              {WHEN.format(new Date(when))}
+            </time>
+          </div>
+          <p className="mt-1 leading-snug">
+            <span className="font-bold">
+              {personLabel(conversation.other_name, conversation.other_username)}
+            </span>{" "}
+            <span className="text-muted">
               {roleLabel(conversation.my_role)}
             </span>
-          </div>
-          <p className="mt-1 truncate text-sm text-muted">
-            {lastMessagePreview(conversation.last_message)}
           </p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          <time dateTime={when} className="text-xs text-muted">
-            {WHEN.format(new Date(when))}
-          </time>
-          {ended ? (
-            <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
-              {applicationStatusLabel(conversation.status)}
-            </span>
-          ) : null}
+          <div className="mt-1 flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-muted">
+              {lastMessagePreview(conversation.last_message)}
+            </p>
+            {ended ? <RequestStatusTag status={conversation.status} /> : null}
+          </div>
         </div>
       </Link>
     </li>

@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 
 import { AnimalPhoto } from "@/components/animal/animal-photo";
-import { districtLabel } from "@/lib/animal-profile";
+import { FitSummary } from "@/components/matchmaker/fit-summary";
+import { buttonClass } from "@/components/ui/button-class";
+import { EmptyState } from "@/components/ui/empty-state";
+import { NamePlate } from "@/components/ui/name-plate";
+import { animalSummary } from "@/lib/animal-profile";
 import { personLabel } from "@/lib/username";
 import {
   isDrag,
@@ -24,8 +28,6 @@ type Props = {
   swipe: (animalId: string, disposition: SwipeDisposition) => Promise<SwipeOutcome>;
 };
 
-const ACTION_BUTTON =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-wait disabled:opacity-60";
 const CARD_FADE_DURATION_MS = 200;
 
 export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) {
@@ -116,30 +118,36 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
 
   if (!current) {
     return (
-      <section
-        aria-live="polite"
-        className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center"
-      >
-        <h2 className="text-xl font-semibold text-forest">
-          You&apos;re all caught up
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          There are no more animals in this sample. Your passes and saves stay
-          out of future swipes.
-        </p>
-        {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+      <section aria-live="polite">
+        <EmptyState
+          title="You're all caught up"
+          action={
+            <Link href="/matchmaker?tab=saved" className={buttonClass()}>
+              See saved animals
+            </Link>
+          }
+        >
+          <p>
+            There are no more animals in this sample. Your passes and saves stay
+            out of future swipes.
+          </p>
+          {error && (
+            <p role="alert" className="mt-4 font-bold text-danger">
+              {error}
+            </p>
+          )}
+        </EmptyState>
       </section>
     );
   }
 
   const fit = current.fit;
   const rotation = Math.max(-12, Math.min(12, dragX / 18));
+  // What letting go now would do.
+  const verdict = dragX === 0 ? null : swipeFor(dragX);
 
   return (
     <section aria-label="Swipe animals" aria-busy={pending}>
-      <p className="mb-4 text-sm text-muted">
-        Swipe right to save, or left to pass. You can also use the buttons.
-      </p>
       <article
         key={current.id}
         onPointerDown={onPointerDown}
@@ -157,93 +165,65 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
           transform: `translateX(${dragX}px) rotate(${rotation}deg)`,
           touchAction: "pan-y",
         }}
-        className={`mx-auto max-w-xl cursor-grab select-none rounded-3xl border border-line bg-surface p-6 shadow-lg transition-opacity transition-transform duration-200 motion-reduce:transition-none motion-safe:animate-rise-in sm:p-8 active:cursor-grabbing ${
+        className={`relative mx-auto max-w-xl cursor-grab select-none overflow-hidden rounded-3xl bg-surface shadow-[0_2px_4px_rgb(16_39_46/0.12),0_24px_48px_-20px_rgb(16_39_46/0.45)] transition-[opacity,transform] duration-200 motion-reduce:transition-none motion-safe:animate-rise-in active:cursor-grabbing ${
           leaving ? "opacity-0" : "opacity-100"
         }`}
       >
+        {verdict ? (
+          <span
+            aria-hidden="true"
+            className={`absolute top-6 z-10 rounded-lg px-4 py-1.5 font-sign text-4xl font-extrabold leading-tight ${
+              verdict === "saved"
+                ? "left-6 -rotate-6 bg-apricot text-ink"
+                : "right-6 rotate-6 bg-ink text-white"
+            }`}
+          >
+            {verdict === "saved" ? "Save" : "Pass"}
+          </span>
+        ) : null}
         <AnimalPhoto
           url={current.photo_url}
           name={current.name}
+          species={current.species}
           href={`/animals/${current.id}`}
-          className="mb-6 h-48 w-full rounded-2xl sm:h-56"
+          className="h-64 w-full sm:h-80"
         />
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-leaf">
-              {current.species}
-            </p>
-            <h2 className="mt-2 text-3xl font-semibold text-forest">
-              <Link
-                href={`/animals/${current.id}`}
-                className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-forest"
-                onPointerDown={(event) => event.stopPropagation()}
-              >
+        <div className="px-card pb-card">
+          <h2 className="relative -mt-7">
+            <Link
+              href={`/animals/${current.id}`}
+              className="inline-block max-w-full rounded-xl"
+              draggable={false}
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              <NamePlate className="text-6xl motion-safe:animate-hang">
                 {current.name}
-              </Link>
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Published by {personLabel(current.owner_name, current.owner_username)}
-            </p>
-          </div>
+              </NamePlate>
+            </Link>
+          </h2>
+          <p className="mt-4 text-lg font-bold leading-tight">
+            {animalSummary(current)}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            Published by {personLabel(current.owner_name, current.owner_username)}
+          </p>
           {fit && (
-            <div className="shrink-0 rounded-2xl bg-leaf-tint px-4 py-3 text-center">
-              <p className="text-2xl font-bold text-forest">{fit.score}</p>
-              <p className="text-xs font-medium text-muted">fit score</p>
+            <div className="mt-5 border-t border-line pt-5">
+              <FitSummary fit={fit} />
             </div>
           )}
         </div>
-
-        <dl className="mt-6 grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-xl bg-background p-3">
-            <dt className="text-xs text-muted">Age</dt>
-            <dd className="mt-1 font-medium text-forest">
-              {current.age_in_months === null
-                ? "Not listed"
-                : `${current.age_in_months} months`}
-            </dd>
-          </div>
-          <div className="rounded-xl bg-background p-3">
-            <dt className="text-xs text-muted">District</dt>
-            <dd className="mt-1 font-medium text-forest">
-              {current.district ? districtLabel(current.district) : "Not listed"}
-            </dd>
-          </div>
-        </dl>
-
-        {fit && (
-          <div className="mt-6">
-            <p
-              className={
-                fit.is_compatible
-                  ? "font-semibold text-forest"
-                  : "font-semibold text-amber-800"
-              }
-            >
-              {fit.is_compatible
-                ? "Looks like a fit"
-                : "Not suitable for your home"}
-            </p>
-            <ul className="mt-2 space-y-2 text-sm leading-5 text-muted">
-              {fit.reasons.map((reason, reasonIndex) => (
-                <li key={`${reason.kind}-${reasonIndex}`} className="flex gap-2">
-                  <span aria-hidden="true" className="text-leaf">•</span>
-                  {reason.text}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </article>
 
-      <div className="mx-auto mt-5 flex max-w-xl justify-center gap-4">
+      <div className="sticky bottom-0 z-10 mx-auto mt-stack grid max-w-xl grid-cols-2 gap-3 border-t border-line bg-porcelain pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5">
         <button
           type="button"
           disabled={pending}
           aria-label={`Pass on ${current.name}`}
           onClick={() => decide("passed")}
-          className={`${ACTION_BUTTON} border border-line bg-surface text-forest hover:bg-background`}
+          className={buttonClass("secondary", "lg")}
         >
-          <X aria-hidden="true" className="size-5" />
+          <X aria-hidden="true" className="size-6" />
           Pass
         </button>
         <button
@@ -251,19 +231,19 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
           disabled={pending}
           aria-label={`Save ${current.name}`}
           onClick={() => decide("saved")}
-          className={`${ACTION_BUTTON} bg-forest text-white hover:bg-leaf`}
+          className={buttonClass("accent", "lg")}
         >
-          <Heart aria-hidden="true" className="size-5" />
+          <Heart aria-hidden="true" className="size-6" />
           Save
         </button>
       </div>
       {error && (
-        <p role="alert" className="mx-auto mt-4 max-w-xl text-sm text-red-700">
+        <p role="alert" className="mx-auto mt-4 max-w-xl font-bold text-danger">
           {error}
           {error === SWIPE_MESSAGES["no-profile"] && (
             <>
               {" "}
-              <Link href="/matchmaker?tab=profile" className="underline">
+              <Link href="/matchmaker?tab=profile" className="underline underline-offset-4">
                 Create your profile
               </Link>
             </>

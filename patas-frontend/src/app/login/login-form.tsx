@@ -6,6 +6,8 @@ import { useState } from "react";
 
 import { claimChosenUsername } from "@/app/confirm-email/actions";
 import { ChosenUsernameNotice } from "@/components/chosen-username-notice";
+import { buttonClass } from "@/components/ui/button-class";
+import { Notice } from "@/components/ui/notice";
 import { authClient } from "@/lib/auth-client";
 import type { ClaimResult } from "@/lib/chosen-username";
 import { signInErrorMessage } from "@/lib/email-verification";
@@ -47,8 +49,8 @@ export function LoginForm() {
     return (
       <div className="flex flex-col gap-4">
         <ChosenUsernameNotice result={claimFailed} />
-        <p className="text-sm">
-          <Link href="/animals" className="underline">
+        <p>
+          <Link href="/animals" className="link">
             Continue to the catalog
           </Link>
         </p>
@@ -58,35 +60,35 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 font-bold">
         Email
         <input
           name="email"
           type="email"
           required
           autoComplete="email"
-          className="rounded border border-neutral-400 px-3 py-2"
+          className="field"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 font-bold">
         Password
         <input
           name="password"
           type="password"
           required
           autoComplete="current-password"
-          className="rounded border border-neutral-400 px-3 py-2"
+          className="field"
         />
       </label>
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <Notice tone="danger" role="alert">
           {error}
-        </p>
+        </Notice>
       )}
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-neutral-900 px-3 py-2 text-white disabled:opacity-50"
+        className={buttonClass()}
       >
         {pending ? "Logging in…" : "Log in"}
       </button>

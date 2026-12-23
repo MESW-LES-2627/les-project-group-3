@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ResendConfirmationForm } from "@/components/resend-confirmation-form";
+import { buttonClass } from "@/components/ui/button-class";
+import { Notice } from "@/components/ui/notice";
 import { authClient } from "@/lib/auth-client";
 import {
   checkYourEmailMessage,
@@ -51,20 +53,17 @@ export function RegisterForm() {
   if (sentTo) {
     return (
       <div className="flex flex-col gap-4">
-        <div
-          role="status"
-          className="flex flex-col gap-2 rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
-        >
-          <p className="font-semibold">Check your email</p>
+        <Notice tone="ok" role="status">
+          <p className="font-bold">Check your email</p>
           <p>{checkYourEmailMessage(sentTo)}</p>
-        </div>
-        <p className="text-sm text-neutral-700">
+        </Notice>
+        <p className="text-muted">
           {EXISTING_ACCOUNT_NOTE}{" "}
-          <Link href="/forgot-password" className="underline">
+          <Link href="/forgot-password" className="link">
             Reset your password
           </Link>
         </p>
-        <p className="text-sm text-neutral-700">
+        <p className="text-muted">
           No email? Check your spam folder, or ask for a new link.
         </p>
         <ResendConfirmationForm email={sentTo} />
@@ -74,17 +73,17 @@ export function RegisterForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 font-bold">
         Name
         <input
           name="name"
           type="text"
           required
           autoComplete="name"
-          className="rounded border border-neutral-400 px-3 py-2"
+          className="field"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 font-bold">
         Username
         <input
           name="username"
@@ -94,23 +93,23 @@ export function RegisterForm() {
           maxLength={30}
           autoComplete="username"
           aria-describedby="username-rule"
-          className="rounded border border-neutral-400 px-3 py-2"
+          className="field"
         />
-        <span id="username-rule" className="text-xs text-neutral-600">
+        <span id="username-rule" className="text-[0.9375rem] font-normal leading-snug text-muted">
           {USERNAME_RULE} Others see it next to your name.
         </span>
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 font-bold">
         Email
         <input
           name="email"
           type="email"
           required
           autoComplete="email"
-          className="rounded border border-neutral-400 px-3 py-2"
+          className="field"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 font-bold">
         Password (at least 8 characters)
         <input
           name="password"
@@ -118,18 +117,18 @@ export function RegisterForm() {
           required
           minLength={8}
           autoComplete="new-password"
-          className="rounded border border-neutral-400 px-3 py-2"
+          className="field"
         />
       </label>
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <Notice tone="danger" role="alert">
           {error}
-        </p>
+        </Notice>
       )}
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-neutral-900 px-3 py-2 text-white disabled:opacity-50"
+        className={buttonClass()}
       >
         {pending ? "Creating account…" : "Create account"}
       </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
   useId,
   useState,
@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import {
   LOG_ENTRY_MAX,
   groupLog,
@@ -64,10 +65,8 @@ function useLocalToday(): string | null {
 }
 
 const CELL = "px-3 py-3 align-top sm:px-4";
-const FIELD =
-  "w-full rounded-xl bg-background px-3 text-sm text-ink ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
 const ICON_BUTTON =
-  "grid size-11 place-items-center rounded-xl text-muted transition hover:bg-background disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
+  "grid size-11 place-items-center rounded-lg text-muted transition-colors hover:bg-mist disabled:opacity-40";
 
 // US-38: the private log each side keeps on a request (ADR 0036), as a table of
 // dated entries. Saved by the backend; after each change the action refreshes the
@@ -148,10 +147,10 @@ export function ConversationLog({
   // the table through its id.
   function editRow(key: string) {
     return (
-      <tr key={key} className="border-t border-line bg-leaf/5">
+      <tr key={key} className="border-t border-line bg-mist">
         <td colSpan={columns} className={CELL}>
           <div className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start">
-            <label className="grid gap-1 text-xs font-semibold uppercase tracking-wide text-muted">
+            <label className="grid gap-1 font-bold">
               Date
               <input
                 form={formId}
@@ -159,10 +158,10 @@ export function ConversationLog({
                 required
                 value={day}
                 onChange={(event) => setDay(event.target.value)}
-                className={`${FIELD} min-h-11 w-auto normal-case tracking-normal`}
+                className="field w-auto"
               />
             </label>
-            <label className="grid gap-1 text-xs font-semibold uppercase tracking-wide text-muted">
+            <label className="grid gap-1 font-bold">
               Note
               <textarea
                 form={formId}
@@ -170,18 +169,18 @@ export function ConversationLog({
                 value={text}
                 maxLength={LOG_ENTRY_MAX}
                 onChange={(event) => setText(event.target.value)}
-                className={`${FIELD} resize-y py-2 font-normal normal-case tracking-normal`}
+                className="field resize-y"
               />
-              <span className="text-right font-normal normal-case tracking-normal">
+              <span className="text-right text-sm font-normal text-muted">
                 {text.trim().length}/{LOG_ENTRY_MAX}
               </span>
             </label>
-            <div className="flex gap-2 sm:flex-col sm:pt-5">
+            <div className="flex gap-2 sm:flex-col sm:pt-7">
               <button
                 type="submit"
                 form={formId}
                 disabled={pending}
-                className="min-h-11 rounded-xl bg-forest px-4 text-sm font-semibold text-white transition hover:bg-forest/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className={buttonClass()}
               >
                 {pending ? "Saving…" : "Save"}
               </button>
@@ -189,7 +188,7 @@ export function ConversationLog({
                 type="button"
                 onClick={close}
                 disabled={pending}
-                className="min-h-11 rounded-xl px-4 text-sm font-semibold text-muted ring-1 ring-line transition hover:text-forest disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className={buttonClass("secondary")}
               >
                 Cancel
               </button>
@@ -207,7 +206,7 @@ export function ConversationLog({
     const label = formatDay(entry.entry_date);
     return (
       <tr key={entry.id} className="border-t border-line">
-        <td className={`${CELL} whitespace-nowrap font-semibold text-forest`}>
+        <td className={`${CELL} whitespace-nowrap font-bold`}>
           <time dateTime={entry.entry_date}>
             <span className="sm:hidden">
               {formatDay(entry.entry_date, SHORT_DAY)}
@@ -229,18 +228,18 @@ export function ConversationLog({
                 // One form at a time, so an open draft is never thrown away.
                 disabled={pending || editing !== null}
                 aria-label={`Edit the entry of ${label}`}
-                className={`${ICON_BUTTON} hover:text-forest`}
+                className={`${ICON_BUTTON} hover:text-ink`}
               >
-                <Pencil aria-hidden="true" className="size-4" />
+                <Pencil aria-hidden="true" className="size-5" />
               </button>
               <button
                 type="button"
                 onClick={() => erase(entry)}
                 disabled={pending || editing !== null}
                 aria-label={`Delete the entry of ${label}`}
-                className={`${ICON_BUTTON} hover:text-red-700`}
+                className={`${ICON_BUTTON} hover:text-danger`}
               >
-                <Trash2 aria-hidden="true" className="size-4" />
+                <Trash2 aria-hidden="true" className="size-5" />
               </button>
             </div>
           </td>
@@ -253,11 +252,11 @@ export function ConversationLog({
   function group(title: string, rows: readonly LogEntry[]): ReactNode {
     return (
       <tbody>
-        <tr className="border-t border-line bg-background">
+        <tr className="border-t border-line bg-mist">
           <th
             scope="colgroup"
             colSpan={columns}
-            className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted sm:px-4"
+            className="px-3 py-2 text-left font-bold sm:px-4"
           >
             {title}
           </th>
@@ -272,38 +271,39 @@ export function ConversationLog({
 
   return (
     <section aria-labelledby="log-heading" className="grid gap-3">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id="log-heading" className="text-lg font-semibold text-forest">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="log-heading" className="font-sign text-3xl font-extrabold leading-none">
           My log
         </h2>
-        <p className="text-sm text-muted">Only you can see this.</p>
+        <p className="text-muted">Only you can see this.</p>
         {editable ? (
           <button
             type="button"
             onClick={() => open({ kind: "new" })}
             disabled={pending || editing !== null}
-            className="ml-auto min-h-11 rounded-xl px-4 text-sm font-semibold text-forest ring-1 ring-line transition hover:bg-surface disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            className={`ml-auto ${buttonClass("secondary", "sm")}`}
           >
-            + New entry
+            <Plus aria-hidden="true" className="size-5" />
+            New entry
           </button>
         ) : null}
       </div>
 
       {!editable ? (
-        <p className="text-sm text-muted">
+        <p className="text-muted">
           This request has ended: your log can still be read but no longer
           changed.
         </p>
       ) : null}
 
       {error ? (
-        <p role="alert" className="text-sm font-medium text-red-700">
+        <p role="alert" className="font-bold text-danger">
           {error}
         </p>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
-        <table className="w-full table-fixed border-collapse text-sm">
+      <div className="overflow-hidden rounded-2xl bg-surface shadow-card">
+        <table className="w-full table-fixed border-collapse">
           <caption className="sr-only">
             Your private notes and reminders on this request
           </caption>
@@ -313,7 +313,7 @@ export function ConversationLog({
             {editable ? <col className="w-24 sm:w-28" /> : null}
           </colgroup>
           <thead>
-            <tr className="text-left text-xs font-semibold uppercase tracking-wide text-muted">
+            <tr className="text-left font-bold">
               <th scope="col" className="px-3 py-2 sm:px-4">
                 Date
               </th>

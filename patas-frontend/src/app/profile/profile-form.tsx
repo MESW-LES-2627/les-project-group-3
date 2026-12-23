@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   startTransition,
   useActionState,
@@ -9,9 +8,11 @@ import {
   type FormEvent,
 } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
+import { Notice } from "@/components/ui/notice";
+import { PersonPhoto } from "@/components/ui/person-photo";
 import {
   BIO_MAX_LENGTH,
-  personInitials,
   validateProfilePhotoFile,
 } from "@/lib/profile";
 import { USERNAME_RULE } from "@/lib/username";
@@ -121,52 +122,35 @@ export function ProfileForm({
   }
 
   return (
-    <form action={formAction} onSubmit={submit} className="flex flex-col gap-6">
+    <form action={formAction} onSubmit={submit} className="flex max-w-2xl flex-col gap-stack">
       <input type="hidden" name="photo_url" value={photoUrl ?? ""} />
 
       {state.error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-        >
+        <Notice tone="danger" role="alert">
           {state.error}
-        </div>
+        </Notice>
       )}
 
       {state.success && (
-        <div
-          role="status"
-          className="rounded-xl border border-leaf/30 bg-leaf/10 p-4 text-sm text-forest"
-        >
+        <Notice tone="ok" role="status">
           Profile updated successfully!
-        </div>
+        </Notice>
       )}
 
       <div>
-        <span className="block text-sm font-medium text-forest">
+        <span className="block text-lg font-bold leading-tight">
           Profile photo
         </span>
         <div className="mt-3 flex flex-wrap items-center gap-4">
-          {photoUrl ? (
-            <Image
-              src={photoUrl}
-              alt={`${initialName} profile photo`}
-              width={80}
-              height={80}
-              unoptimized
-              className="size-20 rounded-full border border-line object-cover"
-            />
-          ) : (
-            <div
-              aria-hidden="true"
-              className="flex size-20 items-center justify-center rounded-full border border-line bg-leaf-tint text-xl font-semibold text-forest"
-            >
-              {personInitials(initialName)}
-            </div>
-          )}
+          <PersonPhoto
+            url={photoUrl}
+            name={initialName}
+            className="size-28 text-4xl"
+          />
 
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-forest transition hover:border-forest hover:bg-leaf/5">
+            <label
+              className={`cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-petrol ${buttonClass("secondary", "sm")}`}>
               <span>
                 {uploading
                   ? "Uploading…"
@@ -177,7 +161,7 @@ export function ProfileForm({
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                className="hidden"
+                className="sr-only"
                 onChange={handlePhotoChange}
                 disabled={uploading}
               />
@@ -187,19 +171,19 @@ export function ProfileForm({
                 type="button"
                 onClick={removePhoto}
                 disabled={uploading}
-                className="inline-flex min-h-10 items-center justify-center rounded-xl px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                className={buttonClass("quietDanger", "sm")}
               >
                 Remove photo
               </button>
             )}
           </div>
         </div>
-        <p className="mt-2 text-xs text-muted">
+        <p className="mt-2 text-[0.9375rem] leading-snug text-muted">
           JPEG, PNG, or WebP up to 5 MB. Remember to save changes after updating
           or removing your photo.
         </p>
         {uploadError && (
-          <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+          <p role="alert" className="mt-2 font-bold text-danger">
             {uploadError}
           </p>
         )}
@@ -208,7 +192,7 @@ export function ProfileForm({
       <div>
         <label
           htmlFor="email"
-          className="block text-sm font-medium text-forest"
+          className="block text-lg font-bold leading-tight"
         >
           Email address
         </label>
@@ -218,15 +202,15 @@ export function ProfileForm({
           value={email}
           readOnly
           disabled
-          className="mt-2 w-full cursor-not-allowed rounded-xl border border-line bg-surface/50 px-4 py-2.5 text-sm text-muted shadow-sm"
+          className="field mt-2"
         />
-        <p className="mt-1 text-xs text-muted">Email cannot be changed.</p>
+        <p className="mt-1 text-[0.9375rem] leading-snug text-muted">Email cannot be changed.</p>
       </div>
 
       <div>
         <label
           htmlFor="name"
-          className="block text-sm font-medium text-forest"
+          className="block text-lg font-bold leading-tight"
         >
           Full name
         </label>
@@ -236,14 +220,14 @@ export function ProfileForm({
           type="text"
           defaultValue={initialName}
           required
-          className="mt-2 w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-forest shadow-sm focus:border-forest focus:outline-none focus:ring-1 focus:ring-forest"
+          className="field mt-2"
         />
       </div>
 
       <div>
         <label
           htmlFor="username"
-          className="block text-sm font-medium text-forest"
+          className="block text-lg font-bold leading-tight"
         >
           Username
         </label>
@@ -257,9 +241,9 @@ export function ProfileForm({
           maxLength={30}
           autoComplete="username"
           aria-describedby="username-rule"
-          className="mt-2 w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-forest shadow-sm focus:border-forest focus:outline-none focus:ring-1 focus:ring-forest"
+          className="field mt-2"
         />
-        <p id="username-rule" className="mt-1 text-xs text-muted">
+        <p id="username-rule" className="mt-1 text-[0.9375rem] leading-snug text-muted">
           {USERNAME_RULE} Nobody else can have it.
         </p>
       </div>
@@ -268,11 +252,11 @@ export function ProfileForm({
         <div className="flex items-baseline justify-between gap-2">
           <label
             htmlFor="bio"
-            className="block text-sm font-medium text-forest"
+            className="block text-lg font-bold leading-tight"
           >
             Short description
           </label>
-          <span className="text-xs text-muted">
+          <span className="text-[0.9375rem] leading-snug text-muted">
             {bio.trim().length} / {BIO_MAX_LENGTH}
           </span>
         </div>
@@ -285,21 +269,21 @@ export function ProfileForm({
           onChange={(event) => setBio(event.target.value)}
           placeholder="Tell animal owners a little about yourself and your home."
           aria-describedby="bio-hint"
-          className="mt-2 w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-forest shadow-sm focus:border-forest focus:outline-none focus:ring-1 focus:ring-forest"
+          className="field mt-2"
         />
-        <p id="bio-hint" className="mt-1 text-xs text-muted">
+        <p id="bio-hint" className="mt-1 text-[0.9375rem] leading-snug text-muted">
           Optional. Shown to owners alongside your Matchmaker profile when you
           request to adopt. Leave blank to remove.
         </p>
       </div>
 
-      <div className="flex justify-end pt-2">
+      <div className="border-t border-line pt-6">
         <button
           type="submit"
           disabled={isPending || uploading}
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-50"
+          className={buttonClass()}
         >
-          {isPending ? "Saving..." : "Save changes"}
+          {isPending ? "Saving…" : "Save changes"}
         </button>
       </div>
     </form>

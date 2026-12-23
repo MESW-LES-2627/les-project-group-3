@@ -10,9 +10,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
+import { PeekingAnimal } from "@/components/brand/animals";
 import { LogoutButton } from "@/components/logout-button";
+import { buttonClass } from "@/components/ui/button-class";
 import {
   ALL_LINKS,
   MY_LINKS,
@@ -53,16 +55,11 @@ export function MyPatasMenu({ name, reportsLink }: Props) {
         aria-expanded={open}
         aria-controls={panelId}
         data-open={open}
-        className="menu-button inline-flex min-h-10 items-center gap-2 rounded-full bg-forest py-1.5 pl-1.5 pr-3 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest data-[open=true]:ring-4 data-[open=true]:ring-leaf/25"
+        className={buttonClass("accent", "sm")}
       >
-        <span className="menu-paw grid size-7 place-items-center rounded-full bg-sunlight text-forest">
-          <PawPrint aria-hidden className="size-4" />
-        </span>
-        <span>My Patas</span>
+        My Patas
         {mine ? (
-          <span className="hidden font-normal text-white/80 md:inline">
-            · {mine.label}
-          </span>
+          <span className="hidden font-medium md:inline">{mine.label}</span>
         ) : null}
         <ChevronDown aria-hidden className="menu-chevron size-4" />
       </button>
@@ -72,11 +69,20 @@ export function MyPatasMenu({ name, reportsLink }: Props) {
         id={panelId}
         inert={!open}
         data-open={open}
-        className="menu-panel absolute inset-x-3 top-full z-40 mt-2 rounded-2xl border border-line bg-surface p-3 shadow-[0_12px_32px_rgba(24,59,50,0.14)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-80"
+        className="menu-panel absolute inset-x-3 top-full z-40 mt-2 overflow-hidden rounded-2xl bg-surface text-ink shadow-[0_20px_48px_-10px_rgb(16_39_46/0.5)] [--focus-ring:var(--color-petrol)] sm:inset-x-auto sm:right-0 sm:top-[calc(100%+0.75rem)] sm:w-88"
       >
+        <div className="flex items-end justify-between gap-3 bg-mist pl-5 pr-3 pt-4">
+          <p className="min-w-0 truncate pb-4 font-sign text-3xl font-extrabold leading-none">
+            Hello, {name}
+          </p>
+          <div aria-hidden className="shrink-0 overflow-hidden">
+            <PeekingAnimal species="cat" className="menu-peek -mb-px w-24" />
+          </div>
+        </div>
+
         <nav
           aria-label="Browse"
-          className="mb-3 grid grid-cols-2 gap-2 sm:hidden"
+          className="grid grid-cols-2 gap-2 px-3 pt-3 sm:hidden"
         >
           {PUBLIC_LINKS.map((link) => (
             <Link
@@ -84,49 +90,42 @@ export function MyPatasMenu({ name, reportsLink }: Props) {
               href={link.href}
               onClick={close}
               aria-current={current?.href === link.href ? "page" : undefined}
-              className="flex min-h-11 items-center justify-center rounded-xl border border-line text-sm font-semibold text-forest aria-[current=page]:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              className="flex min-h-12 items-center justify-center rounded-lg bg-mist px-2 text-center font-bold leading-tight aria-[current=page]:bg-petrol aria-[current=page]:text-white"
             >
               {link.label}
             </Link>
           ))}
         </nav>
 
-        <p className="truncate px-1 pb-2.5 text-sm text-muted">Hello, {name}</p>
-
-        <nav aria-label="My Patas">
-          <ul className="grid grid-cols-2 gap-2">
-            {MY_LINKS.map((link, index) => {
+        <nav aria-label="My Patas" className="p-3">
+          <ul className="grid gap-1">
+            {MY_LINKS.map((link) => {
               const Icon = ICONS[link.href];
               const here = current?.href === link.href;
               return (
-                <li
-                  key={link.href}
-                  className="menu-tile"
-                  // The CSS waits this long before showing the tile, except with
-                  // reduced motion.
-                  style={
-                    { "--tile-delay": `${40 * (index + 1)}ms` } as CSSProperties
-                  }
-                >
+                <li key={link.href}>
                   <Link
                     href={link.href}
                     onClick={close}
                     aria-current={here ? "page" : undefined}
-                    className={`block h-full rounded-xl border p-3 transition hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
-                      here ? "border-forest bg-leaf-tint" : "border-line"
-                    }`}
+                    className="group flex min-h-14 items-center gap-3.5 rounded-xl px-3 py-2 transition-colors hover:bg-mist aria-[current=page]:bg-petrol aria-[current=page]:text-white"
                   >
                     {Icon ? (
-                      <Icon aria-hidden className="mb-1.5 size-5 text-leaf" />
+                      <Icon
+                        aria-hidden
+                        className="size-6 shrink-0 text-petrol group-aria-[current=page]:text-apricot"
+                      />
                     ) : null}
-                    <span className="block text-sm font-semibold text-forest">
-                      {link.label}
-                    </span>
-                    {link.hint ? (
-                      <span className="mt-0.5 block text-xs text-muted">
-                        {link.hint}
+                    <span className="min-w-0">
+                      <span className="block font-bold leading-tight">
+                        {link.label}
                       </span>
-                    ) : null}
+                      {link.hint ? (
+                        <span className="block text-sm leading-tight text-muted group-aria-[current=page]:text-white/85">
+                          {link.hint}
+                        </span>
+                      ) : null}
+                    </span>
                   </Link>
                 </li>
               );
@@ -134,8 +133,8 @@ export function MyPatasMenu({ name, reportsLink }: Props) {
           </ul>
         </nav>
 
-        <div className="mt-3 flex items-center justify-between gap-3 border-t border-line px-1 pt-3">
-          <div className="text-sm">{reportsLink}</div>
+        <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-3">
+          <div>{reportsLink}</div>
           <LogoutButton />
         </div>
       </div>

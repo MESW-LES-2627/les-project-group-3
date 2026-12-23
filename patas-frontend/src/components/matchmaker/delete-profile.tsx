@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import type { DeleteOutcome, FormWording } from "@/lib/matchmaker-profile";
 
 import { FieldError } from "./field-error";
@@ -12,9 +13,6 @@ type DeleteProfileProps = {
   onDeleted: () => void;
   wording: FormWording["remove"];
 };
-
-const BUTTON =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60";
 
 // Deleting needs a second, deliberate step, inline rather than in a dialog.
 export function DeleteProfile({
@@ -40,10 +38,10 @@ export function DeleteProfile({
 
   return (
     <section aria-labelledby="delete-heading" className="py-10">
-      <h2 id="delete-heading" className="text-xl font-semibold text-forest">
+      <h2 id="delete-heading" className="font-sign text-3xl font-extrabold leading-none">
         {wording.title}
       </h2>
-      <p className="mt-1 max-w-prose text-sm leading-6 text-muted">
+      <p className="mt-2 max-w-prose text-muted">
         {wording.why}
       </p>
       {confirming ? (
@@ -55,7 +53,7 @@ export function DeleteProfile({
           }}
           className="mt-5 flex flex-wrap items-center gap-3"
         >
-          <p className="w-full text-sm font-medium text-forest sm:w-auto">
+          <p className="w-full font-bold sm:w-auto">
             {wording.question}
           </p>
           <button
@@ -63,7 +61,7 @@ export function DeleteProfile({
             autoFocus
             disabled={pending}
             onClick={() => setConfirming(false)}
-            className={`${BUTTON} border border-muted/75 text-forest hover:bg-leaf/10`}
+            className={buttonClass("secondary")}
           >
             Keep it
           </button>
@@ -71,7 +69,7 @@ export function DeleteProfile({
             type="button"
             disabled={pending}
             onClick={confirmDelete}
-            className={`${BUTTON} bg-red-700 text-white hover:bg-red-800`}
+            className={buttonClass("danger")}
           >
             {pending ? wording.pending : wording.confirm}
           </button>
@@ -80,9 +78,9 @@ export function DeleteProfile({
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className={`${BUTTON} mt-5 border border-red-700 text-red-700 hover:bg-red-700 hover:text-white`}
+          className={`mt-5 ${buttonClass("dangerOutline")}`}
         >
-          <Trash2 aria-hidden="true" className="size-4" />
+          <Trash2 aria-hidden="true" className="size-5" />
           {wording.title}
         </button>
       )}

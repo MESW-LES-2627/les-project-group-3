@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import { FieldError } from "@/components/matchmaker/field-error";
 import {
   ANSWER_MESSAGES,
@@ -19,12 +20,8 @@ type AnswerPanelProps = {
   action: AnswerAction;
 };
 
-const PRIMARY =
-  "inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-5 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60";
-const SECONDARY =
-  "inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-surface px-5 text-sm font-semibold text-muted transition hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60";
-const TEXTAREA =
-  "w-full rounded-xl border border-muted/75 bg-surface px-3 py-2.5 text-sm text-forest outline-none transition focus-visible:border-leaf focus-visible:ring-2 focus-visible:ring-leaf/30";
+const PRIMARY = buttonClass();
+const SECONDARY = buttonClass("secondary");
 
 const BUTTON_LABEL: Record<OwnerAnswer, string> = {
   accept: "Accept",
@@ -120,7 +117,7 @@ export function AnswerPanel({
 
   if (choice === null) {
     return (
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+      <div className="flex flex-wrap gap-3">
         {answers.map((answer, index) => (
           <button
             key={answer}
@@ -149,9 +146,9 @@ export function AnswerPanel({
       noValidate
       aria-labelledby={titleId}
       aria-busy={pending}
-      className="mt-4 border-t border-line pt-4"
+      className="w-full rounded-xl bg-porcelain p-panel"
     >
-      <h4 id={titleId} className="text-sm font-semibold text-forest">
+      <h4 id={titleId} className="font-sign text-2xl font-extrabold leading-none">
         {copy.question}
       </h4>
 
@@ -163,7 +160,7 @@ export function AnswerPanel({
 
       <label
         htmlFor={noteId}
-        className="mt-3 block text-sm font-medium text-forest"
+        className="mt-4 block font-bold"
       >
         Note for the applicant (optional)
       </label>
@@ -176,7 +173,7 @@ export function AnswerPanel({
         onChange={(event) => setNote(event.target.value)}
         aria-invalid={fieldError !== null}
         aria-describedby={fieldError ? `${countId} ${errorId}` : countId}
-        className={`mt-2 ${TEXTAREA}`}
+        className="field mt-2"
       />
       <div className="mt-1 flex items-start justify-between gap-4">
         <div>
@@ -186,8 +183,8 @@ export function AnswerPanel({
           id={countId}
           className={
             trimmedLength > NOTE_MAX
-              ? "text-xs font-medium text-red-700"
-              : "text-xs text-muted"
+              ? "text-sm font-bold text-danger"
+              : "text-sm text-muted"
           }
         >
           {trimmedLength} / {NOTE_MAX}

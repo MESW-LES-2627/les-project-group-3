@@ -3,8 +3,8 @@ import Link from "next/link";
 
 import { requestToAdoptAction } from "@/app/animals/[id]/actions";
 import { withdrawRequestAction } from "@/app/requests/actions";
+import { RequestStatusTag } from "@/components/ui/status-tag";
 import { getMyApplication } from "@/lib/adoption-api";
-import { applicationStatusLabel } from "@/lib/adoption-status";
 import { auth } from "@/lib/auth";
 
 import { RequestForm } from "./request-form";
@@ -35,9 +35,9 @@ export async function AdoptionSection({
   return (
     <section
       aria-labelledby="adoption-heading"
-      className="mt-6 border-t border-line pt-5"
+      className="mt-stack rounded-2xl bg-surface p-card shadow-card"
     >
-      <h2 id="adoption-heading" className="text-lg font-semibold text-forest">
+      <h2 id="adoption-heading" className="font-sign text-3xl font-extrabold leading-none">
         Adopt {animalName}
       </h2>
       <div className="mt-4">
@@ -48,8 +48,8 @@ export async function AdoptionSection({
             animalStatus={animalStatus}
           />
         ) : (
-          <p className="text-sm text-muted">
-            <Link href="/login" className="font-semibold text-forest underline">
+          <p className="text-muted">
+            <Link href="/login" className="link">
               Log in
             </Link>{" "}
             to ask to adopt {animalName}.
@@ -69,7 +69,7 @@ async function SignedInAdoption({
 
   if (mine.kind === "unavailable") {
     return (
-      <p className="text-sm text-muted">
+      <p className="text-muted">
         Requests are not available right now, please try again later.
       </p>
     );
@@ -78,13 +78,11 @@ async function SignedInAdoption({
   if (mine.kind === "active") {
     return (
       <div>
-        <p className="flex items-center gap-2 text-sm font-medium text-forest">
+        <p className="flex items-center gap-3 font-bold">
           Your request
-          <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-forest ring-1 ring-line">
-            {applicationStatusLabel(mine.application.status)}
-          </span>
+          <RequestStatusTag status={mine.application.status} />
         </p>
-        <p className="mt-2 whitespace-pre-wrap text-sm text-muted">
+        <p className="mt-2 whitespace-pre-wrap text-muted">
           {mine.application.note}
         </p>
         <div className="mt-4 flex flex-wrap items-start gap-4">
@@ -97,7 +95,7 @@ async function SignedInAdoption({
           />
           <Link
             href="/requests"
-            className="py-1.5 text-xs font-semibold text-forest underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            className="link inline-flex min-h-10 items-center"
           >
             See all your requests
           </Link>
@@ -107,7 +105,7 @@ async function SignedInAdoption({
   }
   if (animalStatus !== "available") {
     return (
-      <p className="text-sm text-muted">
+      <p className="text-muted">
         {animalName} is not taking requests right now.
       </p>
     );

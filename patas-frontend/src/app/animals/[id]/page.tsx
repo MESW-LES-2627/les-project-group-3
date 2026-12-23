@@ -1,17 +1,21 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { AdoptionSection } from "@/components/adoption/adoption-section";
 import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
+import { PhotoGallery } from "@/components/animal/photo-gallery";
 import { FitSection } from "@/components/compatibility/fit-section";
 import { ReportButton } from "@/components/report-button";
+import { BackLink } from "@/components/ui/back-link";
+import { Loading } from "@/components/ui/loading";
+import { NamePlate } from "@/components/ui/name-plate";
+import { Notice } from "@/components/ui/notice";
+import { AnimalStatusTag } from "@/components/ui/status-tag";
 import { submitReportAction } from "@/app/reports/actions";
-import { animalStatusLabel } from "@/lib/adoption-status";
-import { districtLabel } from "@/lib/animal-profile";
+import { ageLabel, animalSummary, districtLabel } from "@/lib/animal-profile";
 import { auth } from "@/lib/auth";
 import { backendUrl } from "@/lib/backend";
 import { getActiveReportTargets } from "@/lib/reports-api";
@@ -56,7 +60,7 @@ type Animal = {
 
 type DetailItem = {
   label: string;
-  value: string | number | null;
+  value: string | null;
 };
 
 async function getAnimal(id: string): Promise<Animal | null> {
@@ -108,32 +112,23 @@ function formatValue(value: string): string {
   return value.replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase());
 }
 
-function DetailGroup({
-  title,
-  items,
-}: {
-  title: string;
-  items: DetailItem[];
-}) {
+function DetailGroup({ title, items }: { title: string; items: DetailItem[] }) {
   return (
-    <section className="border-t border-line pt-5" aria-label={title}>
-      <h2 className="text-lg font-semibold text-forest">{title}</h2>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
+    <section aria-label={title}>
+      <h2 className="font-sign text-3xl font-extrabold leading-none">{title}</h2>
+      <dl className="mt-3 grid gap-x-10 sm:grid-cols-2">
         {items.map(({ label, value }) => (
-          <div key={label}>
-            <dt className="text-xs font-medium text-muted">{label}</dt>
+          <div
+            key={label}
+            className="flex items-baseline justify-between gap-4 border-b border-line py-2.5"
+          >
+            <dt className="text-muted">{label}</dt>
             <dd
               className={
-                value === null
-                  ? "mt-1 text-sm text-muted"
-                  : "mt-1 text-sm font-semibold text-forest"
+                value === null ? "whitespace-nowrap text-right text-muted" : "text-right font-bold"
               }
             >
-              {value === null
-                ? "Not provided"
-                : typeof value === "number"
-                  ? `${value} months`
-                  : formatValue(value)}
+              {value === null ? "Not provided" : formatValue(value)}
             </dd>
           </div>
         ))}
@@ -145,8 +140,8 @@ function DetailGroup({
 function TextDetail({ title, value }: { title: string; value: string | null }) {
   return (
     <section>
-      <h2 className="text-sm font-semibold text-forest">{title}</h2>
-      <p className="mt-1 whitespace-pre-wrap text-sm text-muted">
+      <h2 className="font-sign text-3xl font-extrabold leading-none">{title}</h2>
+      <p className="mt-2 max-w-prose whitespace-pre-wrap text-muted">
         {value ?? "Not provided"}
       </p>
     </section>
@@ -182,150 +177,150 @@ async function AnimalDetail({ params }: Props) {
       : false;
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
+    <>
       {animal.is_removed_by_admin ? (
-        <AdminRemovalNotice reason={animal.admin_removal_reason} />
+        <div className="mb-6">
+          <AdminRemovalNotice reason={animal.admin_removal_reason} />
+        </div>
       ) : animal.adoption_status === "unavailable" ? (
-        <p className="mb-6 rounded-xl bg-muted/10 px-4 py-3 text-sm text-muted">
+        <Notice className="mb-6">
           Only you can see this page: {animal.name} is not visible in the
           catalog. Republish it from{" "}
-          <Link href="/animals/mine" className="font-semibold text-forest underline">
+          <Link href="/animals/mine" className="link">
             My animals
           </Link>{" "}
           to show it again.
-        </p>
+        </Notice>
       ) : null}
-      {animal.photo_urls.length > 0 && (
-        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {animal.photo_urls.map((url, index) => (
-            <Image
-              key={url}
-              src={url}
-              alt={`${animal.name} photo ${index + 1}`}
-              width={600}
-              height={600}
-              unoptimized
-              className="aspect-square w-full rounded-xl border border-line object-cover"
+
+      <div className="grid gap-stack lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-x-12">
+        <PhotoGallery
+          name={animal.name}
+          species={animal.species}
+          urls={animal.photo_urls}
+        />
+
+        {/* On a wide screen the name and the request stay beside the whole profile. */}
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="lg:sticky lg:top-6">
+            <h1>
+              <NamePlate className="text-[clamp(3.75rem,8vw,5.5rem)] motion-safe:animate-hang">
+                {animal.name}
+              </NamePlate>
+            </h1>
+            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <AnimalStatusTag status={animal.adoption_status} />
+              {animal.is_removed_by_admin ? (
+                <span className="rounded-md bg-danger-soft px-2.5 py-1 text-sm font-bold leading-tight text-danger">
+                  Removed by administrator
+                </span>
+              ) : null}
+              <p className="text-lg font-bold leading-tight">{animalSummary(animal)}</p>
+            </div>
+            <p className="mt-2 text-muted">
+              Published by {personLabel(animal.owner_name, animal.owner_username)}
+            </p>
+
+            {/* On a phone the request comes first; the fit is worth a look before it. */}
+            {session?.user.id !== animal.owner_id ? (
+              <a href="#fit" className="link mt-5 inline-block lg:hidden">
+                See how well {animal.name} fits your home first
+              </a>
+            ) : null}
+
+            <AdoptionSection
+              animalId={animal.id}
+              animalName={animal.name}
+              ownerId={animal.owner_id}
+              animalStatus={animal.adoption_status}
             />
-          ))}
+
+            {session && session.user.id !== animal.owner_id ? (
+              <div className="mt-6">
+                <ReportButton
+                  target={reportTarget}
+                  action={submitReportAction}
+                  initiallySubmitted={hasActiveReport}
+                />
+              </div>
+            ) : null}
+          </div>
         </div>
-      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="rounded-full bg-leaf/10 px-3 py-1 text-xs font-semibold capitalize text-leaf">
-          {formatValue(animal.species)}
-        </span>
-        <span className="rounded-full bg-sunlight/20 px-3 py-1 text-xs font-medium text-forest">
-          {animalStatusLabel(animal.adoption_status)}
-        </span>
-      </div>
-
-      <h1 className="mt-4 text-3xl font-bold text-forest sm:text-4xl">
-        {animal.name}
-      </h1>
-      {animal.is_removed_by_admin ? (
-        <span className="mt-3 inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
-          Removed by administrator
-        </span>
-      ) : null}
-
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          Published by {personLabel(animal.owner_name, animal.owner_username)}
-        </p>
-        {session && session.user.id !== animal.owner_id ? (
-          <ReportButton
-            target={reportTarget}
-            action={submitReportAction}
-            initiallySubmitted={hasActiveReport}
+        <div className="grid content-start gap-section lg:col-start-1 lg:row-start-2">
+          <div id="fit" className="scroll-mt-6 empty:hidden">
+            <FitSection
+              animalId={animal.id}
+              animalName={animal.name}
+              ownerId={animal.owner_id}
+            />
+          </div>
+          <DetailGroup
+            title="About"
+            items={[
+              {
+                label: "Age",
+                value:
+                  animal.age_in_months === null
+                    ? null
+                    : ageLabel(animal.age_in_months),
+              },
+              { label: "Sex", value: animal.sex },
+              { label: "Neutered status", value: animal.is_neutered },
+              { label: "Size", value: animal.size },
+              {
+                label: "District",
+                value: animal.district && districtLabel(animal.district),
+              },
+            ]}
           />
-        ) : null}
-      </div>
-
-      <div className="mt-6 space-y-6">
-        <DetailGroup
-          title="About"
-          items={[
-            {
-              label: "Age",
-              value: animal.age_in_months,
-            },
-            { label: "Sex", value: animal.sex },
-            { label: "Neutered status", value: animal.is_neutered },
-            { label: "Size", value: animal.size },
-            {
-              label: "District",
-              value: animal.district && districtLabel(animal.district),
-            },
-          ]}
-        />
-        <DetailGroup
-          title="Daily care"
-          items={[
-            { label: "Activity level", value: animal.activity_level },
-            { label: "Space requirement", value: animal.space_requirement },
-            { label: "Shedding", value: animal.shedding },
-            { label: "Grooming needs", value: animal.grooming_needs },
-            { label: "Training needs", value: animal.training_needs },
-            {
-              label: "Tolerance for time alone",
-              value: animal.tolerance_for_time_alone,
-            },
-            { label: "Noise level", value: animal.noise_level },
-          ]}
-        />
-        <DetailGroup
-          title="Compatibility"
-          items={[
-            {
-              label: "With children",
-              value: animal.behaves_well_with_children,
-            },
-            { label: "With dogs", value: animal.behaves_well_with_dogs },
-            { label: "With cats", value: animal.behaves_well_with_cats },
-            {
-              label: "With other animals",
-              value: animal.behaves_well_with_other_animals,
-            },
-            {
-              label: "Suitable for first-time owners",
-              value: animal.suitable_for_first_time_owners,
-            },
-          ]}
-        />
-        <section className="space-y-4 border-t border-line pt-5">
+          <DetailGroup
+            title="Daily care"
+            items={[
+              { label: "Activity level", value: animal.activity_level },
+              { label: "Space requirement", value: animal.space_requirement },
+              { label: "Shedding", value: animal.shedding },
+              { label: "Grooming needs", value: animal.grooming_needs },
+              { label: "Training needs", value: animal.training_needs },
+              {
+                label: "Tolerance for time alone",
+                value: animal.tolerance_for_time_alone,
+              },
+              { label: "Noise level", value: animal.noise_level },
+            ]}
+          />
+          <DetailGroup
+            title="Compatibility"
+            items={[
+              {
+                label: "With children",
+                value: animal.behaves_well_with_children,
+              },
+              { label: "With dogs", value: animal.behaves_well_with_dogs },
+              { label: "With cats", value: animal.behaves_well_with_cats },
+              {
+                label: "With other animals",
+                value: animal.behaves_well_with_other_animals,
+              },
+              {
+                label: "Suitable for first-time owners",
+                value: animal.suitable_for_first_time_owners,
+              },
+            ]}
+          />
           <TextDetail title="Special care" value={animal.special_care_notes} />
           <TextDetail title="Other details" value={animal.other_details} />
-        </section>
+        </div>
       </div>
-
-      <FitSection
-        animalId={animal.id}
-        animalName={animal.name}
-        ownerId={animal.owner_id}
-      />
-
-      <AdoptionSection
-        animalId={animal.id}
-        animalName={animal.name}
-        ownerId={animal.owner_id}
-        animalStatus={animal.adoption_status}
-      />
-    </section>
+    </>
   );
 }
 
 export default function AnimalDetailPage({ params }: Props) {
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14">
-      <Link
-        href="/animals"
-        className="inline-flex items-center text-sm font-medium text-muted transition hover:text-forest"
-      >
-        ← Back to animals
-      </Link>
-
-      <Suspense fallback={<p>Loading animal profile...</p>}>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-stack px-4 py-8 sm:px-6">
+      <BackLink href="/animals">Back to animals</BackLink>
+      <Suspense fallback={<Loading>Loading animal profile…</Loading>}>
         <AnimalDetail params={params} />
       </Suspense>
     </main>

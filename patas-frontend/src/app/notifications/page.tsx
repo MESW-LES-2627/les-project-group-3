@@ -4,6 +4,11 @@ import { redirect } from "next/navigation";
 import { Check, Trash2 } from "lucide-react";
 import { Suspense } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Loading } from "@/components/ui/loading";
+import { Notice } from "@/components/ui/notice";
+import { PageBand, PageBody } from "@/components/ui/page-band";
 import { auth } from "@/lib/auth";
 import { notificationText } from "@/lib/notifications";
 import { getNotifications } from "@/lib/notifications-api";
@@ -42,30 +47,29 @@ async function NotificationsContent({ searchParams }: Props) {
   const mine = await getNotifications();
   if (mine.kind === "unavailable") {
     return (
-      <p className="text-sm text-muted">
+      <Notice tone="warn">
         Your notifications are not available right now, please try again later.
-      </p>
+      </Notice>
     );
   }
 
   const { notifications, unread_count } = mine.inbox;
   // Set by an action when the backend could not be reached.
   const problem = params.problem === "unavailable" && (
-    <p role="status" className="text-sm text-muted">
+    <Notice tone="warn" role="status" className="mb-5">
       We could not do that right now. Please try again.
-    </p>
+    </Notice>
   );
   if (notifications.length === 0) {
     return (
       <>
         {problem}
-        <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-          <p className="text-lg font-semibold text-forest">Nothing yet</p>
-          <p className="mt-2 text-sm text-muted">
+        <EmptyState title="Nothing yet" species="rabbit">
+          <p>
             When something happens to your requests, listings, or reports, you
             will see it here.
           </p>
-        </div>
+        </EmptyState>
       </>
     );
   }
@@ -74,10 +78,10 @@ async function NotificationsContent({ searchParams }: Props) {
     <>
       {problem}
       {unread_count > 0 && (
-        <form action={markAllReadAction} className="flex justify-end">
+        <form action={markAllReadAction} className="mb-4 flex justify-end">
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-forest ring-1 ring-line transition hover:ring-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            className={buttonClass("secondary", "sm")}
           >
             <Check aria-hidden="true" className="size-4" />
             Mark all as read
@@ -85,14 +89,14 @@ async function NotificationsContent({ searchParams }: Props) {
         </form>
       )}
       {/* Newest first, in the backend's order. */}
-      <ol className="flex flex-col gap-3">
+      <ol className="divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-card">
         {notifications.map((item) => {
           const unread = item.read_at === null;
           return (
             <li
               key={item.id}
-              className={`flex items-start gap-2 rounded-2xl pr-3 ring-1 transition hover:ring-forest ${
-                unread ? "bg-surface ring-forest" : "bg-transparent ring-line"
+              className={`flex items-start gap-1 pr-2 transition-colors sm:pr-3 ${
+                unread ? "bg-mist" : "hover:bg-porcelain"
               }`}
             >
               <form
@@ -101,20 +105,18 @@ async function NotificationsContent({ searchParams }: Props) {
               >
                 <button
                   type="submit"
-                  className="flex w-full items-start gap-3 rounded-2xl px-5 py-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                  className="flex w-full items-start gap-3 rounded-lg px-4 py-4 text-left focus-visible:-outline-offset-4 sm:px-5"
                 >
                   <span
                     aria-hidden="true"
-                    className={`mt-1.5 size-2.5 shrink-0 rounded-full ${
-                      unread ? "bg-forest" : "bg-transparent"
+                    className={`mt-1.5 size-3 shrink-0 rounded-full ${
+                      unread ? "bg-petrol" : "bg-transparent"
                     }`}
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     {unread && <span className="sr-only">Unread: </span>}
                     <span
-                      className={`text-base text-ink ${
-                        unread ? "font-semibold" : ""
-                      }`}
+                      className={unread ? "font-bold leading-snug" : "leading-snug"}
                     >
                       {notificationText(item)}
                     </span>
@@ -135,9 +137,9 @@ async function NotificationsContent({ searchParams }: Props) {
                       type="submit"
                       aria-label={`Mark as read: ${notificationText(item)}`}
                       title="Mark as read"
-                      className="rounded-full p-2 text-muted transition hover:bg-background hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                      className="grid size-10 place-items-center rounded-lg text-muted transition-colors hover:bg-white hover:text-petrol"
                     >
-                      <Check aria-hidden="true" className="size-4" />
+                      <Check aria-hidden="true" className="size-5" />
                     </button>
                   </form>
                 )}
@@ -146,9 +148,9 @@ async function NotificationsContent({ searchParams }: Props) {
                     type="submit"
                     aria-label={`Delete: ${notificationText(item)}`}
                     title="Delete"
-                    className="rounded-full p-2 text-muted transition hover:bg-background hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                    className="grid size-10 place-items-center rounded-lg text-muted transition-colors hover:bg-white hover:text-petrol"
                   >
-                    <Trash2 aria-hidden="true" className="size-4" />
+                    <Trash2 aria-hidden="true" className="size-5" />
                   </button>
                 </form>
               </div>
@@ -163,23 +165,15 @@ async function NotificationsContent({ searchParams }: Props) {
 // The list is request-time data and is rendered on the server inside Suspense.
 export default function NotificationsPage({ searchParams }: Props) {
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14">
-      <div className="border-b border-line pb-8">
-        <h1 className="text-4xl font-semibold text-forest sm:text-5xl">
-          Notifications
-        </h1>
-        <p className="mt-3 max-w-xl text-base leading-7 text-muted">
-          What happened to your requests, listings, and reports, newest first.
-        </p>
-      </div>
-
-      <Suspense
-        fallback={
-          <p className="text-sm text-muted">Loading your notifications…</p>
-        }
-      >
-        <NotificationsContent searchParams={searchParams} />
-      </Suspense>
+    <main className="flex flex-1 flex-col">
+      <PageBand title="Notifications" peek="dog">
+        <p>What happened to your requests, listings, and reports, newest first.</p>
+      </PageBand>
+      <PageBody>
+        <Suspense fallback={<Loading>Loading your notifications…</Loading>}>
+          <NotificationsContent searchParams={searchParams} />
+        </Suspense>
+      </PageBody>
     </main>
   );
 }

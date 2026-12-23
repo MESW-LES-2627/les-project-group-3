@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -10,6 +9,8 @@ import { backendUrl } from "@/lib/backend";
 
 import { AdminRemovalNotice } from "@/components/animal/admin-removal-notice";
 import { AnimalForm } from "@/components/animal/animal-form";
+import { BackLink } from "@/components/ui/back-link";
+import { Loading } from "@/components/ui/loading";
 
 import { editAnimalAction } from "./actions";
 
@@ -71,11 +72,11 @@ async function EditAnimal({ params }: Props) {
       {animal.is_removed_by_admin ? (
         <AdminRemovalNotice reason={animal.admin_removal_reason} />
       ) : null}
-      <header className="mb-10 max-w-2xl">
-        <h1 className="text-3xl font-semibold text-forest sm:text-4xl">
+      <header className="mb-section max-w-2xl">
+        <h1 className="font-sign text-5xl font-extrabold leading-[0.95] sm:text-6xl">
           Edit {animal.name}
         </h1>
-        <p className="mt-3 text-base leading-7 text-muted">
+        <p className="mt-3 text-lg leading-7 text-muted">
           Name and species are required. Details left empty are removed when
           you save.
           {animal.adoption_status === "unavailable" &&
@@ -94,14 +95,9 @@ async function EditAnimal({ params }: Props) {
 
 export default function EditAnimalPage({ params }: Props) {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
-      <Link
-        href="/animals/mine"
-        className="mb-8 inline-flex items-center text-sm font-medium text-muted transition hover:text-forest"
-      >
-        ← Back to my animals
-      </Link>
-      <Suspense fallback={<p>Loading…</p>}>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-stack px-4 py-8 sm:px-6">
+      <BackLink href="/animals/mine">Back to my animals</BackLink>
+      <Suspense fallback={<Loading>Loading the animal…</Loading>}>
         <EditAnimal params={params} />
       </Suspense>
     </main>

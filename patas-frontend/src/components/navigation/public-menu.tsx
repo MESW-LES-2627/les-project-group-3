@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
 import { ALL_LINKS, PUBLIC_LINKS, currentLink } from "@/lib/navigation";
 import { useDismissable } from "./use-dismissable";
 
@@ -25,16 +26,16 @@ export function PublicMenu() {
         aria-expanded={open}
         aria-controls={panelId}
         aria-label="Menu"
-        className="grid size-10 place-items-center rounded-xl text-forest transition hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        className="grid size-11 place-items-center rounded-lg transition-colors hover:bg-white/10"
       >
-        <Icon aria-hidden className="size-5" />
+        <Icon aria-hidden className="size-6" />
       </button>
       <div
         ref={panelRef}
         id={panelId}
         inert={!open}
         data-open={open}
-        className="menu-panel absolute inset-x-3 top-full z-40 mt-2 rounded-2xl border border-line bg-surface p-3 shadow-[0_12px_32px_rgba(24,59,50,0.14)]"
+        className="menu-panel absolute inset-x-3 top-full z-40 mt-2 rounded-2xl bg-surface p-3 text-ink shadow-[0_20px_48px_-10px_rgb(16_39_46/0.5)] [--focus-ring:var(--color-petrol)]"
       >
         <nav aria-label="Mobile navigation" className="grid gap-2">
           {PUBLIC_LINKS.map((link) => (
@@ -43,11 +44,18 @@ export function PublicMenu() {
               href={link.href}
               onClick={close}
               aria-current={current?.href === link.href ? "page" : undefined}
-              className="flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold text-forest aria-[current=page]:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              className="flex min-h-12 items-center rounded-lg bg-mist px-4 font-bold aria-[current=page]:bg-petrol aria-[current=page]:text-white"
             >
               {link.label}
             </Link>
           ))}
+          <Link
+            href="/register"
+            onClick={close}
+            className={buttonClass("accent")}
+          >
+            Join Patas
+          </Link>
         </nav>
       </div>
     </div>

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 
+import { Logo } from "@/components/brand/logo";
+import { buttonClass } from "@/components/ui/button-class";
 import { auth } from "@/lib/auth";
 import { getPlatformAdminStatus } from "@/lib/reports-api";
 
@@ -22,27 +24,17 @@ export async function SiteHeader() {
 
   return (
     // Above the conversation's side panel (z-40), so the menus open over it.
-    <header className="relative z-50 border-b border-line bg-surface">
-      <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-8">
-          <Link
-            href="/animals"
-            className="flex shrink-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
-          >
-            <span
-              aria-hidden="true"
-              className="grid size-10 place-items-center rounded-xl bg-forest text-lg font-bold text-white"
-            >
-              P
-            </span>
-            <span className="text-xl font-bold text-forest">
-              Patas<span className="sr-only"> home</span>
-            </span>
+    <header className="enamel relative z-50">
+      <div className="mx-auto flex min-h-[4.5rem] w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-6 lg:gap-10">
+          <Link href="/" className="shrink-0 rounded-lg">
+            <Logo />
+            <span className="sr-only"> home</span>
           </Link>
           <HeaderNav />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {session ? (
             <>
               {/* Only the count waits for the backend, not the rest of the header. */}
@@ -65,13 +57,13 @@ export async function SiteHeader() {
               <PublicMenu />
               <Link
                 href="/login"
-                className="rounded px-2 text-sm font-semibold text-forest transition hover:text-leaf focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
+                className="inline-flex min-h-10 items-center rounded-lg px-2 font-bold hover:underline hover:underline-offset-4 sm:px-3"
               >
                 Log in
               </Link>
               <Link
                 href="/register"
-                className="inline-flex min-h-10 items-center justify-center rounded-xl bg-forest px-4 text-sm font-semibold text-white transition hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className={`max-[399px]:hidden ${buttonClass("accent", "sm")}`}
               >
                 Join Patas
               </Link>
@@ -114,7 +106,7 @@ export function ReportsNavigationLink({
   return (
     <Link
       href="/admin/reports"
-      className="rounded font-semibold text-forest transition hover:text-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+      className={buttonClass("quiet", "sm")}
     >
       Reports
     </Link>

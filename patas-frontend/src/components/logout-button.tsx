@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { clearVisitorAnswersAction } from "@/app/matchmaker/actions";
+import { buttonClass } from "@/components/ui/button-class";
 import { authClient } from "@/lib/auth-client";
 
 export function LogoutButton() {
@@ -41,12 +42,12 @@ export function LogoutButton() {
         type="button"
         onClick={handleLogout}
         disabled={pending}
-        className="inline-flex min-h-10 items-center justify-center rounded-xl border border-line px-4 text-sm font-semibold text-forest transition hover:border-forest hover:bg-background disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        className={buttonClass("secondary", "sm")}
       >
         {pending ? "Logging out…" : "Log out"}
       </button>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-red-700">
+        <p role="alert" className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}

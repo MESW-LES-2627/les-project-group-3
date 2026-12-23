@@ -1,5 +1,6 @@
 "use client";
 
+import { ImagePlus, X } from "lucide-react";
 import Image from "next/image";
 import {
   startTransition,
@@ -10,6 +11,8 @@ import {
   type FormEvent,
 } from "react";
 
+import { buttonClass } from "@/components/ui/button-class";
+import { FormSection } from "@/components/ui/form-section";
 import {
   ACTIVITY_OPTIONS,
   ANIMAL_SEX_OPTIONS,
@@ -40,31 +43,10 @@ import { OptionCardGroup } from "@/components/matchmaker/option-card-group";
 
 const initialState: AnimalFormState = { error: null };
 
-const selectClassName =
-  "w-full rounded-xl border border-muted/75 bg-surface px-3 py-2.5 text-sm text-forest outline-none focus-visible:border-leaf focus-visible:ring-2 focus-visible:ring-leaf/30";
-
 function countDetails(values: Record<string, string>) {
   return OPTIONAL_ANIMAL_FIELDS.filter(
     (name) => (values[name] ?? "").trim() !== "",
   ).length;
-}
-
-function FormSection({
-  title,
-  why,
-  children,
-}: {
-  title: string;
-  why: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="py-10 first:pt-0">
-      <h2 className="text-xl font-semibold text-forest">{title}</h2>
-      <p className="mt-1 max-w-prose text-sm leading-6 text-muted">{why}</p>
-      <div className="mt-6">{children}</div>
-    </section>
-  );
 }
 
 function TextField({
@@ -86,10 +68,8 @@ function TextField({
   multiline?: boolean;
   defaultValue?: string;
 }) {
-  const className =
-    "w-full rounded-xl border border-muted/75 bg-surface px-3 py-2.5 text-sm text-forest outline-none transition focus-visible:border-leaf focus-visible:ring-2 focus-visible:ring-leaf/30";
   return (
-    <label className="flex flex-col gap-2 text-sm font-medium text-forest">
+    <label className="flex flex-col gap-1.5 text-lg font-bold leading-tight">
       {label}
       {multiline ? (
         <textarea
@@ -98,7 +78,7 @@ function TextField({
           maxLength={maxLength}
           placeholder={placeholder}
           defaultValue={defaultValue}
-          className={className}
+          className="field"
         />
       ) : (
         <input
@@ -109,7 +89,7 @@ function TextField({
           placeholder={placeholder}
           defaultValue={defaultValue}
           required={name === "name"}
-          className={className}
+          className="field"
         />
       )}
     </label>
@@ -277,23 +257,20 @@ function DescriptionForm({
       onChange={(event) => countAnswers(event.currentTarget)}
       className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_20rem]"
     >
-      <aside className="h-fit rounded-2xl border border-line bg-surface p-6 shadow-sm lg:sticky lg:top-8 lg:col-start-2 lg:row-start-1">
-        <p className="text-xs font-bold uppercase tracking-wide text-leaf">
-          Animal profile
-        </p>
-        <h2 className="mt-2 text-xl font-semibold text-forest">
+      <aside className="h-fit rounded-2xl bg-mist p-card lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+        <h2 className="font-sign text-3xl font-extrabold leading-none">
           Help us find the right home
         </h2>
-        <p className="mt-3 text-sm leading-6 text-muted">
+        <p className="mt-3">
           Add the details you know. Every compatibility and care question is
           optional, and can be left blank when it is not known.
         </p>
-        <div className="mt-6 rounded-xl bg-leaf-tint p-4">
-          <p className="text-sm font-semibold text-forest">
+        <div className="mt-6">
+          <p className="font-bold">
             {answered} of {OPTIONAL_ANIMAL_FIELDS.length} optional details added
           </p>
           <div
-            className="mt-3 h-2 overflow-hidden rounded-full bg-white"
+            className="mt-2 h-3 overflow-hidden rounded-full bg-white"
             role="progressbar"
             aria-label="Optional animal details completed"
             aria-valuemin={0}
@@ -301,7 +278,7 @@ function DescriptionForm({
             aria-valuenow={answered}
           >
             <div
-              className="h-full rounded-full bg-leaf transition-[width]"
+              className="h-full rounded-full bg-petrol transition-[width]"
               style={{
                 width: `${(answered / OPTIONAL_ANIMAL_FIELDS.length) * 100}%`,
               }}
@@ -334,26 +311,27 @@ function DescriptionForm({
                     width={200}
                     height={200}
                     unoptimized
-                    className="size-full rounded-xl border border-line object-cover"
+                    className="size-full rounded-xl object-cover"
                   />
                   <button
                     type="button"
                     onClick={() => removePhoto(url)}
                     aria-label="Remove photo"
-                    className="absolute right-2 top-2 rounded-full bg-forest/80 px-2 py-0.5 text-xs font-semibold text-white transition hover:bg-red-700"
+                    className="absolute right-2 top-2 grid size-9 place-items-center rounded-lg bg-ink text-white transition-colors hover:bg-danger"
                   >
-                    ✕
+                    <X aria-hidden="true" className="size-5" />
                   </button>
                 </div>
               ))}
 
-              <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line text-center text-sm font-medium text-muted transition hover:border-leaf hover:bg-leaf/5 hover:text-forest">
-                <span>{uploading ? "Uploading..." : "+ Add photos"}</span>
+              <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-field bg-surface text-center font-bold text-petrol transition-colors hover:border-petrol hover:bg-mist has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-petrol">
+                <ImagePlus aria-hidden="true" className="size-7" />
+                <span>{uploading ? "Uploading…" : "Add photos"}</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   multiple
-                  className="hidden"
+                  className="sr-only"
                   onChange={handlePhotoUpload}
                   disabled={uploading}
                 />
@@ -361,7 +339,7 @@ function DescriptionForm({
             </div>
 
             {uploadError && (
-              <p role="alert" className="text-sm font-medium text-red-700">
+              <p role="alert" className="font-bold text-danger">
                 {uploadError}
               </p>
             )}
@@ -379,12 +357,12 @@ function DescriptionForm({
               placeholder="e.g. Rex"
               defaultValue={values.name}
             />
-            <label className="flex flex-col gap-2 text-sm font-medium text-forest">
+            <label className="flex flex-col gap-1.5 text-lg font-bold leading-tight">
               Species *
               <select
                 name="species"
                 defaultValue={values.species || "dog"}
-                className={selectClassName}
+                className="field"
               >
                 {SPECIES_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -400,12 +378,12 @@ function DescriptionForm({
               min={0}
               defaultValue={values.age_in_months}
             />
-            <label className="flex flex-col gap-2 text-sm font-medium text-forest">
+            <label className="flex flex-col gap-1.5 text-lg font-bold leading-tight">
               District
               <select
                 name="district"
                 defaultValue={values.district}
-                className={selectClassName}
+                className="field"
               >
                 <option value="">Not specified</option>
                 {DISTRICT_OPTIONS.map((option) => (
@@ -496,21 +474,21 @@ function DescriptionForm({
         </FormSection>
       </div>
 
-      <div className="sticky bottom-0 z-10 border-t border-line bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:col-span-2">
+      <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-porcelain px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 sm:mx-0 sm:px-0 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {state.error ? (
-            <p role="alert" className="text-sm font-medium text-red-700">
+            <p role="alert" className="font-bold text-danger">
               {state.error}
             </p>
           ) : (
-            <p className="text-sm text-muted">
+            <p className="text-muted">
               Fields marked * are required.
             </p>
           )}
           <button
             type="submit"
             disabled={pending || uploading}
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-5 text-sm font-semibold text-white transition-colors hover:bg-leaf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60"
+            className={buttonClass()}
           >
             {pending ? pendingLabel : submitLabel}
           </button>
