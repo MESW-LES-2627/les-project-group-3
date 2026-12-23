@@ -1,6 +1,6 @@
 # Design: the enamel house plate
 
-Portuguese houses carry blue and white enamel plates: the number, the name, "Cuidado com o
+Portuguese houses carry enamel plates: the number, the name, "Cuidado com o
 cão". Patas gives an animal an address, so every animal's name is on one of these plates.
 The reasons are in [ADR 0053](../docs/architecture/adr/0053-visual-identity.md).
 
@@ -10,14 +10,32 @@ Tokens and shared classes live in `src/app/globals.css`. Use them, not raw hex v
 
 | Token | Use |
 |---|---|
-| `cobalt`, `cobalt-deep` | Enamel: header, page bands, plates, primary buttons, what is selected |
+| `petrol`, `petrol-deep` | Enamel: header, page bands, plates, primary buttons, what is selected |
 | `porcelain` | The page |
 | `surface` | Cards and fields |
-| `sky` | Quiet panels, hover, the other person's messages |
+| `mist` | Quiet panels, side panels, the Matchmaker band, hover, the other person's messages |
 | `ink`, `muted` | Text |
-| `collar` | The one action on cobalt, requests to adopt, open or reserved |
+| `apricot` | Small things only: the one action on petrol, requests to adopt, open or reserved, initials, the Save stamp, the skip link, and drawings. Never the ground of a panel |
 | `tongue` | Unread counts and drawings |
 | `ok`, `warn`, `danger` | State only, always with an icon or words |
+
+Text goes only on grounds where it reads: `ink` on any light ground, `muted` and `petrol` on
+`porcelain`, `surface` or `mist`, white on `petrol`. The allowed pairs are listed
+in `tests/unit/lib/palette-contrast.test.ts`; add a pair there before using a new one. The
+test checks the palette, not each component, so look at the page too.
+
+## Spacing
+
+| Step | Use |
+|---|---|
+| `panel` (16 px) | Inside a small panel |
+| `card` (20 to 24 px) | Inside a card |
+| `stack` (24 px) | Between cards, and from tabs to content |
+| `section` (48 px) | Between sections of a page |
+
+Use them as `p-card`, `gap-stack`, `mb-section`. Every page uses the same column as its
+band, so content starts under the title; a narrow form stays on the left of that column. The swipe
+card is centred on purpose. The home page and empty states are roomier than the scale.
 
 ## Type
 
@@ -50,9 +68,9 @@ all of it respects `prefers-reduced-motion`.
 ## Drawings
 
 `components/brand/animals.tsx` has a dog, a cat and a rabbit that look over an edge, so they
-always sit on the bottom of their box. The cat is navy: keep it off cobalt.
+always sit on the bottom of their box. The cat is almost black: keep it off petrol.
 
 ## Floor
 
-Body text at 4.5:1 or more, one visible focus ring (yellow on cobalt, cobalt elsewhere),
+Body text at 4.5:1 or more, one visible focus ring (apricot on petrol, petrol elsewhere),
 targets of at least 40 px, and no sideways scroll at 390 px.
