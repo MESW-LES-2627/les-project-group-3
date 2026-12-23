@@ -49,7 +49,7 @@ Key assumptions about the product:
 - Seeing the same person act as both `logged user` and `animal owner` led to modeling a single `User` entity with role-based relationships rather than separate `Owner` and `Adopter` subclasses.
 - Separating `Save Matchmaker preferences` from `Publish animal` and `Unpublish animal` showed that household preferences evolve independently of account data and listings, leading to a dedicated optional `MatchmakerProfile` (`0..1` per `User`) alongside `Animal`.
 - Tracing `Accept adoption request` and `Reject adoption request` against the single-acceptance rule showed that a request has its own lifecycle, which became the `AdoptionRequest` (later `AdoptionApplication`) entity with `ApplicationStatus`, separate from `Animal`'s listing status (`AdoptionStatus`).
-- The policies triggering the `Notification system` when a request is submitted or accepted laid the foundation for the `Notification` concept (added in Iteration 3) and the event-driven notification flow in the architecture.
+- The policies triggering the `Notification system` when a request is submitted, accepted, or rejected laid the foundation for the `Notification` concept (added in Iteration 3) and the event-driven notification flow in the architecture.
 
 ### 2.2. Domain model
 
@@ -60,13 +60,13 @@ The domain model captures the core MVP entities, their attributes, and their rel
 Core concepts:
 
 - **User** is the central actor (`name`, `email`, `username`, `bio`, `photoUrl`, `isPlatformAdmin`, `isSuspended`). A single `User` participates in different roles across the platform: `owner` of animals, `applicant` on adoption requests, `sender` of messages, `author` of private log entries, `recipient` of notifications, and `reporter` of moderation reports.
-- **Animal** represents a published animal listing. It holds core identity and location fields (`name`, `species`, `ageInMonths`, `size`, `sex`, `isNeutered`, `district`, `photoUrls`), compatibility attributes (`activityLevel`, `shedding`, `groomingNeeds`, `toleranceForTimeAlone`, `suitableForFirstTimeOwners`), and its listing availability (`status: AdoptionStatus`).
+- **Animal** represents a published animal listing. It holds core identity and location fields (`name`, `species`, `ageInMonths`, `size`, `sex`, `isNeutered`, `district`, `photoUrls`), compatibility attributes (`activityLevel`, `shedding`, `groomingNeeds`, `toleranceForTimeAlone`, `suitableForFirstTimeOwners`), moderation state (`isRemovedByAdmin`, `adminRemovalReason`), and its listing availability (`status: AdoptionStatus`).
 - **MatchmakerProfile** and **MatchmakerSwipe** support lifestyle matching. `MatchmakerProfile` (`0..1` per `User`) stores the adopter's saved quiz answers (`housing: HousingType`, `activity: EnergyLevel`, `timeAway`, `experience`, `hasChildren`, `hasDogs`, `hasCats`) and an optional private `district`. `MatchmakerSwipe` records a user's swipe decision (`disposition: SwipeDisposition`, `createdAt`) on a specific animal.
-- **AdoptionApplication** (renamed from `AdoptionRequest` in Iteration 2) represents one user's request to adopt one animal. It stores `createdAt`, `applicantNote`, `ownerNote`, both `ownerConfirmedHandover` and `applicantConfirmedHandover` timestamps, and `status: ApplicationStatus`. Multiple `OPEN` applications can exist for the same animal, but at most one can be `ACCEPTED` at a time.
+- **AdoptionApplication** (renamed from `AdoptionRequest` in Iteration 2) represents one user's request to adopt one animal. It stores `createdAt`, `applicantNote`, optional `ownerNote`, `acceptedAt` (which determines whether a private conversation exists), `handoverChecked` (checklist items ticked by either side), both `ownerConfirmedHandover` and `applicantConfirmedHandover` timestamps, admin moderation state (`isRemovedByAdmin`, `adminRemovalReason`), and `status: ApplicationStatus`. Multiple `OPEN` applications can exist for the same animal, but at most one can be `ACCEPTED` at a time.
 - **ProfileSnapshot** and **TimelineEntry** are composed parts of `AdoptionApplication`. `ProfileSnapshot` (`1` per application) freezes the applicant's seven Matchmaker answers at submission time (excluding private `district`) so later profile edits do not change submitted applications. `TimelineEntry` (`0..*`) records the append-only Adoption Tracker history (`kind`, `actorRole`, `note`, `createdAt`).
-- **Message** and **LogEntry** are also composed parts of `AdoptionApplication` that support private collaboration on an accepted application. `Message` stores a participant's text `body`, `kind`, optional `attachment`, and `sentAt`, sent by a single `User` (`sender`). `LogEntry` stores private dated notes (`entryDate`, `body`, `createdAt`, `updatedAt`) written by one participant (`author`).
-- **Notification** alerts a `User` (`recipient`) about activity on an `AdoptionApplication`, `Animal`, or `Report` (`0..1` target). It stores `kind`, `createdAt`, and `isRead` rather than static text so displayed names always stay up to date.
-- **Report** supports moderation (`reason`, `status: ReportStatus`, `createdAt`). A `User` (`reporter`) files a report targeting exactly one `Animal` or `AdoptionApplication` (enforced by the `{xor}` constraint with `1` multiplicity on each target end).
+- **Message** and **LogEntry** are also composed parts of `AdoptionApplication` that support private collaboration on an accepted application. `Message` stores `kind`, `sentAt`, and either a text `body` or a file `attachment: Attachment` (mutually exclusive: text messages carry `body` only, while photo/document messages carry `attachment` only), sent by a single `User` (`sender`). `LogEntry` stores private dated notes (`entryDate: Date`, `body`, `createdAt: DateTime`, `updatedAt: DateTime`) written by one participant (`author`).
+- **Notification** alerts a `User` (`recipient`) about activity on exactly one target: an `AdoptionApplication`, an `Animal`, or a `Report` (enforced by the `{xor}` constraint with `1` multiplicity on each target end). It stores `kind`, `createdAt`, and `isRead` rather than static text so displayed names always stay up to date.
+- **Report** supports moderation (`reason`, `status: ReportStatus`, `createdAt`). A `User` (`reporter`) files a report targeting exactly one `Animal` or `AdoptionApplication` (enforced by the `{xor}` constraint with `1` multiplicity on each target end). In the implementation, `Report` distinguishes between reporting an application and reporting its conversation (`reported_request_id` vs. `reported_conversation_id`), and both reference an `AdoptionApplication` because conversations belong 1:1 to accepted applications.
 - **Core enumerations** shown as boxes capture key lifecycle states and domain vocabularies: `ApplicationStatus` (`OPEN`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`, `CLOSED`, `ADOPTED`), `AdoptionStatus` (`AVAILABLE`, `RESERVED`, `ADOPTED`, `UNAVAILABLE`), `ReportStatus` (`PENDING`, `UNDER_REVIEW`, `RESOLVED`, `DISMISSED`), `Species` (`DOG`, `CAT`, `OTHER`), `HousingType` (`APARTMENT`, `HOUSE_NO_YARD`, `HOUSE_WITH_YARD`), and `EnergyLevel` (`LOW`, `MODERATE`, `HIGH`).
 
 Key modeling choices:
@@ -81,15 +81,16 @@ Key modeling choices:
 
 [![Component Diagram](design/OOD_deliverables/ComponentDiagram.png)](design/OOD_deliverables/ComponentDiagram.png)
 
-The Patas system is organized into runtime containers inside the system boundary, backed by PostgreSQL and three external services (see the legend in the diagram for notation):
+The Patas system is organized into runtime containers inside the system boundary, accessed by users through a web browser and backed by PostgreSQL and three external services (see the legend in the diagram for notation):
 
-- **Next.js Frontend** renders the web interface and handles user authentication. *Web Pages* serve the UI, *Backend API Client* sends REST/JSON requests over HTTPS to the backend, and *Better Auth* manages accounts, session cookies, and JWT signing. *Better Auth* connects to PostgreSQL (`patas_auth` schema, plus a read check on `patas.users.is_suspended`) and calls FastAPI's `/internal/emails` endpoint for password-reset and email-confirmation emails. *Web Pages* also upload animal and profile photos directly to Cloudflare R2 using presigned URLs, and listen to Ably with a subscribe-only token for live notices.
-- **FastAPI Backend** exposes the REST API and implements all domain logic. Requests enter *Routers*, where *Auth / JWT Verifier* validates Bearer JWTs using public keys fetched from *Better Auth* over JWKS (HTTP). *Routers* delegate to *Services*, which operate on *Models* and persist domain data through *Repositories* (SQL via `asyncpg`). *Services* also emit domain events to *EventDispatcher*, which runs in-transaction handlers (consistency, timeline, in-app notifications) and after-commit observers: *LiveAnnouncer / AblyPublisher* pushes live notices to Ably, and *EmailQueue / EmailSender* sends notification emails via SMTP. The `/internal/emails` router also calls *EmailSender* directly for password-reset and email-confirmation emails. For object storage, *Routers* call *PhotoStorage* to sign presigned upload URLs locally for Cloudflare R2 (without making a runtime HTTP request to R2, while *Web Pages* perform the actual upload directly to R2), and *Services* call *FileStore* (*R2FileStore*) to proxy private conversation attachments. *Alembic* runs automatically inside FastAPI's startup lifespan to migrate the `patas` schema.
-- **Migration Job (`frontend-migrate`)** runs *Better Auth Migrator* as a separate deployment job to create and update the `patas_auth` schema in PostgreSQL.
-- **PostgreSQL Database** stores all persistent data in two isolated schemas: `patas` (domain entities) and `patas_auth` (authentication records).
-- **External Services** keep binary files, real-time delivery, and email transport out of the database: **Cloudflare R2** (S3-compatible object storage, `s3mock` in local dev) stores photos and private conversation files; **Ably** pushes subscribe-only live notices for chat, application updates, and notifications; and an **External SMTP Provider** (`Mailpit` in local dev) delivers transactional emails.
+- **Web Browser (Client):** Users interact with the platform through a browser. All application and API traffic goes to the Next.js server over HTTPS (the browser never calls FastAPI directly). Two flows connect directly from the browser to external services: uploading animal and profile photos to **Cloudflare R2** via presigned HTTPS URLs, and subscribing to **Ably** for live notices using a subscribe-only token fetched from `/api/ably/token`.
+- **Next.js Frontend (Server):** Renders the web interface, proxies backend calls, and hosts authentication. *Web Pages & Route Handlers* serve pages, Server Actions, and server-side routes (such as upload URL requests and private attachment downloads). *Ably Token Route* (`/api/ably/token`) verifies the user's *Better Auth* session and locally signs subscribe-only Ably token requests using `ABLY_API_KEY` (so the API key never leaves the server). *Backend API Client* sends server-side REST/JSON requests over HTTPS to the FastAPI backend. *Better Auth* manages accounts, session cookies, and JWT signing, connects to PostgreSQL (`patas_auth` schema, plus a read check on `patas.users.is_suspended`), and relays password-reset and email-confirmation messages to FastAPI's `/internal/emails` endpoint.
+- **FastAPI Backend:** Exposes the REST/JSON API and implements all domain logic. Requests enter *Routers*, where *Auth / JWT Verifier* validates Bearer JWTs using public keys fetched from *Better Auth* over JWKS (HTTP). *Routers* delegate use cases to *Services*, call *PhotoStorage* to sign presigned R2 upload URLs locally (without making a runtime HTTP request to R2), and call *EmailSender* directly for `/internal/emails` (bypassing *EmailQueue*). *Services* operate on *Models*, persist domain data through *Repositories* (SQL via `asyncpg`), proxy private conversation attachments through *FileStore* (*R2FileStore*) over the S3 API, and emit domain events to *EventDispatcher*. *EventDispatcher* runs in-transaction *Event Handlers* (`adoption`, `timeline`, `notifications`) that update *Models* and *Repositories* atomically inside the same database transaction, and after-commit observers: *LiveAnnouncer / AblyPublisher* pushes live notices to Ably, while *NotificationEmailer / EmailQueue* formats and schedules notification emails through *EmailSender* (*SmtpEmailSender*) over SMTP. *Alembic* runs automatically inside FastAPI's startup lifespan to migrate the `patas` schema.
+- **Migration Job (`frontend-migrate`):** Runs *Better Auth Migrator* as a separate deployment job to create and update the `patas_auth` schema in PostgreSQL.
+- **PostgreSQL Database:** Stores all persistent data in two isolated schemas: `patas` (domain entities) and `patas_auth` (authentication records).
+- **External Services:** Keep binary files, real-time delivery, and email transport out of the database: **Cloudflare R2** (S3-compatible object storage, `s3mock` in local dev) stores photos and private conversation files; **Ably** pushes subscribe-only live notices for chat, application updates, and notifications; and an **External SMTP Provider** (`Mailpit` in local dev) delivers transactional emails.
 
-**Architectural boundaries and auth split:** Hosting *Better Auth* in Next.js integrates directly with Next.js cookies and SSR, while *FastAPI Backend* stays stateless with respect to sessions and verifies identity via JWT/JWKS. Inside the backend, the *Routers* -> *Services* -> *Repositories* flow separates HTTP handling, business rules, and SQLAlchemy persistence, while *EventDispatcher* decouples core workflows from live push and email delivery.
+**Key interfaces and architectural boundaries:** Cross-container and external interactions rely on explicit interfaces: the backend **REST/JSON API**, **JWKS** for JWT verification, `/api/ably/token` for scoped Ably tokens, `/internal/emails` for auth email relay, and backend abstractions `FileStore`, `EmailSender`, and `LivePublisher`. Hosting *Better Auth* and `/api/ably/token` in the Next.js server integrates cleanly with Next.js cookies and keeps secrets off the browser, while *FastAPI Backend* stays session-stateless. Inside the backend, *Routers* -> *Services* -> *Repositories* separates HTTP handling, business rules, and persistence, and *EventDispatcher* separates atomic in-transaction updates from best-effort live push and email delivery.
 
 ## 4. Future change scenarios: coupling, cohesion, and design decisions
 
@@ -541,7 +542,7 @@ Apply **Move Function** to move `requestToAdoptAction()` from [`app/animals/[id]
 - **Risks and trade-offs:** Low risk, as it is a pure relocation with no business-logic change. The only detail to preserve is that Next.js `"use server"` exports must remain in a server-action module and keep revalidating `/animals/${animalId}` on success (and optionally `/requests` if needed).
 - **Behavior to preserve and verification:** Submitting [`RequestForm`](../patas-frontend/src/components/adoption/request-form.tsx#L31-L75) from both `/animals/[id]` and `/matchmaker` must keep returning the same `RequestOutcome` union and refreshing the animal detail page on success. Existing unit tests in [`adoption.test.ts`](../patas-frontend/tests/unit/lib/adoption.test.ts) and [`adoption-api.test.ts`](../patas-frontend/tests/unit/lib/adoption-api.test.ts), combined with a test on `requestToAdoptAction()` verifying invalid-input handling and `revalidatePath` calls, confirm no regression.
 
-**Implementation status (if applicable).**
+**Implementation status.**
 
 Not implemented yet.
 
@@ -566,7 +567,7 @@ Apply **Extract Class** (composition) and, if history tracking is later required
 - **Risks and trade-offs:** Composing `MatchmakerAnswers` inside `ProfileSnapshot` is low risk, though `MatchmakerAnswers` must be frozen (or copied defensively) so a snapshot stays immutable after later profile edits. Replacing JSONB snapshots with an append-only change log adds schema and query complexity, so keeping immutable JSONB snapshots is simpler until auditing or history replay becomes a real requirement.
 - **Behavior to preserve and verification:** A snapshot must still capture all seven answers at submission time, remain immutable after later profile edits, round-trip cleanly to storage, and never copy the adopter's private `district` (US-29). Existing tests in [`test_profile_snapshot.py`](../patas-backend/tests/unit/models/adoption/test_profile_snapshot.py#L38-L70), [`test_matchmaker_profile.py`](../patas-backend/tests/unit/models/matchmaker_profile/test_matchmaker_profile.py), and [`test_adoption_requests.py`](../patas-backend/tests/integration/adoption/test_adoption_requests.py) directly verify these invariants.
 
-**Implementation status (if applicable).**
+**Implementation status.**
 
 Not implemented yet; `ProfileSnapshot` remains a standalone frozen dataclass serialized to `jsonb`.
 
@@ -594,7 +595,7 @@ Apply **Extract Function** to introduce small, focused validation helpers:
 - **Risks and trade-offs:** Very low risk. The main trade-off is avoiding over-abstraction: because `fitAction` returns `"unavailable"` while swipe actions return `"not-found"`, the extracted helpers should validate inputs without forcing unrelated actions to share the same error type.
 - **Behavior to preserve and verification:** Invalid `animalId`, `mode`, or `disposition` inputs must still be rejected before calling the backend API and return the exact same `FitOutcome` or `SwipeOutcome` error objects. Existing tests in [`compatibility.test.ts`](../patas-frontend/tests/unit/lib/compatibility.test.ts) and [`matchmaker-swipes.test.ts`](../patas-frontend/tests/unit/lib/matchmaker-swipes.test.ts), plus targeted unit tests on the extracted validators and actions, verify that valid and malformed inputs behave identically.
 
-**Implementation status (if applicable).**
+**Implementation status.**
 
 Not implemented yet; planned as a small cleanup when those server-action files are next modified.
 
@@ -624,7 +625,7 @@ Apply **Introduce Parameter Object** to define an immutable value object (for ex
 - **Risks and trade-offs:** Adds one small dataclass and requires updating direct test calls to `Animal.publish()` and `Animal.edit()`. It also leaves `Animal`'s own 30-field structure unchanged unless combined with the class extraction in Section 6.5.
 - **Behavior to preserve and verification:** Publishing and full-replacement editing must keep enforcing all domain invariants (`InvalidAnimal`, `AnimalUnauthorized`), leaving the animal untouched when `edit()` fails validation, and clearing omitted optional fields. Existing tests in [`test_animal.py`](../patas-backend/tests/unit/models/animal/test_animal.py), [`test_animals_endpoint.py`](../patas-backend/tests/integration/api/test_animals_endpoint.py), and [`test_animal_repository.py`](../patas-backend/tests/integration/models/test_animal_repository.py) verify these behaviors end to end.
 
-**Implementation status (if applicable).**
+**Implementation status.**
 
 Not implemented yet.
 
@@ -658,7 +659,7 @@ Apply **Extract Class** to group cohesive subsets of fields and invariants into 
 - **Risks and trade-offs:** Introduces nested attribute access (e.g., `animal.traits.activity_level`), which requires updating [`AnimalRepository`](../patas-backend/src/patas_backend/models/animal/repository.py#L245-L385), [`AnimalResponse.from_domain()`](../patas-backend/src/patas_backend/routers/animals.py#L164-L199), and the `dataclasses.replace()` logic in [`Animal.edit()`](../patas-backend/src/patas_backend/models/animal/animal.py#L235-L263). Extracting too aggressively all at once could add boilerplate, so starting with `AnimalTraits` and `ModerationState` gives the best return.
 - **Behavior to preserve and verification:** All invariants in `__post_init__()`, all adoption status transitions, `is_published` visibility rules, `AnimalMatchProfile` projection, and the JSON shape of `AnimalResponse` must remain unchanged. Existing tests in [`test_animal.py`](../patas-backend/tests/unit/models/animal/test_animal.py), [`test_animal_match_profile.py`](../patas-backend/tests/unit/models/animal/test_animal_match_profile.py), [`test_animal_repository.py`](../patas-backend/tests/integration/models/test_animal_repository.py), and [`test_animals_endpoint.py`](../patas-backend/tests/integration/api/test_animals_endpoint.py) verify these rules.
 
-**Implementation status (if applicable).**
+**Implementation status.**
 
 Not implemented yet.
 
@@ -693,7 +694,7 @@ Apply **Extract Function** to break `create_app()` into focused private helpers 
 - **Risks and trade-offs:** Very low risk, since all helpers stay private to `main.py` and the public `create_app(...)` signature and test seams remain unchanged. Over-splitting into tiny one-line helpers should be avoided; four cohesive helpers match the natural startup phases.
 - **Behavior to preserve and verification:** Alembic migrations must still run inside the server's event loop before serving requests, shutdown must keep the exact order `queue.close()` -> `live.close()` -> `engine.dispose()` so in-flight emails finish first, and consistency event handlers must remain registered before timeline and notification handlers. [`test_startup.py`](../patas-backend/tests/integration/auth/test_startup.py#L16-L34) verifies the startup migration lifespan, and the integration test suites (such as [`test_animals_endpoint.py`](../patas-backend/tests/integration/api/test_animals_endpoint.py) and [`test_notifications_endpoint.py`](../patas-backend/tests/integration/notifications/test_notifications_endpoint.py)) verify full router and event wiring.
 
-**Implementation status (if applicable).**
+**Implementation status.**
 
 Not implemented yet.
 
@@ -724,7 +725,7 @@ Apply **Remove Middle Man** (or **Inline Class**):
 - **Risks and trade-offs:** Removing the service creates an exception to the backend's uniform `Routers -> Services -> Repositories` layering (Section 5.7) and puts session/transaction boundaries into the router. If saving or deleting a profile later needs side effects (such as emitting domain events or invalidating cached matches), the service class would have to be brought back. Keeping `MatchmakerProfileService` is therefore a defensible trade-off if consistent layering across all endpoints is prioritized over removing one small wrapper.
 - **Behavior to preserve and verification:** `GET`, `PUT`, and `DELETE /me/matchmaker-profile` must continue to act strictly on the authenticated user's own profile, construct and validate `MatchmakerProfile` before opening a write transaction, return `404` on `GET` when no profile exists, and keep `DELETE` idempotent (`204`). Existing tests in [`test_matchmaker_profile_endpoint.py`](../patas-backend/tests/integration/api/test_matchmaker_profile_endpoint.py), [`test_matchmaker_profile_repository.py`](../patas-backend/tests/integration/models/test_matchmaker_profile_repository.py), and [`test_matchmaker_profile.py`](../patas-backend/tests/unit/models/matchmaker_profile/test_matchmaker_profile.py) verify these behaviors.
 
-**Implementation status (if applicable).**
+**Implementation status.**
 
 Not implemented yet.
 
@@ -749,7 +750,7 @@ Apply **Encapsulate Variable** and **Move Function** to narrow the seam between 
 - **Risks and trade-offs:** Because `ApplicationState` and `AdoptionApplication` live in the same package and always evolve together, wrapping every field in trivial one-line setters would add boilerplate without real gain. The refactoring is only worthwhile if each helper groups a cohesive state change (updating fields and emitting the matching event together).
 - **Behavior to preserve and verification:** Every allowed and refused lifecycle transition, handover confirmation sequence, checklist update, admin removal rule, and emitted `DomainEvent` must stay identical. Existing tests in [`test_application.py`](../patas-backend/tests/unit/models/adoption/test_application.py), [`test_answering_requests.py`](../patas-backend/tests/integration/adoption/test_answering_requests.py), and [`test_handover_checklist_endpoint.py`](../patas-backend/tests/integration/adoption/test_handover_checklist_endpoint.py) verify all transitions and events.
 
-**Implementation status (if applicable).**
+**Implementation status.**
 
 Not implemented yet.
 
@@ -780,6 +781,36 @@ Apply **Move Function** (with **Extract Function** for a shared admin HTTP helpe
 - **Risks and trade-offs:** Low risk, as it is a structural module split. The trade-off is updating imports across nine callers and avoiding circular imports around `AdminReportsApiError` and `isRecord()`.
 - **Behavior to preserve and verification:** Every fetch path, bearer header, status-code mapping, `AdminReportsApiError` detail extraction, and runtime payload guard must remain unchanged. Existing unit tests in [`reports-api.test.ts`](../patas-frontend/tests/unit/lib/reports-api.test.ts) and [`admin-reports.test.ts`](../patas-frontend/tests/unit/lib/admin-reports.test.ts) cover all 18 exported functions and error branches.
 
-**Implementation status (if applicable).**
+**Implementation status.**
+
+Not implemented yet.
+
+### 6.10. Primitive Obsession: untyped dictionaries for admin moderation queries
+
+**Location and evidence.**
+
+This is a **Primitive Obsession** smell across the admin moderation read path in three backend layers:
+
+- In [`ReportRepository`](../patas-backend/src/patas_backend/models/report/repository.py#L476-L604), all six admin query methods (`pending_listing_reports()`, `pending_listing_report()`, `pending_request_reports()`, `pending_request_report()`, `pending_message_reports()`, and `pending_message_report()`) plus [`_reported_user_dict()`](../patas-backend/src/patas_backend/models/report/repository.py#L353-L358) return untyped `dict[str, Any]` payloads with nested `"reporter"` and `"reported_user"` dictionaries. By contrast, sibling queries immediately below them in the same class already return typed dataclasses ([`pending_message_file()`](../patas-backend/src/patas_backend/models/report/repository.py#L606-L644) returns `MessageView` and `user_report_counts()` returns `UserReportCounts`).
+- In [`ReportService`](../patas-backend/src/patas_backend/services/reports.py#L79-L85) and lines [200-222](../patas-backend/src/patas_backend/services/reports.py#L200-L222), those same six methods expose inconsistent raw dictionary types (`dict[str, object]` vs. `dict[str, Any]`). In `pending_message_report()`, the service has to rebuild the dictionary by filtering out the string key `"messages"` and mapping each `MessageView` into another raw `dict[str, object]` via [`_message_response()`](../patas-backend/src/patas_backend/services/reports.py#L290-L311).
+- In [`routers/reports.py`](../patas-backend/src/patas_backend/routers/reports.py#L269-L297), lines [338-366](../patas-backend/src/patas_backend/routers/reports.py#L338-L366), and lines [415-443](../patas-backend/src/patas_backend/routers/reports.py#L415-L443), all six admin GET endpoints unpack those untyped dictionaries with `**report` directly into Pydantic response models (`ListingReportSummaryResponse`, `ListingReportDetailResponse`, `RequestReportResponse`, `MessageReportSummaryResponse`, and `MessageReportDetailResponse`).
+
+**Design consequences.**
+
+Passing raw string-keyed dictionaries across repository, service, and router boundaries defeats static type checking (`mypy` cannot verify key names or value types across `**report`). Renaming or dropping a key in `ReportRepository` or `ReportService._message_response()` fails silently until runtime, when Pydantic raises a validation error. It also couples `ReportRepository` directly to HTTP response key names (such as `"display_name"` instead of the database column `"name"`), blurs the boundary between persistence and API serialization, and forces `ReportService` to manipulate raw dictionary keys like `"messages"` instead of typed fields.
+
+**Possible refactoring.**
+
+Apply **Replace Primitive with Object** and **Encapsulate Record**:
+
+1. Define small frozen read-model dataclasses in `models/report/` (for example, `ReportPartyView`, `PendingListingReportSummary`, `PendingListingReportDetail`, `PendingRequestReportView`, `PendingMessageReportSummary`, and `PendingMessageReportDetail`), matching the existing `UserReportCounts` and `MessageView` pattern.
+2. Return those typed views from [`ReportRepository`](../patas-backend/src/patas_backend/models/report/repository.py#L476-L604) and [`ReportService`](../patas-backend/src/patas_backend/services/reports.py#L200-L222), replacing `_reported_user_dict()` with a `ReportPartyView` helper and moving attachment-URL assembly out of raw dict building in `_message_response()` into the router's response factory.
+3. Add explicit `from_view()` classmethods on the Pydantic response models in [`routers/reports.py`](../patas-backend/src/patas_backend/routers/reports.py#L82-L184) (matching `ReportResponse.from_report()` and `UserReportCountsResponse.from_counts()`) instead of unpacking `**report`.
+
+- **Expected improvement:** Restores end-to-end static type safety across all six admin moderation queries, removes fragile string-key lookups, decouples repository queries from HTTP field names, and makes the moderation read path consistent with `UserReportCounts` and `MessageView`.
+- **Risks and trade-offs:** Low risk, as it only changes internal return types between repository, service, and router. The trade-off is adding a handful of small frozen dataclasses and explicit mapping methods in `routers/reports.py` instead of concise `**report` unpacking.
+- **Behavior to preserve and verification:** Every admin queue endpoint (`GET /admin/reports/listings`, `/requests`, `/messages`, and their detail routes) must preserve its exact JSON keys, ordering (`created_at ASC, id ASC`), `404` handling for missing or non-pending reports, and admin attachment URLs. Existing integration and acceptance tests in [`test_report_endpoint.py`](../patas-backend/tests/integration/reports/test_report_endpoint.py), [`test_at_31_admin_handles_reports_and_removes_a_listing.py`](../patas-backend/tests/acceptance/test_at_31_admin_handles_reports_and_removes_a_listing.py), and [`test_at_41_admin_handles_request_and_conversation_reports.py`](../patas-backend/tests/acceptance/test_at_41_admin_handles_request_and_conversation_reports.py) verify these payloads end to end.
+
+**Implementation status.**
 
 Not implemented yet.
