@@ -1035,5 +1035,22 @@
       "diff_pct": null
     },
     "mutation_pct": 75.1
+  },
+  {
+    "date": "2026-12-23T17:28:29Z",
+    "branch": "staging",
+    "commit": "e21cc22",
+    "title": "Merge pull request #209 from MESW-LES-2627/docs/ODD_delivery",
+    "backend": {
+      "tests": 1400,
+      "branch_pct": 94.7,
+      "diff_pct": null
+    },
+    "frontend": {
+      "tests": 726,
+      "branch_pct": 95.9,
+      "diff_pct": null
+    },
+    "mutation_pct": 75.1
   }
 ]
