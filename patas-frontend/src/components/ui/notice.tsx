@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
 const TONES = {
-  info: { Icon: Info, box: "bg-sky text-ink", icon: "text-cobalt" },
+  info: { Icon: Info, box: "bg-mist text-ink", icon: "text-petrol" },
   ok: { Icon: CircleCheck, box: "bg-ok-soft text-ink", icon: "text-ok" },
   warn: { Icon: TriangleAlert, box: "bg-warn-soft text-ink", icon: "text-warn" },
   danger: { Icon: CircleAlert, box: "bg-danger-soft text-danger-deep", icon: "text-danger" },

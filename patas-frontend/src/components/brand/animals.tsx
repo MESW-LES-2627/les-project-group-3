@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 
 export type PeekingSpecies = "dog" | "cat" | "rabbit";
 
-const INK = "#14204a";
-const TONGUE = "#ff8fa3";
-const COLLAR = "#ffc02e";
+const INK = "#10272e";
+const TONGUE = "#f7a3a8";
+const COLLAR = "#ffb38a";
 
 function Paw({ x, fill, toe }: { x: number; fill: string; toe: string }) {
   return (
@@ -24,7 +24,7 @@ function Paw({ x, fill, toe }: { x: number; fill: string; toe: string }) {
 }
 
 function Dog() {
-  const shade = "#df9706";
+  const shade = "#dd8252";
   return (
     <>
       <path
@@ -76,7 +76,7 @@ function Cat() {
       <path d="m51 41 2 27 17-14ZM149 41l-2 27-17-14Z" fill={TONGUE} />
       <path
         d="M100 42v22M86 45l3 15M114 45l-3 15"
-        stroke="#3a4b86"
+        stroke="#3d606b"
         strokeWidth="5"
         strokeLinecap="round"
       />
@@ -97,8 +97,8 @@ function Cat() {
         strokeWidth="2.5"
         strokeLinecap="round"
       />
-      <Paw x={20} fill={INK} toe="#3a4b86" />
-      <Paw x={142} fill={INK} toe="#3a4b86" />
+      <Paw x={20} fill={INK} toe="#3d606b" />
+      <Paw x={142} fill={INK} toe="#3d606b" />
     </>
   );
 }
@@ -132,8 +132,8 @@ function Rabbit() {
         strokeWidth="3.5"
         strokeLinecap="round"
       />
-      <Paw x={24} fill="#fff" toe="#c9d3ea" />
-      <Paw x={140} fill="#fff" toe="#c9d3ea" />
+      <Paw x={24} fill="#fff" toe="#cddcde" />
+      <Paw x={140} fill="#fff" toe="#cddcde" />
     </>
   );
 }
@@ -162,9 +162,9 @@ export function PeekingAnimal({
 // The drawing and ground that stand in for a missing photo. A species we have no
 // drawing for gets the rabbit; an unknown one gets none.
 const STAND_INS = new Map<string, { species: PeekingSpecies; ground: string }>([
-  ["dog", { species: "dog", ground: "bg-cobalt" }],
+  ["dog", { species: "dog", ground: "bg-petrol" }],
   ["cat", { species: "cat", ground: "bg-tongue" }],
-  ["other", { species: "rabbit", ground: "bg-collar" }],
+  ["other", { species: "rabbit", ground: "bg-apricot" }],
 ]);
 
 export function standInFor(species: string | undefined) {

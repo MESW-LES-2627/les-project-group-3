@@ -257,7 +257,7 @@ function DescriptionForm({
       onChange={(event) => countAnswers(event.currentTarget)}
       className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_20rem]"
     >
-      <aside className="h-fit rounded-2xl bg-collar p-6 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+      <aside className="h-fit rounded-2xl bg-mist p-card lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
         <h2 className="font-sign text-3xl font-extrabold leading-none">
           Help us find the right home
         </h2>
@@ -278,7 +278,7 @@ function DescriptionForm({
             aria-valuenow={answered}
           >
             <div
-              className="h-full rounded-full bg-cobalt transition-[width]"
+              className="h-full rounded-full bg-petrol transition-[width]"
               style={{
                 width: `${(answered / OPTIONAL_ANIMAL_FIELDS.length) * 100}%`,
               }}
@@ -324,7 +324,7 @@ function DescriptionForm({
                 </div>
               ))}
 
-              <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-field bg-surface text-center font-bold text-cobalt transition-colors hover:border-cobalt hover:bg-sky has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt">
+              <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-field bg-surface text-center font-bold text-petrol transition-colors hover:border-petrol hover:bg-mist has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-petrol">
                 <ImagePlus aria-hidden="true" className="size-7" />
                 <span>{uploading ? "Uploading…" : "Add photos"}</span>
                 <input

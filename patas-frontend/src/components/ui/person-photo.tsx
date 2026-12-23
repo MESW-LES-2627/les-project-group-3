@@ -27,7 +27,7 @@ export function PersonPhoto({
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full bg-collar font-extrabold ${className}`}
+      className={`grid shrink-0 place-items-center rounded-full bg-apricot font-extrabold ${className}`}
     >
       {personInitials(name)}
     </span>

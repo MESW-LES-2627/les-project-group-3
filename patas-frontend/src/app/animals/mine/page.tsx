@@ -101,11 +101,11 @@ async function MyAnimalList({ token }: { token: string }) {
     <section aria-labelledby="my-animals-heading">
       <h2
         id="my-animals-heading"
-        className="mb-5 font-sign text-3xl font-extrabold leading-none"
+        className="mb-4 font-sign text-3xl font-extrabold leading-none"
       >
         {animals.length} {animals.length === 1 ? "listing" : "listings"}
       </h2>
-      <ul className="grid gap-5">
+      <ul className="grid gap-stack">
         {animals.map((animal) => (
           <MyAnimal key={animal.id} animal={animal} />
         ))}
@@ -133,10 +133,10 @@ function MyAnimal({ animal }: { animal: Animal }) {
         href={`/animals/${animal.id}`}
         className={`h-44 w-full sm:h-full ${isUnpublished ? "opacity-60" : ""}`}
       />
-      <div className="flex flex-col gap-4 p-5 sm:p-6">
+      <div className="flex flex-col gap-4 p-card">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <h3 className="min-w-0 break-words font-sign text-4xl font-extrabold leading-none">
-            <Link href={`/animals/${animal.id}`} className="hover:text-cobalt">
+            <Link href={`/animals/${animal.id}`} className="hover:text-petrol">
               {animal.name}
             </Link>
           </h3>
@@ -208,7 +208,7 @@ export default function MyAnimalsPage() {
       >
         <p>Everything you have published, including what others cannot see.</p>
       </PageBand>
-      <PageBody width="reading">
+      <PageBody>
         <Suspense fallback={<Loading>Loading your animals…</Loading>}>
           <AuthenticatedMyAnimalList />
         </Suspense>

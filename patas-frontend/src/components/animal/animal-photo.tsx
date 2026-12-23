@@ -20,7 +20,7 @@ function StandIn({ species }: { species?: string }) {
   const drawing = standInFor(species);
   if (!drawing) {
     return (
-      <span className="grid size-full place-items-center bg-cobalt p-[18%]">
+      <span className="grid size-full place-items-center bg-petrol p-[18%]">
         <LogoMark className="max-h-24 w-full max-w-24" />
       </span>
     );

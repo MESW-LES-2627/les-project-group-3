@@ -92,7 +92,7 @@ export function ReceivedRequestList({
       {shown.length === 0 ? (
         <NoneWithStatus active={active} choose={choose} />
       ) : (
-        <ul className="grid gap-6">
+        <ul className="grid gap-stack">
           {shown.map((request) => (
             <RequestCard
               key={request.id}

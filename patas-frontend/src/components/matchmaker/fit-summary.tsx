@@ -20,7 +20,7 @@ export function FitSummary({ fit }: { fit: Fit }) {
       <p className="flex items-baseline gap-2.5">
         {fit.is_compatible ? (
           <>
-            <span className="font-sign text-5xl font-extrabold leading-none text-cobalt">
+            <span className="font-sign text-5xl font-extrabold leading-none text-petrol">
               {fit.score}
             </span>
             <span className="font-bold">fit score. Looks like a fit</span>

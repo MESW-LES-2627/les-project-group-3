@@ -14,11 +14,11 @@ export function LogoMark({ className }: { className?: string }) {
         height="21.6"
         rx="4.5"
         fill="none"
-        stroke="#1f3fa8"
+        stroke="#0f4c5c"
         strokeWidth="1.8"
       />
-      <circle cx="14.5" cy="23" r="3.4" fill="#1f3fa8" />
-      <circle cx="33.5" cy="23" r="3.4" fill="#1f3fa8" />
+      <circle cx="14.5" cy="23" r="3.4" fill="#0f4c5c" />
+      <circle cx="33.5" cy="23" r="3.4" fill="#0f4c5c" />
       <path
         d="m12.7 24.5 3.6-3M31.7 21.5l3.6 3"
         stroke="#fff"
@@ -28,16 +28,16 @@ export function LogoMark({ className }: { className?: string }) {
       <path
         d="M20.5 28.5h7V34a3.5 3.5 0 0 1-7 0Z"
         transform="translate(0 1)"
-        fill="#ff8fa3"
+        fill="#f7a3a8"
       />
       <path
         d="M21.7 24h4.6c1 0 1.5 1.1.9 1.9l-2.3 2.7a1.2 1.2 0 0 1-1.8 0l-2.3-2.7c-.6-.8-.1-1.9.9-1.9Z"
-        fill="#14204a"
+        fill="#10272e"
       />
       <path
         d="M17.5 29.7c2 1.5 4.6 1.5 6.5-.4 1.9 1.9 4.5 1.9 6.5.4"
         fill="none"
-        stroke="#14204a"
+        stroke="#10272e"
         strokeWidth="1.6"
         strokeLinecap="round"
       />

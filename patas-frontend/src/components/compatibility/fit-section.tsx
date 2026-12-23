@@ -29,7 +29,7 @@ export async function FitSection({
   }
   if (session) {
     return (
-      <div className="rounded-2xl bg-sky p-5 sm:p-7">
+      <div className="rounded-2xl bg-mist p-card">
         <FitCard
           animalId={animalId}
           animalName={animalName}
@@ -40,7 +40,7 @@ export async function FitSection({
   }
   const answers = await readVisitorAnswers();
   return (
-    <div className="rounded-2xl bg-sky p-5 sm:p-7">
+    <div className="rounded-2xl bg-mist p-card">
       {answers ? (
         <FitCard
           animalId={animalId}

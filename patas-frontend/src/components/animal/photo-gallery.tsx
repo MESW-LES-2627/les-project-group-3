@@ -37,7 +37,7 @@ export function PhotoGallery({ name, species, urls }: PhotoGalleryProps) {
           height={900}
           unoptimized
           preload
-          className="aspect-[4/3] w-full rounded-2xl bg-sky object-cover"
+          className="aspect-[4/3] w-full rounded-2xl bg-mist object-cover"
         />
       )}
       {urls.length > 1 ? (
@@ -49,7 +49,7 @@ export function PhotoGallery({ name, species, urls }: PhotoGalleryProps) {
                 aria-label={`Show photo ${index + 1}`}
                 aria-pressed={index === chosen}
                 onClick={() => setChosen(index)}
-                className="block w-full overflow-hidden rounded-lg outline-offset-2 aria-pressed:outline-3 aria-pressed:outline-cobalt"
+                className="block w-full overflow-hidden rounded-lg outline-offset-2 aria-pressed:outline-3 aria-pressed:outline-petrol"
               >
                 <Image
                   src={url}

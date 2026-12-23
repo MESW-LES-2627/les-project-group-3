@@ -104,7 +104,7 @@ async function ConversationContent({ params }: Props) {
 
   return (
     <>
-      <div className="grid gap-5">
+      <div className="grid gap-stack">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -147,7 +147,7 @@ async function ConversationContent({ params }: Props) {
         />
       ) : null}
       {messages === null ? null : messages.kind === "ok" ? (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="flex flex-col gap-stack lg:flex-row lg:items-start">
           <ChatThread
             // A new status mounts a fresh chat from the refreshed messages, so a
             // file closed by the request ending shows as no longer available.
@@ -192,7 +192,7 @@ async function ConversationContent({ params }: Props) {
 
 export default function ConversationPage({ params }: Props) {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-stack px-4 py-8 sm:px-6">
       <BackLink href="/requests">Requests</BackLink>
 
       <Suspense

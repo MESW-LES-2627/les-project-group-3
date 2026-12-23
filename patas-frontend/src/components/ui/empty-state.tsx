@@ -17,7 +17,7 @@ export function EmptyState({
   species = "dog",
 }: EmptyStateProps) {
   return (
-    <div className="overflow-hidden rounded-2xl bg-sky px-6 pt-10 text-center">
+    <div className="overflow-hidden rounded-2xl bg-mist px-6 pt-10 text-center">
       <h2 className="font-sign text-3xl font-extrabold leading-none text-ink">
         {title}
       </h2>

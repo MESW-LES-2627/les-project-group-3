@@ -73,7 +73,7 @@ export function OptionCardGroup<T extends string>({
           onClick={clear}
           disabled={value === null}
           aria-label={`Clear ${legend.toLowerCase()}`}
-          className={`absolute right-0 top-0 rounded font-bold leading-tight text-cobalt underline-offset-4 hover:underline ${
+          className={`absolute right-0 top-0 rounded font-bold leading-tight text-petrol underline-offset-4 hover:underline ${
             value === null ? "invisible" : ""
           }`}
         >
@@ -99,16 +99,16 @@ export function OptionCardGroup<T extends string>({
                 className="peer sr-only"
               />
               <span
-                className={`flex w-full flex-col gap-1.5 rounded-xl border-[1.5px] px-3 py-4 transition-colors sm:px-4 duration-150 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt motion-reduce:transition-none ${
+                className={`flex w-full flex-col gap-1.5 rounded-xl border-[1.5px] px-3 py-4 transition-colors sm:px-4 duration-150 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-petrol motion-reduce:transition-none ${
                   picked
-                    ? "enamel-choice border-cobalt"
-                    : `bg-surface hover:border-cobalt ${invalid ? "border-danger" : "border-field"}`
+                    ? "enamel-choice border-petrol"
+                    : `bg-surface hover:border-petrol ${invalid ? "border-danger" : "border-field"}`
                 }`}
               >
                 {Icon && (
                   <Icon
                     aria-hidden="true"
-                    className={`mb-1 size-7 ${picked ? "text-collar" : "text-cobalt"}`}
+                    className={`mb-1 size-7 ${picked ? "text-apricot" : "text-petrol"}`}
                   />
                 )}
                 <span className="flex items-start justify-between gap-1.5 font-bold leading-tight">

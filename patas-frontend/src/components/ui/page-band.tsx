@@ -10,13 +10,13 @@ type PageBandProps = {
   peek?: PeekingSpecies;
 };
 
-// The cobalt band that opens a page: it continues the header, and an animal looks
+// The petrol band that opens a page: it continues the header, and an animal looks
 // over its lower edge.
 export function PageBand({ title, children, action, peek }: PageBandProps) {
   return (
     <div className="enamel relative overflow-hidden">
-      <div className="mx-auto flex w-full max-w-6xl items-end gap-8 px-4 pt-8 sm:px-6 sm:pt-12">
-        <div className="min-w-0 flex-1 pb-9 sm:pb-12">
+      <div className="mx-auto flex w-full max-w-6xl gap-8 px-4 pt-8 sm:px-6 sm:pt-12">
+        <div className="min-w-0 flex-1 pb-8 sm:pb-12">
           <h1 className="font-sign text-5xl font-extrabold leading-[0.95] sm:text-7xl">
             {title}
           </h1>
@@ -38,20 +38,10 @@ export function PageBand({ title, children, action, peek }: PageBandProps) {
   );
 }
 
-// The column under the band.
-export function PageBody({
-  children,
-  width = "wide",
-}: {
-  children: ReactNode;
-  width?: "wide" | "reading";
-}) {
+// The column under the band. As wide as the band's own, so content starts under the title.
+export function PageBody({ children }: { children: ReactNode }) {
   return (
-    <div
-      className={`mx-auto w-full flex-1 px-4 py-8 sm:px-6 sm:py-12 ${
-        width === "wide" ? "max-w-6xl" : "max-w-4xl"
-      }`}
-    >
+    <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-section">
       {children}
     </div>
   );

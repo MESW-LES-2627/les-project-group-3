@@ -69,9 +69,9 @@ export function MyPatasMenu({ name, reportsLink }: Props) {
         id={panelId}
         inert={!open}
         data-open={open}
-        className="menu-panel absolute inset-x-3 top-full z-40 mt-2 overflow-hidden rounded-2xl bg-surface text-ink shadow-[0_20px_48px_-10px_rgb(20_32_74/0.5)] [--focus-ring:var(--color-cobalt)] sm:inset-x-auto sm:right-0 sm:top-[calc(100%+0.75rem)] sm:w-88"
+        className="menu-panel absolute inset-x-3 top-full z-40 mt-2 overflow-hidden rounded-2xl bg-surface text-ink shadow-[0_20px_48px_-10px_rgb(16_39_46/0.5)] [--focus-ring:var(--color-petrol)] sm:inset-x-auto sm:right-0 sm:top-[calc(100%+0.75rem)] sm:w-88"
       >
-        <div className="flex items-end justify-between gap-3 bg-collar pl-5 pr-3 pt-4">
+        <div className="flex items-end justify-between gap-3 bg-mist pl-5 pr-3 pt-4">
           <p className="min-w-0 truncate pb-4 font-sign text-3xl font-extrabold leading-none">
             Hello, {name}
           </p>
@@ -90,7 +90,7 @@ export function MyPatasMenu({ name, reportsLink }: Props) {
               href={link.href}
               onClick={close}
               aria-current={current?.href === link.href ? "page" : undefined}
-              className="flex min-h-12 items-center justify-center rounded-lg bg-sky px-2 text-center font-bold leading-tight aria-[current=page]:bg-cobalt aria-[current=page]:text-white"
+              className="flex min-h-12 items-center justify-center rounded-lg bg-mist px-2 text-center font-bold leading-tight aria-[current=page]:bg-petrol aria-[current=page]:text-white"
             >
               {link.label}
             </Link>
@@ -108,12 +108,12 @@ export function MyPatasMenu({ name, reportsLink }: Props) {
                     href={link.href}
                     onClick={close}
                     aria-current={here ? "page" : undefined}
-                    className="group flex min-h-14 items-center gap-3.5 rounded-xl px-3 py-2 transition-colors hover:bg-sky aria-[current=page]:bg-cobalt aria-[current=page]:text-white"
+                    className="group flex min-h-14 items-center gap-3.5 rounded-xl px-3 py-2 transition-colors hover:bg-mist aria-[current=page]:bg-petrol aria-[current=page]:text-white"
                   >
                     {Icon ? (
                       <Icon
                         aria-hidden
-                        className="size-6 shrink-0 text-cobalt group-aria-[current=page]:text-collar"
+                        className="size-6 shrink-0 text-petrol group-aria-[current=page]:text-apricot"
                       />
                     ) : null}
                     <span className="min-w-0">

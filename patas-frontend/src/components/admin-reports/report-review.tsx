@@ -121,7 +121,7 @@ function ListingsPanel({
     return <EmptyQueue label="listing" />;
   }
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
+    <div className="grid gap-stack lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
       <ReportList
         tab="listings"
         reports={reports}
@@ -153,7 +153,7 @@ function RequestsPanel({
     return <EmptyQueue label="request" />;
   }
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
+    <div className="grid gap-stack lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
       <ReportList
         tab="requests"
         reports={reports}
@@ -185,7 +185,7 @@ function MessagesPanel({
     return <EmptyQueue label="message" />;
   }
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
+    <div className="grid gap-stack lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
       <ReportList
         tab="messages"
         reports={reports}
@@ -230,7 +230,7 @@ function ReportList({
           <Link
             href={`/admin/reports?tab=${tab}&report=${encodeURIComponent(report.id)}`}
             aria-current={selectedId === report.id ? "true" : undefined}
-            className="group block p-4 transition-colors hover:bg-sky focus-visible:-outline-offset-4 aria-[current=true]:bg-cobalt aria-[current=true]:text-white"
+            className="group block p-4 transition-colors hover:bg-mist focus-visible:-outline-offset-4 aria-[current=true]:bg-petrol aria-[current=true]:text-white aria-[current=true]:[--focus-ring:var(--color-apricot)]"
           >
             <p className="text-lg font-bold leading-tight">{report.reason}</p>
             <p className="mt-1 text-muted group-aria-[current=true]:text-white">
@@ -265,7 +265,7 @@ function MessageDetail({
   reportedUserCounts?: AdminUserReportCounts;
 }) {
   return (
-    <article className="min-w-0 rounded-2xl bg-surface p-5 shadow-card sm:p-7">
+    <article className="min-w-0 rounded-2xl bg-surface p-card shadow-card">
       <ReportMetadata
         report={report}
         reportedUser={report.reported_user}
@@ -282,7 +282,7 @@ function MessageDetail({
             {report.messages.map((message) => (
               <li
                 key={message.id}
-                className="rounded-xl bg-porcelain p-4"
+                className="rounded-xl bg-porcelain p-panel"
               >
                 <MessageContent message={message} animalName={report.animal_name} />
               </li>
@@ -376,7 +376,7 @@ function AttachmentContent({
           data={url}
           type={message.content_type ?? undefined}
           aria-label={`${animalName} conversation photo`}
-          className="mt-3 aspect-[4/3] w-full max-w-xl rounded-lg bg-sky object-contain"
+          className="mt-3 aspect-[4/3] w-full max-w-xl rounded-lg bg-mist object-contain"
         >
           <p role="status" className="p-3 text-sm text-muted">
             Photo preview unavailable.{" "}
@@ -406,7 +406,7 @@ function ListingDetail({
   reportedUserCounts?: AdminUserReportCounts;
 }) {
   return (
-    <article className="min-w-0 rounded-2xl bg-surface p-5 shadow-card sm:p-7">
+    <article className="min-w-0 rounded-2xl bg-surface p-card shadow-card">
       <ReportMetadata
         report={report}
         reportedUser={report.reported_user}
@@ -456,7 +456,7 @@ function RequestDetail({
   reportedUserCounts?: AdminUserReportCounts;
 }) {
   return (
-    <article className="min-w-0 rounded-2xl bg-surface p-5 shadow-card sm:p-7">
+    <article className="min-w-0 rounded-2xl bg-surface p-card shadow-card">
       <ReportMetadata
         report={report}
         reportedUser={report.reported_user}
@@ -507,7 +507,7 @@ function ReportMetadata({
       {reportedUserCounts && (
         <section
           aria-label="Reported user moderation history"
-          className="mt-3 rounded-xl bg-sky p-4"
+          className="mt-3 rounded-xl bg-mist p-panel"
         >
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-bold text-ink">
@@ -518,7 +518,7 @@ function ReportMetadata({
                 type="button"
                 aria-label="What do Resolved and Dismissed mean?"
                 aria-describedby={`report-status-tooltip-${report.id}`}
-                className="inline-flex size-7 items-center justify-center rounded-full border border-line bg-surface text-sm font-bold text-muted transition hover:border-cobalt hover:text-ink"
+                className="inline-flex size-7 items-center justify-center rounded-full border border-line bg-surface text-sm font-bold text-muted transition hover:border-petrol hover:text-ink"
               >
                 ?
               </button>
@@ -589,7 +589,7 @@ function EmptyQueue({ label }: { label: "listing" | "request" | "message" }) {
 
 function SelectionPrompt() {
   return (
-    <p className="h-fit rounded-2xl bg-sky p-6 text-muted">
+    <p className="h-fit rounded-2xl bg-mist p-card text-muted">
       Select a report to review its details.
     </p>
   );

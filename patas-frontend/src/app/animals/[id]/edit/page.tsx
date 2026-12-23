@@ -72,7 +72,7 @@ async function EditAnimal({ params }: Props) {
       {animal.is_removed_by_admin ? (
         <AdminRemovalNotice reason={animal.admin_removal_reason} />
       ) : null}
-      <header className="mb-10 max-w-2xl">
+      <header className="mb-section max-w-2xl">
         <h1 className="font-sign text-5xl font-extrabold leading-[0.95] sm:text-6xl">
           Edit {animal.name}
         </h1>
@@ -95,7 +95,7 @@ async function EditAnimal({ params }: Props) {
 
 export default function EditAnimalPage({ params }: Props) {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-stack px-4 py-8 sm:px-6">
       <BackLink href="/animals/mine">Back to my animals</BackLink>
       <Suspense fallback={<Loading>Loading the animal…</Loading>}>
         <EditAnimal params={params} />

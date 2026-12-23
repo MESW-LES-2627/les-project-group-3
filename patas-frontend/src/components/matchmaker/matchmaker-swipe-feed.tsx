@@ -165,7 +165,7 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
           transform: `translateX(${dragX}px) rotate(${rotation}deg)`,
           touchAction: "pan-y",
         }}
-        className={`relative mx-auto max-w-xl cursor-grab select-none overflow-hidden rounded-3xl bg-surface shadow-[0_2px_4px_rgb(20_32_74/0.12),0_24px_48px_-20px_rgb(20_32_74/0.45)] transition-[opacity,transform] duration-200 motion-reduce:transition-none motion-safe:animate-rise-in active:cursor-grabbing ${
+        className={`relative mx-auto max-w-xl cursor-grab select-none overflow-hidden rounded-3xl bg-surface shadow-[0_2px_4px_rgb(16_39_46/0.12),0_24px_48px_-20px_rgb(16_39_46/0.45)] transition-[opacity,transform] duration-200 motion-reduce:transition-none motion-safe:animate-rise-in active:cursor-grabbing ${
           leaving ? "opacity-0" : "opacity-100"
         }`}
       >
@@ -174,7 +174,7 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
             aria-hidden="true"
             className={`absolute top-6 z-10 rounded-lg px-4 py-1.5 font-sign text-4xl font-extrabold leading-tight ${
               verdict === "saved"
-                ? "left-6 -rotate-6 bg-collar text-ink"
+                ? "left-6 -rotate-6 bg-apricot text-ink"
                 : "right-6 rotate-6 bg-ink text-white"
             }`}
           >
@@ -188,7 +188,7 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
           href={`/animals/${current.id}`}
           className="h-64 w-full sm:h-80"
         />
-        <div className="px-5 pb-7 sm:px-7">
+        <div className="px-card pb-card">
           <h2 className="relative -mt-7">
             <Link
               href={`/animals/${current.id}`}
@@ -215,13 +215,13 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
         </div>
       </article>
 
-      <div className="sticky bottom-4 z-10 mx-auto mt-5 grid max-w-xl grid-cols-2 gap-3">
+      <div className="sticky bottom-0 z-10 mx-auto mt-stack grid max-w-xl grid-cols-2 gap-3 border-t border-line bg-porcelain pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5">
         <button
           type="button"
           disabled={pending}
           aria-label={`Pass on ${current.name}`}
           onClick={() => decide("passed")}
-          className={`shadow-lg ${buttonClass("secondary", "lg")}`}
+          className={buttonClass("secondary", "lg")}
         >
           <X aria-hidden="true" className="size-6" />
           Pass
@@ -231,7 +231,7 @@ export function MatchmakerSwipeFeed({ initialAnimals, loadMore, swipe }: Props) 
           disabled={pending}
           aria-label={`Save ${current.name}`}
           onClick={() => decide("saved")}
-          className={`shadow-lg ${buttonClass("accent", "lg")}`}
+          className={buttonClass("accent", "lg")}
         >
           <Heart aria-hidden="true" className="size-6" />
           Save

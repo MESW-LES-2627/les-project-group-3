@@ -35,7 +35,7 @@ export function PublicMenu() {
         id={panelId}
         inert={!open}
         data-open={open}
-        className="menu-panel absolute inset-x-3 top-full z-40 mt-2 rounded-2xl bg-surface p-3 text-ink shadow-[0_20px_48px_-10px_rgb(20_32_74/0.5)] [--focus-ring:var(--color-cobalt)]"
+        className="menu-panel absolute inset-x-3 top-full z-40 mt-2 rounded-2xl bg-surface p-3 text-ink shadow-[0_20px_48px_-10px_rgb(16_39_46/0.5)] [--focus-ring:var(--color-petrol)]"
       >
         <nav aria-label="Mobile navigation" className="grid gap-2">
           {PUBLIC_LINKS.map((link) => (
@@ -44,7 +44,7 @@ export function PublicMenu() {
               href={link.href}
               onClick={close}
               aria-current={current?.href === link.href ? "page" : undefined}
-              className="flex min-h-12 items-center rounded-lg bg-sky px-4 font-bold aria-[current=page]:bg-cobalt aria-[current=page]:text-white"
+              className="flex min-h-12 items-center rounded-lg bg-mist px-4 font-bold aria-[current=page]:bg-petrol aria-[current=page]:text-white"
             >
               {link.label}
             </Link>

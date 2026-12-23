@@ -4,20 +4,27 @@
    after what they are in that world; green, red and amber only ever mean a state. */
 @theme {
   --shadow-card:
-    0 1px 2px rgb(20 32 74 / 0.12), 0 8px 20px -12px rgb(20 32 74 / 0.3);
-  --color-cobalt: #1f3fa8;
-  --color-cobalt-deep: #162f82;
-  --color-porcelain: #f4f7fb;
+    0 1px 2px rgb(16 39 46 / 0.12), 0 8px 20px -12px rgb(16 39 46 / 0.3);
+  /* One spacing scale for every page (DESIGN.md): inside a small panel, inside a card,
+     between cards, between sections. */
+  --spacing-panel: 1rem;
+  --spacing-card: clamp(1.25rem, 4vw, 1.5rem);
+  --spacing-stack: 1.5rem;
+  --spacing-section: 3rem;
+
+  --color-petrol: #0f4c5c;
+  --color-petrol-deep: #0a3846;
+  --color-porcelain: #f5f8f8;
   --color-surface: #ffffff;
-  --color-sky: #e1e9fb;
-  --color-ink: #14204a;
-  --color-muted: #505c85;
-  --color-line: #d3dcee;
+  --color-mist: #dcebec;
+  --color-ink: #10272e;
+  --color-muted: #465c63;
+  --color-line: #cddcde;
   /* Edges of things you can type in or press: 3:1 against white. */
-  --color-field: #7a87b0;
-  --color-collar: #ffc02e;
-  --color-collar-deep: #f2ab00;
-  --color-tongue: #ff8fa3;
+  --color-field: #6a858c;
+  --color-apricot: #ffb38a;
+  --color-apricot-deep: #f99c6b;
+  --color-tongue: #f7a3a8;
 
   --color-ok: #146c45;
   --color-ok-soft: #dcf3e6;
@@ -68,7 +75,7 @@
 
 @layer base {
   :root {
-    accent-color: var(--color-cobalt);
+    accent-color: var(--color-petrol);
     scrollbar-color: var(--color-field) transparent;
   }
 
@@ -91,20 +98,20 @@
     cursor: pointer;
   }
 
-  /* One focus ring for the whole app; yellow where the ground is cobalt. */
+  /* One focus ring for the whole app; apricot where the ground is petrol. */
   :focus-visible {
-    outline: 3px solid var(--focus-ring, var(--color-cobalt));
+    outline: 3px solid var(--focus-ring, var(--color-petrol));
     outline-offset: 2px;
   }
 
   ::selection {
-    background: var(--color-collar);
+    background: var(--color-apricot);
     color: var(--color-ink);
   }
 
   input,
   textarea {
-    caret-color: var(--color-cobalt);
+    caret-color: var(--color-petrol);
   }
 
   ::placeholder {
@@ -116,8 +123,8 @@
 @layer components {
   /* Ground made of enamel: header, page bands, menus. */
   .enamel {
-    --focus-ring: var(--color-collar);
-    background-color: var(--color-cobalt);
+    --focus-ring: var(--color-apricot);
+    background-color: var(--color-petrol);
     color: white;
   }
 
@@ -129,12 +136,12 @@
     max-width: 100%;
     border-radius: 0.55em;
     padding: 0.3em 1em 0.34em;
-    background: linear-gradient(#2a4dbf, var(--color-cobalt) 42%);
+    background: linear-gradient(#17647a, var(--color-petrol) 42%);
     color: white;
     font-family: var(--font-sign);
     font-weight: 800;
     line-height: 1.02;
-    box-shadow: 0 0.35em 0.7em -0.3em rgb(20 32 74 / 0.55);
+    box-shadow: 0 0.35em 0.7em -0.3em rgb(16 39 46 / 0.55);
     transition: transform 1100ms var(--ease-swing);
   }
 
@@ -160,7 +167,7 @@
         var(--color-ink) 42% 58%,
         transparent 58%
       ),
-      #e9eefa;
+      #e8f0f1;
     transition:
       transform 500ms var(--ease-out-expo),
       opacity 200ms linear;
@@ -202,9 +209,9 @@
 
   /* Picked answers turn to enamel. */
   .enamel-choice {
-    background-color: var(--color-cobalt);
+    background-color: var(--color-petrol);
     box-shadow:
-      inset 0 0 0 3px var(--color-cobalt),
+      inset 0 0 0 3px var(--color-petrol),
       inset 0 0 0 4.5px white;
     color: white;
   }
@@ -225,12 +232,12 @@
   }
 
   .field:hover:not(:disabled) {
-    border-color: var(--color-cobalt);
+    border-color: var(--color-petrol);
   }
 
   .field:focus-visible {
-    border-color: var(--color-cobalt);
-    outline: 3px solid color-mix(in srgb, var(--color-cobalt) 28%, transparent);
+    border-color: var(--color-petrol);
+    outline: 3px solid color-mix(in srgb, var(--color-petrol) 28%, transparent);
     outline-offset: 0;
   }
 
@@ -247,14 +254,14 @@
   select.field {
     appearance: none;
     padding-right: 2.5rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%231f3fa8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%230f4c5c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
     background-position: right 0.75rem center;
     background-repeat: no-repeat;
   }
 
   /* A link inside a sentence. */
   .link {
-    color: var(--color-cobalt);
+    color: var(--color-petrol);
     font-weight: 700;
     text-decoration: underline;
     text-decoration-thickness: 1.5px;
@@ -273,14 +280,14 @@
     margin: auto;
     border-radius: 1rem;
     background: var(--color-surface);
-    padding: 1.75rem;
+    padding: var(--spacing-card);
     color: var(--color-ink);
     text-align: left;
-    box-shadow: 0 24px 60px -12px rgb(20 32 74 / 0.45);
+    box-shadow: 0 24px 60px -12px rgb(16 39 46 / 0.45);
   }
 
   .dialog::backdrop {
-    background: rgb(20 32 74 / 0.6);
+    background: rgb(16 39 46 / 0.6);
   }
 
   .dialog[open] {

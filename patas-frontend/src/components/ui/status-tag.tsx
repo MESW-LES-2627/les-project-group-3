@@ -8,14 +8,14 @@ const QUIET = "bg-line text-ink";
 
 const ANIMAL_LOOK = new Map([
   ["available", "bg-ok-soft text-ok"],
-  ["reserved", "bg-collar text-ink"],
-  ["adopted", "bg-cobalt text-white"],
+  ["reserved", "bg-apricot text-ink"],
+  ["adopted", "bg-petrol text-white"],
 ]);
 
 const APPLICATION_LOOK = new Map([
-  ["open", "bg-collar text-ink"],
+  ["open", "bg-apricot text-ink"],
   ["accepted", "bg-ok-soft text-ok"],
-  ["adopted", "bg-cobalt text-white"],
+  ["adopted", "bg-petrol text-white"],
 ]);
 
 export function AnimalStatusTag({ status }: { status: string }) {

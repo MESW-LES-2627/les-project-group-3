@@ -30,7 +30,7 @@ export function ConversationRow({ conversation }: Props) {
     <li>
       <Link
         href={`/requests/${conversation.application_id}`}
-        className="group flex items-center gap-4 px-4 py-4 transition-colors hover:bg-sky focus-visible:-outline-offset-4 sm:gap-5 sm:px-5"
+        className="group flex items-center gap-4 px-4 py-4 transition-colors hover:bg-mist focus-visible:-outline-offset-4 sm:gap-5 sm:px-5"
       >
         {/* The name is in the text next to it, so the photo adds nothing to read out. */}
         <div aria-hidden className="shrink-0">
@@ -42,7 +42,7 @@ export function ConversationRow({ conversation }: Props) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <span className="min-w-0 truncate font-sign text-3xl font-extrabold leading-none group-hover:text-cobalt">
+            <span className="min-w-0 truncate font-sign text-3xl font-extrabold leading-none group-hover:text-petrol">
               {conversation.animal_name}
             </span>
             <time dateTime={when} className="text-sm text-muted">

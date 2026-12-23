@@ -66,7 +66,7 @@ function useLocalToday(): string | null {
 
 const CELL = "px-3 py-3 align-top sm:px-4";
 const ICON_BUTTON =
-  "grid size-11 place-items-center rounded-lg text-muted transition-colors hover:bg-sky disabled:opacity-40";
+  "grid size-11 place-items-center rounded-lg text-muted transition-colors hover:bg-mist disabled:opacity-40";
 
 // US-38: the private log each side keeps on a request (ADR 0036), as a table of
 // dated entries. Saved by the backend; after each change the action refreshes the
@@ -147,7 +147,7 @@ export function ConversationLog({
   // the table through its id.
   function editRow(key: string) {
     return (
-      <tr key={key} className="border-t border-line bg-sky">
+      <tr key={key} className="border-t border-line bg-mist">
         <td colSpan={columns} className={CELL}>
           <div className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start">
             <label className="grid gap-1 font-bold">
@@ -252,7 +252,7 @@ export function ConversationLog({
   function group(title: string, rows: readonly LogEntry[]): ReactNode {
     return (
       <tbody>
-        <tr className="border-t border-line bg-sky">
+        <tr className="border-t border-line bg-mist">
           <th
             scope="colgroup"
             colSpan={columns}

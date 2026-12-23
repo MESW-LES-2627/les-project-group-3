@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { PeekingAnimal, type PeekingSpecies } from "@/components/brand/animals";
 
 const GROUNDS: Record<PeekingSpecies, string> = {
-  dog: "bg-cobalt",
+  dog: "bg-petrol",
   cat: "bg-tongue",
-  rabbit: "bg-collar",
+  rabbit: "bg-apricot",
 };
 
 // Every page about getting in: the form on one side, on the other an animal looking
@@ -31,7 +31,7 @@ export function AuthPage({
       </div>
       <div
         aria-hidden="true"
-        className="hidden items-end justify-center bg-sky px-12 pt-16 lg:flex"
+        className="hidden items-end justify-center bg-mist px-12 pt-16 lg:flex"
       >
         <div
           className={`flex aspect-[3/4] max-h-[36rem] w-full max-w-md items-end justify-center overflow-hidden rounded-t-full border-[14px] border-b-0 border-white ${GROUNDS[species]}`}

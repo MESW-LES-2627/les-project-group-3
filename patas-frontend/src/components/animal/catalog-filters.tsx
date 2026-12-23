@@ -47,7 +47,7 @@ export function CatalogFilterForm({ filters }: { filters: CatalogFilters }) {
       action="/animals"
       scroll={false}
       aria-label="Filter animals"
-      className="mb-10 grid grid-cols-2 gap-x-3 gap-y-4 border-b border-line pb-8 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-end"
+      className="mb-section grid grid-cols-2 gap-x-3 gap-y-4 border-b border-line pb-8 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-end"
     >
       {/* A new key when the URL changes, so the selects show the applied
           filters after Clear or the back button too. */}
